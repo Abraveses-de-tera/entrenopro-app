@@ -269,7 +269,6 @@ async function listarClientesNube() {
   const lista = [];
   snap.forEach((d) => lista.push(Object.assign({ id: d.id }, d.data())));
   estadoNube.clientes = lista;
-  emitirCambioEstado();
   return lista;
 }
 

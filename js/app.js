@@ -30,6 +30,9 @@
   var clienteNubeParaCompartirId = null;
   var clienteNubeEditandoId = null;
   var clientesNubeCache = [];
+  var cargandoClientesNube = false;
+  var clientesNubeYaCargados = false;
+  var ultimoEstadoAdminRefresco = null;
   var modoLoginLocal = false;
 
   function Cloud() {
@@ -1871,13 +1874,17 @@
     if (st.esAdminVerificado) {
       if (badge) badge.textContent = 'Nube Activa (cgmapp-1900b)';
       if (setupBox) setupBox.style.display = 'none';
-      if (esAdminActivo()) cargarListaClientesNube();
+      if (esAdminActivo() && !clientesNubeYaCargados && !cargandoClientesNube) {
+        cargarListaClientesNube();
+      }
     } else if (st.uidAdminPendiente) {
+      clientesNubeYaCargados = false;
       if (badge) badge.textContent = 'Falta autorizar en Firestore';
       if (setupBox) setupBox.style.display = 'block';
       if (uidTxt) uidTxt.textContent = st.uidAdminPendiente;
       if (listCont) listCont.innerHTML = '<p class="helper-text" style="margin:0;">Autoriza tu UID arriba en Firebase Console para ver tus clientes en vivo.</p>';
     } else {
+      clientesNubeYaCargados = false;
       if (badge) badge.textContent = 'Modo Local';
       if (setupBox) setupBox.style.display = 'none';
       if (listCont) listCont.innerHTML = '<p class="helper-text" style="margin:0;">Inicia sesión con tu correo de entrenador para sincronizar clientes en la nube.</p>';
@@ -1887,13 +1894,17 @@
   async function cargarListaClientesNube() {
     var c = Cloud();
     var cont = $('cloudClientsListContainer');
-    if (!c || !cont || !c.obtenerEstado().esAdminVerificado) return;
+    if (!c || !cont || !c.obtenerEstado().esAdminVerificado || cargandoClientesNube) return;
+    cargandoClientesNube = true;
     try {
       var lista = await c.listarClientesNube();
       clientesNubeCache = lista;
+      clientesNubeYaCargados = true;
       renderizarClientesNube(lista);
     } catch (err) {
       cont.innerHTML = '<p class="helper-text" style="color:#f87171;">No se pudo cargar la nube: ' + escaparHTML(err.message) + '</p>';
+    } finally {
+      cargandoClientesNube = false;
     }
   }
 
@@ -2261,51 +2272,7 @@
     });
   }
 
-  async function iniciarAplicacion() {
-    // Si llegó un enlace corto de cliente Firebase (#id=...&k=...), esperar brevemente al SDK modular
-    await esperarModuloNubeSiHayHash();
-
-    var importadaNube = null;
-    if (Cloud() && window.location.hash.indexOf('#id=') === 0) {
-      try {
-        Storage.cerrarSesionAdmin();
-        importadaNube = await Cloud().procesarEnlaceNubeEnHash();
-      } catch (err) {
-        alert('No se pudo abrir el enlace de entrenamiento: ' + (err.message || err));
-      }
-    }
-
-    // Verificar si llegó un plan por Enlace Mágico clásico (#c=... o #r=...)
-    var importada = await Storage.procesarEnlaceMagicoEnHash();
-
-    if (importadaNube && importadaNube.rutina) {
-      aplicarPlanDesdeNubeLocal(importadaNube, true);
-    } else {
-      refrescarTodaLaApp();
-    }
-    actualizarTodasUtilidades();
-
-    if (importada && importada.rutina) {
-      mostrarBienvenidaCliente(importada);
-    }
-
-    // Conectar actualizaciones automáticas desde la nube para clientes vinculados
-    var conectarEscuchaNube = function() {
-      if (!Cloud()) return;
-      Cloud().iniciarEscuchaClienteNube(function(info) {
-        if (!esAdminActivo()) aplicarPlanDesdeNubeLocal(info, false);
-      });
-      Cloud().reintentarPendientesNube();
-    };
-    conectarEscuchaNube();
-    window.addEventListener('cgm-cloud-ready', function() {
-      conectarEscuchaNube();
-      refrescarTodaLaApp();
-    });
-    window.addEventListener('cgm-cloud-state', function() {
-      refrescarTodaLaApp();
-    });
-
+  function registrarEventosUI() {
     // Navegación inferior
     var navBtns = document.querySelectorAll('.nav-btn');
     for (var n = 0; n < navBtns.length; n++) {
@@ -2750,7 +2717,7 @@
 
     // Registrar Service Worker PWA y detectar actualizaciones
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js?v=11').then(function(reg) {
+      navigator.serviceWorker.register('./sw.js?v=12').then(function(reg) {
         reg.addEventListener('updatefound', function() {
           var nuevoSw = reg.installing;
           if (!nuevoSw) return;
@@ -2786,6 +2753,82 @@
         peticionPWA.userChoice.then(function() { peticionPWA = null; $('pwaBanner').classList.remove('show'); });
       } else if ($('installGuideModal')) {
         $('installGuideModal').classList.add('open');
+      }
+    });
+  }
+
+  async function iniciarAplicacion() {
+    // 1. Registrar SIEMPRE todos los botones y navegación al instante antes de cualquier operación asíncrona
+    try {
+      registrarEventosUI();
+    } catch (errUI) {
+      console.error('Error registrando eventos UI:', errUI);
+    }
+
+    try {
+      ultimoEstadoAdminRefresco = esAdminActivo();
+      refrescarTodaLaApp();
+      actualizarTodasUtilidades();
+    } catch (errInit) {
+      console.error('Error en pintado inicial:', errInit);
+    }
+
+    // 2. Si llegó un enlace corto de cliente Firebase (#id=...&k=...), esperar brevemente al SDK modular
+    await esperarModuloNubeSiHayHash();
+
+    var importadaNube = null;
+    if (Cloud() && window.location.hash.indexOf('#id=') === 0) {
+      try {
+        Storage.cerrarSesionAdmin();
+        importadaNube = await Cloud().procesarEnlaceNubeEnHash();
+      } catch (err) {
+        alert('No se pudo abrir el enlace de entrenamiento: ' + (err.message || err));
+      }
+    }
+
+    // 3. Verificar si llegó un plan por Enlace Mágico clásico (#c=... o #r=...)
+    var importada = null;
+    try {
+      importada = await Storage.procesarEnlaceMagicoEnHash();
+    } catch (errHash) {
+      console.error('Error procesando hash:', errHash);
+    }
+
+    if (importadaNube && importadaNube.rutina) {
+      aplicarPlanDesdeNubeLocal(importadaNube, true);
+    } else if (importada) {
+      refrescarTodaLaApp();
+      mostrarBienvenidaCliente(importada);
+    }
+
+    // 4. Conectar actualizaciones automáticas desde la nube sin provocar bucles de redibujo
+    var conectarEscuchaNube = function() {
+      if (!Cloud()) return;
+      Cloud().iniciarEscuchaClienteNube(function(info) {
+        if (!esAdminActivo()) aplicarPlanDesdeNubeLocal(info, false);
+      });
+      Cloud().reintentarPendientesNube();
+    };
+    conectarEscuchaNube();
+
+    window.addEventListener('cgm-cloud-ready', function() {
+      conectarEscuchaNube();
+      var ahoraAdmin = esAdminActivo();
+      if (ahoraAdmin !== ultimoEstadoAdminRefresco) {
+        ultimoEstadoAdminRefresco = ahoraAdmin;
+        refrescarTodaLaApp();
+      } else {
+        actualizarPanelNubeAdmin();
+      }
+    });
+
+    window.addEventListener('cgm-cloud-state', function() {
+      var ahoraAdmin = esAdminActivo();
+      if (ahoraAdmin !== ultimoEstadoAdminRefresco) {
+        ultimoEstadoAdminRefresco = ahoraAdmin;
+        refrescarTodaLaApp();
+      } else {
+        actualizarPanelNubeAdmin();
       }
     });
   }
