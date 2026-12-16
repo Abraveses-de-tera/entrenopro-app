@@ -10,6 +10,58 @@
   var CLAVE_INDICE_PERFILES = 'entrenopro_perfiles_v1';
   var CLAVE_PERFIL_ACTIVO = 'entrenopro_perfil_activo_v1';
   var PREFIJO_DATOS = 'entrenopro_datos_';
+  var CLAVE_ADMIN_HASH = 'cgm_perf_admin_hash_v1';
+  var CLAVE_ADMIN_SESION = 'cgm_perf_admin_sesion';
+
+  // Hash SHA-256 predeterminado para acceso de Administración (sin clave en texto plano)
+  var HASH_ADMIN_PREDETERMINADO = '83bfdadda0d6802f112ee6cdd0b51500dc6f7ca31da7904041dc031141fd9869';
+
+  async function calcularHashSHA256(cadena) {
+    if (!global.crypto || !global.crypto.subtle) {
+      var h = 0;
+      for (var i = 0; i < cadena.length; i++) {
+        h = ((h << 5) - h) + cadena.charCodeAt(i);
+        h |= 0;
+      }
+      return 'hash_' + Math.abs(h);
+    }
+    var buf = new TextEncoder().encode(cadena);
+    var hashBuf = await global.crypto.subtle.digest('SHA-256', buf);
+    var arr = Array.from(new Uint8Array(hashBuf));
+    return arr.map(function(b) { return b.toString(16).padStart(2, '0'); }).join('');
+  }
+
+  function esAdmin() {
+    try {
+      return sessionStorage.getItem(CLAVE_ADMIN_SESION) === 'ok';
+    } catch (e) {
+      return false;
+    }
+  }
+
+  async function autenticarAdmin(clave) {
+    if (!clave) return false;
+    var hashIngresado = await calcularHashSHA256(String(clave).trim());
+    var hashGuardado = localStorage.getItem(CLAVE_ADMIN_HASH) || HASH_ADMIN_PREDETERMINADO;
+    if (hashIngresado === hashGuardado) {
+      try { sessionStorage.setItem(CLAVE_ADMIN_SESION, 'ok'); } catch (e) {}
+      return true;
+    }
+    return false;
+  }
+
+  function cerrarSesionAdmin() {
+    try { sessionStorage.removeItem(CLAVE_ADMIN_SESION); } catch (e) {}
+  }
+
+  async function cambiarPasswordAdmin(nuevaClave) {
+    if (!nuevaClave || String(nuevaClave).trim().length < 4) {
+      throw new Error('La nueva contraseña debe tener al menos 4 caracteres.');
+    }
+    var nuevoHash = await calcularHashSHA256(String(nuevaClave).trim());
+    localStorage.setItem(CLAVE_ADMIN_HASH, nuevoHash);
+    return true;
+  }
 
   var AJUSTES_POR_DEFECTO = {
     tecladoTactilGym: true,
@@ -303,15 +355,17 @@
   }
 
   // ===========================================================================
-  // ENLACE MÁGICO (COMPARTIR RUTINA LIMPIA ENTRE USUARIOS / WHATSAPP)
+  // ENLACE PERSONALIZADO PARA CLIENTE (WHATSAPP)
   // ===========================================================================
-  async function generarEnlaceMagico(rutinaId) {
+  async function generarEnlaceMagico(rutinaId, nombreCliente, notaBienvenida) {
     var r = obtenerRutinaPorId(rutinaId);
     if (!r) throw new Error('Rutina no encontrada');
 
-    // Empaquetar solo estructura limpia (sin progreso personal)
+    // Empaquetar solo nombre del cliente y estructura limpia (sin pesos previos)
     var paquete = {
-      v: 1,
+      v: 2,
+      c: (nombreCliente || '').trim(),
+      m: (notaBienvenida || '').trim(),
       t: r.titulo,
       d: r.descripcion || '',
       dias: (r.dias || []).map(function(dia) {
@@ -347,15 +401,21 @@
     }
 
     var base = global.location.href.split('#')[0].split('?')[0];
-    return base + '#r=' + b64;
+    return base + '#c=' + b64;
   }
 
   async function procesarEnlaceMagicoEnHash() {
     var hash = global.location.hash || '';
-    if (hash.indexOf('#r=') !== 0) return null;
+    var prefix = '';
+    if (hash.indexOf('#c=') === 0) prefix = '#c=';
+    else if (hash.indexOf('#r=') === 0) prefix = '#r=';
+    if (!prefix) return null;
 
     try {
-      var payload = hash.slice(3);
+      // Asegurar modo cliente bloqueado al abrir un enlace enviado por el entrenador
+      cerrarSesionAdmin();
+
+      var payload = hash.slice(prefix.length);
       var jsonStr = '';
 
       if (payload.indexOf('gz_') === 0 && typeof DecompressionStream !== 'undefined') {
@@ -375,9 +435,36 @@
       var paq = JSON.parse(jsonStr);
       if (!paq || !Array.isArray(paq.dias)) return null;
 
+      var nombreCliente = (paq.c || '').trim();
+      if (nombreCliente) {
+        var perfiles = obtenerPerfiles();
+        var objetivo = null;
+        for (var pIdx = 0; pIdx < perfiles.length; pIdx++) {
+          if (perfiles[pIdx].nombre.toLowerCase() === nombreCliente.toLowerCase()) {
+            objetivo = perfiles[pIdx];
+            break;
+          }
+        }
+        if (objetivo) {
+          cambiarPerfilActivo(objetivo.id);
+        } else if (perfiles.length === 1 && perfiles[0].id === 'usr_principal' && perfiles[0].nombre === 'Mi Perfil') {
+          actualizarPerfil(perfiles[0].id, {
+            nombre: nombreCliente,
+            avatar: nombreCliente.charAt(0).toUpperCase(),
+            objetivo: paq.m || 'Plan personalizado CGM Performance'
+          });
+        } else {
+          crearPerfil({
+            nombre: nombreCliente,
+            avatar: nombreCliente.charAt(0).toUpperCase(),
+            objetivo: paq.m || 'Plan personalizado CGM Performance'
+          });
+        }
+      }
+
       var nuevaRutina = {
-        titulo: paq.t || 'Rutina Compartida',
-        descripcion: paq.d || 'Importada mediante Enlace Mágico',
+        titulo: paq.t || 'Mi Rutina Personalizada',
+        descripcion: paq.d || (nombreCliente ? ('Plan de ' + nombreCliente) : 'Asignada por Carlos Graña'),
         dias: paq.dias.map(function(dia, idxD) {
           return {
             id: 'D' + (idxD + 1),
@@ -410,9 +497,13 @@
         global.location.hash = '';
       }
 
-      return guardada;
+      return {
+        rutina: guardada,
+        cliente: nombreCliente,
+        nota: paq.m || ''
+      };
     } catch (err) {
-      console.error('Error procesando enlace mágico:', err);
+      console.error('Error procesando enlace de cliente:', err);
       return null;
     }
   }
@@ -493,6 +584,10 @@
   }
 
   global.ENTRENO_STORAGE = {
+    esAdmin: esAdmin,
+    autenticarAdmin: autenticarAdmin,
+    cerrarSesionAdmin: cerrarSesionAdmin,
+    cambiarPasswordAdmin: cambiarPasswordAdmin,
     obtenerPerfiles: obtenerPerfiles,
     obtenerPerfilActivo: obtenerPerfilActivo,
     cambiarPerfilActivo: cambiarPerfilActivo,

@@ -25,6 +25,7 @@
   var bloqueoPantalla = null;
   var peticionPWA = null;
   var videoActual = { driveId: '', youtubeId: '', fuente: 'drive' };
+  var rutinaIdParaCompartir = null;
 
   function $(id) {
     return document.getElementById(id);
@@ -141,11 +142,22 @@
   }
 
   function refrescarTodaLaApp() {
+    var esAdmin = Storage.esAdmin();
+    document.body.classList.toggle('is-admin', esAdmin);
+
     var perfil = Storage.obtenerPerfilActivo();
     if ($('headerProfileAvatar')) $('headerProfileAvatar').textContent = obtenerInicialAvatar(perfil);
     if ($('headerProfileName')) $('headerProfileName').textContent = perfil.nombre || 'Mi Perfil';
+    if ($('headerProfileSwitchBtn')) {
+      $('headerProfileSwitchBtn').style.cursor = esAdmin ? 'pointer' : 'default';
+      $('headerProfileSwitchBtn').title = esAdmin ? 'Cambiar de persona' : (perfil.nombre || 'Tu cuenta');
+    }
 
     var datos = Storage.obtenerDatosUsuario();
+    var act = Storage.obtenerRutinaPorId(datos.rutinaActivaId) || (datos.rutinas && datos.rutinas[0]) || null;
+    if ($('clientOwnInfoText')) {
+      $('clientOwnInfoText').textContent = 'Perfil activo: ' + (perfil.nombre || 'Cliente') + (act ? ' · Plan: ' + act.titulo : '') + '. Toca «Entrenar» para comenzar o revisa tu avance en «Historial».';
+    }
     if ($('settingGymKeypad')) $('settingGymKeypad').checked = datos.ajustes.tecladoTactilGym !== false;
     if ($('settingSound')) $('settingSound').checked = datos.ajustes.sonidoActivado !== false;
     if ($('settingVibrate')) $('settingVibrate').checked = datos.ajustes.vibracionActivada !== false;
@@ -162,41 +174,54 @@
   // LOBBY DE ENTRENAMIENTO (RUTINAS PROPIAS + DÍAS)
   // ===========================================================================
   function renderizarLobbyRutinas() {
+    var esAdmin = Storage.esAdmin();
     var datos = Storage.obtenerDatosUsuario();
     var rutinas = datos.rutinas || [];
     var cont = $('routinesListContainer');
     var countBadge = $('routinesCountBadge');
     var daysSection = $('activeRoutineDaysSection');
 
-    if (countBadge) countBadge.textContent = rutinas.length + (rutinas.length === 1 ? ' rutina' : ' rutinas');
+    if (countBadge) {
+      countBadge.textContent = esAdmin
+        ? (rutinas.length + (rutinas.length === 1 ? ' rutina' : ' rutinas'))
+        : (rutinas.length > 0 ? 'Tu plan activo' : 'Sin plan');
+    }
     if (!cont) return;
 
     if (rutinas.length === 0) {
-      cont.innerHTML = '<div class="empty-routines-card">' +
-        '<img src="icon.png" alt="CGM Performance" style="width:62px; height:62px; border-radius:14px; border:1px solid var(--border-accent); margin-bottom:6px;">' +
-        '<h3>¿Cómo quieres empezar?</h3>' +
-        '<p>Todavía no tienes ninguna rutina guardada. Elige la de Carlos Graña para empezar al instante, busca otra ya hecha o crea la tuya:</p>' +
-        '<div style="display:flex; justify-content:center; gap:8px; flex-wrap:wrap;">' +
-        '  <button class="btn-primary" id="btnEmptyLoadCGM">Usar rutina de Carlos Graña (4 días)</button>' +
-        '  <button class="btn-secondary" id="btnEmptyTemplates">Ver otras rutinas</button>' +
-        '  <button class="btn-secondary" id="btnEmptyCreate">Hacer la mía propia</button>' +
-        '</div>' +
-        '</div>';
-      escuchar($('btnEmptyLoadCGM'), 'click', function() {
-        var tplCGM = DB.plantillas && DB.plantillas[0] ? JSON.parse(JSON.stringify(DB.plantillas[0])) : null;
-        if (!tplCGM) return;
-        var g = Storage.guardarRutina({
-          id: null,
-          titulo: 'Rutina Carlos Graña (4 Días)',
-          descripcion: 'Plan CGM Frecuencia 1,5',
-          dias: tplCGM.dias
+      if (!esAdmin) {
+        cont.innerHTML = '<div id="clientWelcomeEmptyCard" class="empty-routines-card">' +
+          '<img src="icon.png" alt="CGM Performance" style="width:66px; height:66px; border-radius:14px; border:1px solid var(--border-accent); margin-bottom:8px;">' +
+          '<h3>Tu app está lista</h3>' +
+          '<p>Todavía no tienes cargado tu plan de entrenamiento. Abre el enlace personalizado que te envió Carlos Graña por WhatsApp para que aparezca aquí automáticamente.</p>' +
+          '</div>';
+      } else {
+        cont.innerHTML = '<div class="empty-routines-card">' +
+          '<img src="icon.png" alt="CGM Performance" style="width:62px; height:62px; border-radius:14px; border:1px solid var(--border-accent); margin-bottom:6px;">' +
+          '<h3>Empieza creando un plan</h3>' +
+          '<p>Sube un PDF desde el botón superior, elige la rutina oficial de Carlos Graña o crea una nueva para enviársela a un cliente por WhatsApp:</p>' +
+          '<div style="display:flex; justify-content:center; gap:8px; flex-wrap:wrap;">' +
+          '  <button class="btn-primary" id="btnEmptyLoadCGM">Usar rutina de Carlos Graña (4 días)</button>' +
+          '  <button class="btn-secondary" id="btnEmptyTemplates">Ver otras rutinas</button>' +
+          '  <button class="btn-secondary" id="btnEmptyCreate">Crear rutina nueva</button>' +
+          '</div>' +
+          '</div>';
+        escuchar($('btnEmptyLoadCGM'), 'click', function() {
+          var tplCGM = DB.plantillas && DB.plantillas[0] ? JSON.parse(JSON.stringify(DB.plantillas[0])) : null;
+          if (!tplCGM) return;
+          var g = Storage.guardarRutina({
+            id: null,
+            titulo: 'Rutina Carlos Graña (4 Días)',
+            descripcion: 'Plan CGM Frecuencia 1,5',
+            dias: tplCGM.dias
+          });
+          Storage.establecerRutinaActiva(g.id);
+          renderizarLobbyRutinas();
+          mostrarToast('¡Rutina de Carlos Graña lista para entrenar!');
         });
-        Storage.establecerRutinaActiva(g.id);
-        renderizarLobbyRutinas();
-        mostrarToast('¡Rutina de Carlos Graña lista para entrenar!');
-      });
-      escuchar($('btnEmptyCreate'), 'click', function() { abrirConstructorRutina(null); });
-      escuchar($('btnEmptyTemplates'), 'click', abrirModalPlantillas);
+        escuchar($('btnEmptyCreate'), 'click', function() { abrirConstructorRutina(null); });
+        escuchar($('btnEmptyTemplates'), 'click', abrirModalPlantillas);
+      }
       if (daysSection) daysSection.style.display = 'none';
       return;
     }
@@ -224,12 +249,14 @@
         html += '    <button class="btn-primary-sm btn-select-rutina" data-id="' + r.id + '">Elegir</button>';
       }
       html += '  </div>';
-      html += '  <div class="routine-card-actions">';
-      html += '    <button class="btn-secondary-sm btn-edit-rutina" data-id="' + r.id + '">' + SVG.edit + ' Editar</button>';
-      html += '    <button class="btn-secondary-sm btn-share-rutina" data-id="' + r.id + '">' + SVG.share + ' WhatsApp</button>';
-      html += '    <button class="btn-secondary-sm btn-dup-rutina" data-id="' + r.id + '">' + SVG.copy + ' Copiar</button>';
-      html += '    <button class="btn-secondary-sm btn-del-rutina" data-id="' + r.id + '" style="color:#f87171;">' + SVG.trash + ' Borrar</button>';
-      html += '  </div>';
+      if (esAdmin) {
+        html += '  <div class="routine-card-actions">';
+        html += '    <button class="btn-secondary-sm btn-edit-rutina" data-id="' + r.id + '">' + SVG.edit + ' Editar</button>';
+        html += '    <button class="btn-secondary-sm btn-share-rutina" data-id="' + r.id + '">' + SVG.share + ' WhatsApp</button>';
+        html += '    <button class="btn-secondary-sm btn-dup-rutina" data-id="' + r.id + '">' + SVG.copy + ' Copiar</button>';
+        html += '    <button class="btn-secondary-sm btn-del-rutina" data-id="' + r.id + '" style="color:#f87171;">' + SVG.trash + ' Borrar</button>';
+        html += '  </div>';
+      }
       html += '</div>';
     }
     cont.innerHTML = html;
@@ -244,42 +271,44 @@
         });
       })(btnsSelect[a]);
     }
-    var btnsEdit = cont.querySelectorAll('.btn-edit-rutina');
-    for (var ed = 0; ed < btnsEdit.length; ed++) {
-      (function(b) {
-        b.addEventListener('click', function() {
-          var rut = Storage.obtenerRutinaPorId(b.dataset.id);
-          if (rut) abrirConstructorRutina(rut);
-        });
-      })(btnsEdit[ed]);
-    }
-    var btnsShare = cont.querySelectorAll('.btn-share-rutina');
-    for (var sh = 0; sh < btnsShare.length; sh++) {
-      (function(b) {
-        b.addEventListener('click', function() { abrirModalEnlaceMagico(b.dataset.id); });
-      })(btnsShare[sh]);
-    }
-    var btnsDup = cont.querySelectorAll('.btn-dup-rutina');
-    for (var dp = 0; dp < btnsDup.length; dp++) {
-      (function(b) {
-        b.addEventListener('click', function() {
-          Storage.duplicarRutina(b.dataset.id);
-          renderizarLobbyRutinas();
-          mostrarToast('Copia creada');
-        });
-      })(btnsDup[dp]);
-    }
-    var btnsDel = cont.querySelectorAll('.btn-del-rutina');
-    for (var dl = 0; dl < btnsDel.length; dl++) {
-      (function(b) {
-        b.addEventListener('click', function() {
-          if (confirm('¿Quieres borrar esta rutina? Tus marcas y días entrenados anteriores seguirán guardados.')) {
-            Storage.eliminarRutina(b.dataset.id);
+    if (esAdmin) {
+      var btnsEdit = cont.querySelectorAll('.btn-edit-rutina');
+      for (var ed = 0; ed < btnsEdit.length; ed++) {
+        (function(b) {
+          b.addEventListener('click', function() {
+            var rut = Storage.obtenerRutinaPorId(b.dataset.id);
+            if (rut) abrirConstructorRutina(rut);
+          });
+        })(btnsEdit[ed]);
+      }
+      var btnsShare = cont.querySelectorAll('.btn-share-rutina');
+      for (var sh = 0; sh < btnsShare.length; sh++) {
+        (function(b) {
+          b.addEventListener('click', function() { abrirModalEnlaceMagico(b.dataset.id); });
+        })(btnsShare[sh]);
+      }
+      var btnsDup = cont.querySelectorAll('.btn-dup-rutina');
+      for (var dp = 0; dp < btnsDup.length; dp++) {
+        (function(b) {
+          b.addEventListener('click', function() {
+            Storage.duplicarRutina(b.dataset.id);
             renderizarLobbyRutinas();
-            mostrarToast('Rutina borrada');
-          }
-        });
-      })(btnsDel[dl]);
+            mostrarToast('Copia creada');
+          });
+        })(btnsDup[dp]);
+      }
+      var btnsDel = cont.querySelectorAll('.btn-del-rutina');
+      for (var dl = 0; dl < btnsDel.length; dl++) {
+        (function(b) {
+          b.addEventListener('click', function() {
+            if (confirm('¿Quieres borrar esta rutina? Tus marcas y días entrenados anteriores seguirán guardados.')) {
+              Storage.eliminarRutina(b.dataset.id);
+              renderizarLobbyRutinas();
+              mostrarToast('Rutina borrada');
+            }
+          });
+        })(btnsDel[dl]);
+      }
     }
 
     // Renderizar Días de la Rutina Activa
@@ -513,7 +542,9 @@
 
       html += '  <div class="exercise-card-footer">';
       html += '    <button class="btn-ghost-sm btn-add-set" data-ex-idx="' + exIdx + '">+ Añadir Serie</button>';
-      html += '    <button class="btn-ghost-sm btn-remove-ex-session" data-ex-idx="' + exIdx + '" style="color:#f87171;">Quitar ejercicio</button>';
+      if (Storage.esAdmin()) {
+        html += '    <button class="btn-ghost-sm btn-remove-ex-session" data-ex-idx="' + exIdx + '" style="color:#f87171;">Quitar ejercicio</button>';
+      }
       html += '  </div>';
       html += '</div>';
     }
@@ -1632,17 +1663,76 @@
     }
   }
 
-  async function abrirModalEnlaceMagico(rutinaId) {
+  async function actualizarPreviewEnlaceMagico() {
+    if (!rutinaIdParaCompartir || !Storage.esAdmin()) return;
     try {
-      var url = await Storage.generarEnlaceMagico(rutinaId);
-      var r = Storage.obtenerRutinaPorId(rutinaId);
-      var msg = '¡Hola! Aquí tienes tu rutina "' + r.titulo + '" para entrenar con los vídeos de Carlos Graña. Toca el enlace en tu móvil para abrirla:\n\n' + url;
-      $('magicLinkPreviewText').value = msg;
-      $('btnShareWhatsApp').href = 'https://wa.me/?text=' + encodeURIComponent(msg);
-      $('magicLinkModal').classList.add('open');
+      var r = Storage.obtenerRutinaPorId(rutinaIdParaCompartir);
+      if (!r) return;
+      var nomCliente = ($('magicClientNameInput') ? $('magicClientNameInput').value : '').trim();
+      var notaCliente = ($('magicClientNoteInput') ? $('magicClientNoteInput').value : '').trim();
+      var url = await Storage.generarEnlaceMagico(rutinaIdParaCompartir, nomCliente, notaCliente);
+      var saludo = nomCliente ? ('¡Hola ' + nomCliente + '!') : '¡Hola!';
+      var msg = saludo + ' Aquí tienes tu aplicación CGM Performance preparada con tu rutina "' + r.titulo + '"' +
+        (notaCliente ? ' (' + notaCliente + ')' : '') +
+        '.\n\nToca este enlace desde tu móvil para abrir tu plan personalizado:\n' + url;
+      if ($('magicLinkPreviewText')) $('magicLinkPreviewText').value = msg;
+      if ($('btnShareWhatsApp')) $('btnShareWhatsApp').href = 'https://wa.me/?text=' + encodeURIComponent(msg);
     } catch (err) {
       alert('No se pudo generar el enlace: ' + err.message);
     }
+  }
+
+  async function abrirModalEnlaceMagico(rutinaId) {
+    if (!Storage.esAdmin()) return;
+    rutinaIdParaCompartir = rutinaId;
+    if ($('magicClientNameInput')) $('magicClientNameInput').value = '';
+    if ($('magicClientNoteInput')) $('magicClientNoteInput').value = '';
+    await actualizarPreviewEnlaceMagico();
+    if ($('magicLinkModal')) $('magicLinkModal').classList.add('open');
+  }
+
+  function abrirModalLoginAdmin() {
+    if ($('adminPasswordInput')) $('adminPasswordInput').value = '';
+    if ($('adminLoginError')) {
+      $('adminLoginError').style.display = 'none';
+      $('adminLoginError').textContent = '';
+    }
+    if ($('adminLoginModal')) $('adminLoginModal').classList.add('open');
+    setTimeout(function() {
+      if ($('adminPasswordInput')) $('adminPasswordInput').focus();
+    }, 80);
+  }
+
+  async function intentarLoginAdmin() {
+    var clave = $('adminPasswordInput') ? $('adminPasswordInput').value : '';
+    var ok = await Storage.autenticarAdmin(clave);
+    if (ok) {
+      if ($('adminLoginModal')) $('adminLoginModal').classList.remove('open');
+      if ($('adminPasswordInput')) $('adminPasswordInput').value = '';
+      refrescarTodaLaApp();
+      mostrarToast('Modo Entrenador activado');
+    } else if ($('adminLoginError')) {
+      $('adminLoginError').textContent = 'Contraseña incorrecta. Inténtalo de nuevo.';
+      $('adminLoginError').style.display = 'block';
+    }
+  }
+
+  function mostrarBienvenidaCliente(importada) {
+    if (!importada || !importada.rutina) return;
+    if ($('welcomeClientGreeting')) {
+      $('welcomeClientGreeting').textContent = importada.cliente
+        ? ('¡Hola, ' + importada.cliente + '!')
+        : '¡Tu plan ya está listo!';
+    }
+    if ($('welcomeClientRoutineName')) {
+      $('welcomeClientRoutineName').textContent = importada.rutina.titulo || 'Plan personalizado CGM';
+    }
+    if ($('welcomeClientNote')) {
+      $('welcomeClientNote').textContent = importada.nota
+        ? importada.nota
+        : 'Todo está preparado para ti. Toca el día que entrenas hoy para comenzar y ver los vídeos de Carlos Graña.';
+    }
+    if ($('welcomeClientModal')) $('welcomeClientModal').classList.add('open');
   }
 
   function descargarArchivoJSON(obj, nombreArchivo) {
@@ -1694,14 +1784,15 @@
   // INICIALIZACIÓN DE EVENTOS
   // ===========================================================================
   async function iniciarAplicacion() {
-    // Verificar si llegó una rutina por Enlace Mágico (#r=...)
+    // Verificar si llegó un plan personalizado por Enlace Mágico (#c=... o #r=...)
     var importada = await Storage.procesarEnlaceMagicoEnHash();
-    if (importada) {
-      mostrarToast('¡Rutina "' + importada.titulo + '" cargada en tu perfil!');
-    }
 
     refrescarTodaLaApp();
     actualizarTodasUtilidades();
+
+    if (importada && importada.rutina) {
+      mostrarBienvenidaCliente(importada);
+    }
 
     // Navegación inferior
     var navBtns = document.querySelectorAll('.nav-btn');
@@ -1712,7 +1803,10 @@
     }
 
     // Cabecera
-    escuchar($('headerProfileSwitchBtn'), 'click', abrirSelectorRapidoPerfil);
+    escuchar($('headerProfileSwitchBtn'), 'click', function() {
+      if (!Storage.esAdmin()) return;
+      abrirSelectorRapidoPerfil();
+    });
     escuchar($('plateCalcQuickBtn'), 'click', function() { abrirCalculadoraDiscosRapida(60); });
     escuchar($('soundToggleBtn'), 'click', function() {
       var d = Storage.obtenerDatosUsuario();
@@ -1734,12 +1828,27 @@
       }
     });
 
-    // Lobby Entrenar
-    escuchar($('btnStartEmptyWorkout'), 'click', iniciarEntrenamientoLibre);
-    escuchar($('btnNewRoutineBuilder'), 'click', function() { abrirConstructorRutina(null); });
-    escuchar($('btnImportPdfRoutine'), 'click', function() { $('pdfUploadModal').classList.add('open'); });
-    escuchar($('btnOpenTemplates'), 'click', abrirModalPlantillas);
-    escuchar($('btnImportJsonRoutine'), 'click', function() { $('importRoutineJsonInput').click(); });
+    // Lobby Entrenar (acciones de edición solo disponibles para Entrenador)
+    escuchar($('btnStartEmptyWorkout'), 'click', function() {
+      if (!Storage.esAdmin()) return;
+      iniciarEntrenamientoLibre();
+    });
+    escuchar($('btnNewRoutineBuilder'), 'click', function() {
+      if (!Storage.esAdmin()) return;
+      abrirConstructorRutina(null);
+    });
+    escuchar($('btnImportPdfRoutine'), 'click', function() {
+      if (!Storage.esAdmin()) return;
+      $('pdfUploadModal').classList.add('open');
+    });
+    escuchar($('btnOpenTemplates'), 'click', function() {
+      if (!Storage.esAdmin()) return;
+      abrirModalPlantillas();
+    });
+    escuchar($('btnImportJsonRoutine'), 'click', function() {
+      if (!Storage.esAdmin()) return;
+      $('importRoutineJsonInput').click();
+    });
     escuchar($('importRoutineJsonInput'), 'change', function(e) {
       var f = e.target.files[0]; if (!f) return;
       var rd = new FileReader();
@@ -1876,13 +1985,49 @@
     });
     escuchar($('pdfFileInput'), 'change', function(e) { if (e.target.files[0]) procesarArchivoPDF(e.target.files[0]); e.target.value = ''; });
 
-    // Plantillas y Enlace Mágico
+    // Plantillas y Enlace Mágico WhatsApp
     escuchar($('closeTemplatesBtn'), 'click', function() { $('templatesModal').classList.remove('open'); });
     escuchar($('closeMagicLinkBtn'), 'click', function() { $('magicLinkModal').classList.remove('open'); });
+    escuchar($('btnRegenerateMagicLink'), 'click', actualizarPreviewEnlaceMagico);
+    escuchar($('magicClientNameInput'), 'input', actualizarPreviewEnlaceMagico);
+    escuchar($('magicClientNoteInput'), 'input', actualizarPreviewEnlaceMagico);
     escuchar($('btnCopyMagicLink'), 'click', function() {
       navigator.clipboard.writeText($('magicLinkPreviewText').value).then(function() {
-        mostrarToast('Enlace copiado al portapapeles');
+        mostrarToast('Mensaje y enlace copiados');
       }).catch(function() {});
+    });
+
+    // Bienvenida Cliente y Panel de Administración
+    escuchar($('btnCloseWelcomeClient'), 'click', function() {
+      if ($('welcomeClientModal')) $('welcomeClientModal').classList.remove('open');
+    });
+    escuchar($('btnOpenAdminLogin'), 'click', abrirModalLoginAdmin);
+    escuchar($('closeAdminLoginBtn'), 'click', function() { $('adminLoginModal').classList.remove('open'); });
+    escuchar($('btnCancelAdminLogin'), 'click', function() { $('adminLoginModal').classList.remove('open'); });
+    escuchar($('btnSubmitAdminLogin'), 'click', intentarLoginAdmin);
+    escuchar($('adminPasswordInput'), 'keydown', function(e) {
+      if (e.key === 'Enter') { e.preventDefault(); intentarLoginAdmin(); }
+    });
+    escuchar($('btnAdminLogout'), 'click', function() {
+      Storage.cerrarSesionAdmin();
+      refrescarTodaLaApp();
+      mostrarToast('Has salido del modo entrenador');
+    });
+    escuchar($('btnAdminGoToRoutines'), 'click', function() {
+      cambiarPestana('tab-workout');
+    });
+    escuchar($('btnAdminOpenPdf'), 'click', function() {
+      if (!Storage.esAdmin()) return;
+      cambiarPestana('tab-workout');
+      if ($('pdfUploadModal')) $('pdfUploadModal').classList.add('open');
+    });
+    escuchar($('btnAdminChangePass'), 'click', async function() {
+      if (!Storage.esAdmin()) return;
+      var nueva = prompt('Escribe la nueva contraseña de entrenador (mínimo 4 caracteres):');
+      if (!nueva) return;
+      if (nueva.trim().length < 4) return alert('La contraseña debe tener al menos 4 caracteres.');
+      var ok = await Storage.cambiarPasswordAdmin(nueva.trim());
+      if (ok) mostrarToast('Contraseña de entrenador actualizada en este dispositivo');
     });
 
     // Vídeo, Historial, Discos rápidos, Tipo Serie
@@ -2027,7 +2172,7 @@
 
     // Registrar Service Worker PWA
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js?v=5').catch(function() {});
+      navigator.serviceWorker.register('./sw.js?v=6').catch(function() {});
     }
     window.addEventListener('beforeinstallprompt', function(e) {
       e.preventDefault(); peticionPWA = e;

@@ -1578,6 +1578,19 @@ html, body {
   color: var(--text-main);
 }
 
+/* Control de visibilidad Admin vs Cliente */
+body:not(.is-admin) .admin-only {
+  display: none !important;
+}
+
+body.is-admin .client-only {
+  display: none !important;
+}
+
+#clientWelcomeEmptyCard {
+  margin-top: 8px;
+}
+
 @media (max-width: 520px) {
   .routine-action-bar { grid-template-columns: repeat(2, 1fr); }
   .routine-action-bar.three-cols { grid-template-columns: repeat(3, 1fr); }
