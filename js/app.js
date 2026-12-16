@@ -2750,7 +2750,7 @@
 
     // Registrar Service Worker PWA y detectar actualizaciones
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js?v=10').then(function(reg) {
+      navigator.serviceWorker.register('./sw.js?v=11').then(function(reg) {
         reg.addEventListener('updatefound', function() {
           var nuevoSw = reg.installing;
           if (!nuevoSw) return;

@@ -157,15 +157,19 @@
       return series;
     }
 
-    var matchSeriesSimple = texto.match(/([0-9]{1,2})\s*series/i);
+    var matchSeriesSimple = texto.match(/([0-9]{1,2})\s*series(?:\s*de\s*([0-9]{1,2}))?/i);
     if (matchSeriesSimple) {
       var cant = Math.min(12, Math.max(1, parseInt(matchSeriesSimple[1], 10)));
+      var repsDetectadas = matchSeriesSimple[2] ? parseInt(matchSeriesSimple[2], 10) : 12;
+      var esDesc = /descendente/i.test(texto);
       for (var j = 1; j <= cant; j++) {
-        var tipo = 'normal', insignia = 'SERIE', repsObj = 12;
+        var tipo = 'normal', insignia = 'SERIE', repsObj = repsDetectadas;
         if (/lastre/i.test(texto) && j === 1) {
-          tipo = 'lastre'; insignia = 'LASTRE'; repsObj = 8;
+          tipo = 'lastre'; insignia = 'LASTRE'; repsObj = matchSeriesSimple[2] ? repsDetectadas : 8;
         } else if (/fallo/i.test(texto) && j === cant) {
           tipo = 'fallo'; insignia = 'FALLO'; repsObj = 'Al fallo';
+        } else if (esDesc && j === cant) {
+          tipo = 'descendente'; insignia = 'DESCENDENTE';
         }
         series.push({ tipo: tipo, insignia: insignia, repeticionesObjetivo: repsObj });
       }
@@ -260,9 +264,11 @@
 
       if (/^C[ÓO]MO FUNCIONA|^REGLAS METODOL|^NOTAS GENERALES/i.test(raw)) break;
 
-      var infoDia = esEncabezadoDia(raw, dias.length + (diaActual ? 1 : 0));
+      var infoDia = esEncabezadoDia(raw, dias.length + (diaActual && diaActual.ejercicios.length > 0 ? 1 : 0));
       if (infoDia) {
-        if (diaActual) dias.push(diaActual);
+        if (diaActual && (diaActual.ejercicios.length > 0 || diaActual.esExplicito)) {
+          dias.push(diaActual);
+        }
 
         var nombreDia = infoDia.nombre;
         if (!nombreDia && i + 1 < lineasTotales.length) {
@@ -278,6 +284,7 @@
           numero: dias.length + 1,
           titulo: infoDia.titulo,
           nombre: nombreDia || ('Día ' + (dias.length + 1)),
+          esExplicito: true,
           ejercicios: []
         };
         ejercicioActual = null;
@@ -285,7 +292,7 @@
       }
 
       if (!diaActual) {
-        diaActual = { id: 'D1', numero: 1, titulo: 'DÍA 1', nombre: 'Día 1', ejercicios: [] };
+        diaActual = { id: 'D1', numero: 1, titulo: 'DÍA 1', nombre: 'Día 1', esExplicito: false, ejercicios: [] };
       }
 
       var matchExNum = raw.match(/^([0-9]{1,2})[\.\)]\s*(.+)$/);
