@@ -14,7 +14,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" href="icon.png">
   <link rel="apple-touch-icon" href="icon.png">
-  <link rel="stylesheet" href="styles.css?v=13">
+  <link rel="stylesheet" href="styles.css?v=14">
 </head>
 <body>
 
@@ -145,6 +145,14 @@
           <div class="active-workout-btns">
             <button id="btnCancelActiveWorkout" class="btn-danger-ghost" title="Salir sin guardar">Salir</button>
             <button id="btnFinishActiveWorkout" class="btn-success-solid">Terminar</button>
+          </div>
+        </div>
+        <div class="workout-progress-wrap">
+          <div class="workout-progress-top">
+            <span id="activeWorkoutProgressText">0 / 0 series completadas</span>
+          </div>
+          <div class="workout-progress-track">
+            <div id="activeWorkoutProgressFill" class="workout-progress-fill" style="width:0%;"></div>
           </div>
         </div>
 
@@ -349,6 +357,10 @@
           <button id="btnAdminGoToRoutines" type="button" class="btn-primary">Crear / Editar Rutinas</button>
           <button id="btnAdminOpenPdf" type="button" class="btn-secondary">Subir Rutina en PDF</button>
         </div>
+        <div style="margin-bottom:10px;">
+          <label class="input-label">Tu WhatsApp para recibir resúmenes de clientes (opcional)</label>
+          <input type="tel" id="trainerWhatsappInput" class="form-input" placeholder="Ej. 34611223344 (con prefijo 34)">
+        </div>
         <button id="btnAdminChangePass" type="button" class="btn-ghost-sm" style="width:100%; padding:8px;">Cambiar clave local (sin conexión)</button>
       </div>
 
@@ -361,6 +373,8 @@
           </div>
           <button id="btnRefreshCloudClients" type="button" class="btn-secondary-sm">Actualizar</button>
         </div>
+        <div id="cloudSummaryStrip" class="cloud-stats-row" style="display:none;"></div>
+        <input type="text" id="cloudClientsSearchInput" class="form-input" placeholder="Buscar cliente por nombre o rutina..." style="margin-top:8px; display:none;">
         <div id="cloudClientsListContainer" class="profiles-list" style="margin-top:10px;">
           <p class="helper-text" style="margin:0;">Inicia sesión con tu cuenta Firebase en Administración para ver aquí a tus clientes y sus entrenamientos en vivo.</p>
         </div>
@@ -1017,11 +1031,11 @@
   <!-- Scripts Modulares -->
   <script src="lib/pdf.min.js"></script>
   <script src="lib/pdf.worker.min.js"></script>
-  <script src="js/storage.js?v=13"></script>
-  <script src="js/ejercicios-db.js?v=13"></script>
-  <script src="js/pdf-parser.js?v=13"></script>
-  <script src="js/charts.js?v=13"></script>
-  <script type="module" src="js/firebase-cloud.js?v=13"></script>
-  <script src="js/app.js?v=13"></script>
+  <script src="js/storage.js?v=14"></script>
+  <script src="js/ejercicios-db.js?v=14"></script>
+  <script src="js/pdf-parser.js?v=14"></script>
+  <script src="js/charts.js?v=14"></script>
+  <script type="module" src="js/firebase-cloud.js?v=14"></script>
+  <script src="js/app.js?v=14"></script>
 </body>
 </html>

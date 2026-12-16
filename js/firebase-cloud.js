@@ -134,6 +134,7 @@ function sanitizarRutinaParaFirestore(rutina) {
   };
   if (r.id) out.id = String(r.id).slice(0, 80);
   if (r.descripcion) out.descripcion = String(r.descripcion).slice(0, 1000);
+  if (r.wa) out.wa = String(r.wa).replace(/[^0-9]/g, '').slice(0, 20);
   return out;
 }
 

@@ -181,6 +181,7 @@
     if ($('settingVibrate')) $('settingVibrate').checked = datos.ajustes.vibracionActivada !== false;
     if ($('settingDefaultRest')) $('settingDefaultRest').value = datos.ajustes.descansoDefectoSegs || 90;
     if ($('soundToggleBtn')) $('soundToggleBtn').classList.toggle('active', datos.ajustes.sonidoActivado !== false);
+    if ($('trainerWhatsappInput')) $('trainerWhatsappInput').value = Storage.obtenerWhatsappEntrenador();
 
     renderizarLobbyRutinas();
     renderizarPestanaProgreso();
@@ -487,13 +488,38 @@
     if ($('restTimerBar')) $('restTimerBar').classList.remove('visible');
     cerrarTecladoGym();
     entrenoActivo = null;
+    Storage.limpiarEntrenoEnCurso();
     $('activeWorkoutView').style.display = 'none';
     $('workoutLobbyView').style.display = 'block';
+  }
+
+  function actualizarBarraProgresoEntreno() {
+    if (!entrenoActivo) return;
+    var total = 0;
+    var hechas = 0;
+    var exs = entrenoActivo.ejercicios || [];
+    for (var i = 0; i < exs.length; i++) {
+      var srs = exs[i].series || [];
+      total += srs.length;
+      for (var j = 0; j < srs.length; j++) {
+        if (srs[j].completada) hechas++;
+      }
+    }
+    var pct = total > 0 ? Math.round((hechas / total) * 100) : 0;
+    if ($('activeWorkoutProgressText')) {
+      $('activeWorkoutProgressText').textContent = hechas + ' / ' + total + ' series completadas (' + pct + '%)';
+    }
+    if ($('activeWorkoutProgressFill')) {
+      $('activeWorkoutProgressFill').style.width = pct + '%';
+    }
   }
 
   function dibujarEjerciciosActivos() {
     var cont = $('exercisesContainer');
     if (!cont || !entrenoActivo) return;
+
+    Storage.guardarEntrenoEnCurso(entrenoActivo);
+    actualizarBarraProgresoEntreno();
 
     var exs = entrenoActivo.ejercicios;
     if (exs.length === 0) {
@@ -512,6 +538,9 @@
       var ex = exs[exIdx];
       var todosCompletos = ex.series.length > 0 && ex.series.every(function(s) { return s.completada; });
       var notaMaquina = datos.notasEjercicios[ex.dbId || ex.id] || '';
+      var matchVid = DB.buscar(ex.dbId || ex.id || ex.nombre);
+      var tieneVideo = !!(matchVid && ((matchVid.driveId && matchVid.estado !== 'rehacer') || matchVid.youtubeId));
+      var tienePrevios = ex.series.some(function(s) { return s.pesoAnterior !== null; });
 
       html += '<div class="exercise-card' + (todosCompletos ? ' completed' : '') + '" data-ex-idx="' + exIdx + '">';
       html += '  <div class="exercise-header">';
@@ -520,9 +549,13 @@
       html += '      <h3 class="exercise-name">' + escaparHTML(ex.nombre) + '</h3>';
       html += '    </div>';
       html += '    <div class="exercise-tools-btns">';
-      html += '      <button class="btn-video-trigger" data-ex-idx="' + exIdx + '" title="Ver cómo se hace">' + SVG.play + ' Cómo se hace</button>';
-      html += '      <button class="icon-btn btn-ex-history" data-ex-idx="' + exIdx + '" title="Ver última vez">' + SVG.history + '</button>';
-      html += '      <button class="icon-btn btn-ex-plates" data-ex-idx="' + exIdx + '" title="Ver discos para la barra">' + SVG.weights + '</button>';
+      if (tieneVideo) {
+        html += '      <button type="button" class="btn-video-trigger" data-ex-idx="' + exIdx + '" title="Ver cómo se hace">' + SVG.play + ' Cómo se hace</button>';
+      } else {
+        html += '      <span style="font-size:10px; color:var(--text-dim); padding:6px 4px;">Sin vídeo</span>';
+      }
+      html += '      <button type="button" class="icon-btn btn-ex-history" data-ex-idx="' + exIdx + '" title="Ver última vez">' + SVG.history + '</button>';
+      html += '      <button type="button" class="icon-btn btn-ex-plates" data-ex-idx="' + exIdx + '" title="Ver discos para la barra">' + SVG.weights + '</button>';
       html += '    </div>';
       html += '  </div>';
 
@@ -560,9 +593,14 @@
       html += '  </div>';
 
       html += '  <div class="exercise-card-footer">';
-      html += '    <button class="btn-ghost-sm btn-add-set" data-ex-idx="' + exIdx + '">+ Añadir Serie</button>';
+      html += '    <div style="display:flex; gap:6px; flex-wrap:wrap;">';
+      html += '      <button type="button" class="btn-ghost-sm btn-add-set" data-ex-idx="' + exIdx + '">+ Añadir Serie</button>';
+      if (tienePrevios) {
+        html += '      <button type="button" class="btn-ghost-sm btn-copy-all-prev" data-ex-idx="' + exIdx + '" style="color:var(--accent-light);">Repetir última vez</button>';
+      }
+      html += '    </div>';
       if (esAdminActivo()) {
-        html += '    <button class="btn-ghost-sm btn-remove-ex-session" data-ex-idx="' + exIdx + '" style="color:#f87171;">Quitar ejercicio</button>';
+        html += '    <button type="button" class="btn-ghost-sm btn-remove-ex-session" data-ex-idx="' + exIdx + '" style="color:#f87171;">Quitar ejercicio</button>';
       }
       html += '  </div>';
       html += '</div>';
@@ -589,6 +627,7 @@
         } else {
           inp.addEventListener('input', function() {
             entrenoActivo.ejercicios[inp.dataset.exIdx].series[inp.dataset.setIdx].peso = inp.value;
+            Storage.guardarEntrenoEnCurso(entrenoActivo);
           });
         }
       })(wInputs[i]);
@@ -604,6 +643,7 @@
         } else {
           inp.addEventListener('input', function() {
             entrenoActivo.ejercicios[inp.dataset.exIdx].series[inp.dataset.setIdx].repeticiones = inp.value;
+            Storage.guardarEntrenoEnCurso(entrenoActivo);
           });
         }
       })(rInputs[j]);
@@ -708,6 +748,30 @@
           dibujarEjerciciosActivos();
         });
       })(btnsAddSet[as]);
+    }
+
+    var btnsCopyAll = cont.querySelectorAll('.btn-copy-all-prev');
+    for (var ca = 0; ca < btnsCopyAll.length; ca++) {
+      (function(b) {
+        b.addEventListener('click', function() {
+          var ex = entrenoActivo.ejercicios[parseInt(b.dataset.exIdx, 10)];
+          if (!ex) return;
+          var copiadas = 0;
+          for (var s = 0; s < ex.series.length; s++) {
+            var sr = ex.series[s];
+            if (sr.pesoAnterior !== null) {
+              sr.peso = String(sr.pesoAnterior);
+              if (sr.repeticionesAnteriores !== null) sr.repeticiones = String(sr.repeticionesAnteriores);
+              copiadas++;
+            }
+          }
+          if (copiadas > 0) {
+            vibrar([35]);
+            dibujarEjerciciosActivos();
+            mostrarToast('Pesos de la última vez rellenados');
+          }
+        });
+      })(btnsCopyAll[ca]);
     }
 
     var btnsRemEx = cont.querySelectorAll('.btn-remove-ex-session');
@@ -856,6 +920,14 @@
     return lineas.join('\n');
   }
 
+  function construirUrlWhatsAppResumen(texto) {
+    var datos = Storage.obtenerDatosUsuario();
+    var tel = datos.whatsappEntrenador || Storage.obtenerWhatsappEntrenador();
+    return tel
+      ? ('https://wa.me/' + encodeURIComponent(tel) + '?text=' + encodeURIComponent(texto))
+      : ('https://wa.me/?text=' + encodeURIComponent(texto));
+  }
+
   function actualizarVistaModalEntrenoTerminado() {
     var datos = Storage.obtenerDatosUsuario();
     var ses = (datos.historial || []).filter(function(x) { return x.id === sesionRecienGuardadaId; })[0];
@@ -882,7 +954,7 @@
     }
     var textoWa = construirResumenWhatsAppSesion(ses);
     if ($('btnSendWorkoutWhatsApp')) {
-      $('btnSendWorkoutWhatsApp').href = 'https://wa.me/?text=' + encodeURIComponent(textoWa);
+      $('btnSendWorkoutWhatsApp').href = construirUrlWhatsAppResumen(textoWa);
     }
   }
 
@@ -1069,7 +1141,8 @@
       html += '  <div class="builder-day-header">';
       html += '    <span class="badge-gold">DÍA ' + (d + 1) + '</span>';
       html += '    <input type="text" class="form-input builder-day-name" data-day-idx="' + d + '" value="' + escaparHTML(dia.nombre || '') + '" placeholder="Nombre del día (ej. Torso, Pierna...)">';
-      html += '    <button class="btn-danger-ghost btn-builder-del-day" data-day-idx="' + d + '" title="Eliminar día">' + SVG.trash + '</button>';
+      html += '    <button type="button" class="btn-secondary-sm btn-builder-dup-day" data-day-idx="' + d + '" title="Duplicar día">' + SVG.copy + '</button>';
+      html += '    <button type="button" class="btn-danger-ghost btn-builder-del-day" data-day-idx="' + d + '" title="Eliminar día">' + SVG.trash + '</button>';
       html += '  </div>';
 
       for (var e = 0; e < dia.ejercicios.length; e++) {
@@ -1111,6 +1184,24 @@
           rutinaEnConstruccion.dias[inp.dataset.dayIdx].nombre = inp.value;
         });
       })(dayNames[dn]);
+    }
+    var dupDays = cont.querySelectorAll('.btn-builder-dup-day');
+    for (var dpd = 0; dpd < dupDays.length; dpd++) {
+      (function(b) {
+        b.addEventListener('click', function() {
+          var idxD = parseInt(b.dataset.dayIdx, 10);
+          var origDia = rutinaEnConstruccion.dias[idxD];
+          if (!origDia) return;
+          var copiaDia = JSON.parse(JSON.stringify(origDia));
+          copiaDia.id = 'D' + (rutinaEnConstruccion.dias.length + 1);
+          copiaDia.numero = rutinaEnConstruccion.dias.length + 1;
+          copiaDia.titulo = 'DÍA ' + copiaDia.numero;
+          copiaDia.nombre = (origDia.nombre || ('Día ' + (idxD + 1))) + ' (Copia)';
+          rutinaEnConstruccion.dias.splice(idxD + 1, 0, copiaDia);
+          renderizarDiasConstructor();
+          mostrarToast('Día duplicado');
+        });
+      })(dupDays[dpd]);
     }
     var delDays = cont.querySelectorAll('.btn-builder-del-day');
     for (var dd = 0; dd < delDays.length; dd++) {
@@ -1475,7 +1566,7 @@
               var sesObj = (dAct.historial || []).filter(function(x) { return x.id === btn.dataset.sesId; })[0];
               if (!sesObj) return;
               var txt = construirResumenWhatsAppSesion(sesObj);
-              window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank', 'noopener');
+              window.open(construirUrlWhatsAppResumen(txt), '_blank', 'noopener');
             });
           })(was[wi]);
         }
@@ -1853,6 +1944,11 @@
     var cambioReal = !previa || JSON.stringify(previa.dias) !== JSON.stringify(rutClon.dias) || previa.titulo !== rutClon.titulo;
     var guardada = Storage.guardarRutina(rutClon);
     Storage.establecerRutinaActiva(guardada.id);
+    if (info.rutina.wa) {
+      var datosWa = Storage.obtenerDatosUsuario();
+      datosWa.whatsappEntrenador = String(info.rutina.wa).replace(/[^0-9]/g, '');
+      Storage.guardarDatosUsuario(datosWa);
+    }
     refrescarTodaLaApp();
 
     if (mostrarBienvenida) {
@@ -1910,15 +2006,50 @@
 
   function renderizarClientesNube(lista) {
     var cont = $('cloudClientsListContainer');
+    var strip = $('cloudSummaryStrip');
+    var searchInp = $('cloudClientsSearchInput');
     if (!cont) return;
     if (!lista || lista.length === 0) {
+      if (strip) strip.style.display = 'none';
+      if (searchInp) searchInp.style.display = 'none';
       cont.innerHTML = '<p class="helper-text" style="margin:0;">Todavía no has enviado ningún enlace en la nube. Pulsa «WhatsApp» en cualquier rutina para crear tu primer cliente.</p>';
       return;
     }
 
+    var hace7d = Date.now() - (7 * 24 * 60 * 60 * 1000);
+    var activosSemana = 0;
+    var totalSesionesNube = 0;
+    for (var sIdx = 0; sIdx < lista.length; sIdx++) {
+      totalSesionesNube += Number(lista[sIdx].totalEntrenos || 0);
+      if (lista[sIdx].ultimaActividad && new Date(lista[sIdx].ultimaActividad).getTime() >= hace7d) {
+        activosSemana++;
+      }
+    }
+    if (strip) {
+      strip.style.display = 'grid';
+      strip.innerHTML =
+        '<div class="cloud-stat-chip"><strong>' + lista.length + '</strong><small>Clientes</small></div>' +
+        '<div class="cloud-stat-chip"><strong>' + activosSemana + '</strong><small>Activos (7d)</small></div>' +
+        '<div class="cloud-stat-chip"><strong>' + totalSesionesNube + '</strong><small>Entrenos</small></div>';
+    }
+    if (searchInp) searchInp.style.display = 'block';
+
+    var filtro = DB.normalizar(searchInp ? searchInp.value : '');
+    var filtrada = filtro
+      ? lista.filter(function(cl) {
+          return DB.normalizar(cl.nombre).indexOf(filtro) !== -1 ||
+            DB.normalizar(cl.rutina ? cl.rutina.titulo : '').indexOf(filtro) !== -1;
+        })
+      : lista;
+
+    if (filtrada.length === 0) {
+      cont.innerHTML = '<p class="helper-text" style="margin:0;">Ningún cliente coincide con esa búsqueda.</p>';
+      return;
+    }
+
     var html = '';
-    for (var i = 0; i < lista.length; i++) {
-      var cl = lista[i];
+    for (var i = 0; i < filtrada.length; i++) {
+      var cl = filtrada[i];
       var ultStr = cl.ultimaActividad
         ? new Date(cl.ultimaActividad).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
         : 'Aún no ha entrenado';
@@ -2064,11 +2195,14 @@
 
       if (nubeActiva && forzarGuardarNube) {
         if ($('btnRegenerateMagicLink')) $('btnRegenerateMagicLink').textContent = 'Guardando en nube...';
+        var rutParaNube = JSON.parse(JSON.stringify(r));
+        var waEnt = Storage.obtenerWhatsappEntrenador();
+        if (waEnt) rutParaNube.wa = waEnt;
         var resNube = await c.guardarClienteYRutinaEnNube({
           clienteIdExistente: clienteNubeParaCompartirId,
           nombre: nomCliente || 'Cliente CGM',
           nota: notaCliente,
-          rutina: r
+          rutina: rutParaNube
         });
         clienteNubeParaCompartirId = resNube.clienteId;
         url = resNube.url;
@@ -2555,6 +2689,14 @@
       else alert('Aún no aparece tu documento en la colección "admins" de Firestore (cgmapp-1900b) o falta publicar las reglas.');
     });
     escuchar($('btnRefreshCloudClients'), 'click', cargarListaClientesNube);
+    escuchar($('cloudClientsSearchInput'), 'input', function() {
+      renderizarClientesNube(clientesNubeCache);
+    });
+    escuchar($('trainerWhatsappInput'), 'change', function(e) {
+      var guardado = Storage.guardarWhatsappEntrenador(e.target.value);
+      e.target.value = guardado;
+      mostrarToast(guardado ? ('WhatsApp guardado: +' + guardado) : 'WhatsApp borrado');
+    });
     escuchar($('closeCloudHistoryBtn'), 'click', function() {
       if ($('cloudClientHistoryModal')) $('cloudClientHistoryModal').classList.remove('open');
     });
@@ -2717,7 +2859,7 @@
 
     // Registrar Service Worker PWA y detectar actualizaciones
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js?v=13').then(function(reg) {
+      navigator.serviceWorker.register('./sw.js?v=14').then(function(reg) {
         reg.addEventListener('updatefound', function() {
           var nuevoSw = reg.installing;
           if (!nuevoSw) return;
@@ -2808,6 +2950,24 @@
     // 2. Procesar enlace personalizado si viene en la URL inicial o si cambia el hash en una pestaña abierta
     await procesarEnlaceEnHashActual();
     window.addEventListener('hashchange', procesarEnlaceEnHashActual);
+
+    // 3. Recuperar sesión en curso si se recargó la página a mitad de entreno
+    if (!entrenoActivo) {
+      var borrador = Storage.obtenerEntrenoEnCurso();
+      if (borrador && Array.isArray(borrador.ejercicios) && borrador.ejercicios.length > 0) {
+        entrenoActivo = borrador;
+        abrirVistaEntrenoActivo();
+        mostrarToast('Entrenamiento en curso recuperado');
+      }
+    }
+    window.addEventListener('beforeunload', function(e) {
+      if (entrenoActivo && entrenoActivo.ejercicios && entrenoActivo.ejercicios.some(function(ex) {
+        return (ex.series || []).some(function(s) { return s.completada; });
+      })) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    });
 
     // 4. Conectar actualizaciones automáticas desde la nube sin provocar bucles de redibujo
     var conectarEscuchaNube = function() {

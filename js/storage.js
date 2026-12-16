@@ -13,6 +13,8 @@
   var CLAVE_ADMIN_HASH = 'cgm_perf_admin_hash_v1';
   var CLAVE_ADMIN_SESION = 'cgm_perf_admin_sesion';
   var CLAVE_SINONIMOS_PDF = 'cgm_perf_sinonimos_pdf_v1';
+  var CLAVE_WA_ENTRENADOR = 'cgm_perf_wa_entrenador_v1';
+  var CLAVE_ENTRENO_BORRADOR = 'cgm_perf_entreno_en_curso_v1';
 
   // Hash SHA-256 predeterminado para acceso de Administración (sin clave en texto plano)
   var HASH_ADMIN_PREDETERMINADO = '83bfdadda0d6802f112ee6cdd0b51500dc6f7ca31da7904041dc031141fd9869';
@@ -35,6 +37,46 @@
     var mapa = obtenerSinonimosPdf();
     mapa[clave] = dbId;
     return guardarJSON(CLAVE_SINONIMOS_PDF, mapa);
+  }
+
+  function obtenerWhatsappEntrenador() {
+    try {
+      return String(localStorage.getItem(CLAVE_WA_ENTRENADOR) || '').replace(/[^0-9]/g, '');
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function guardarWhatsappEntrenador(tel) {
+    try {
+      var limpio = String(tel || '').replace(/[^0-9]/g, '');
+      if (limpio) localStorage.setItem(CLAVE_WA_ENTRENADOR, limpio);
+      else localStorage.removeItem(CLAVE_WA_ENTRENADOR);
+      return limpio;
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function obtenerEntrenoEnCurso() {
+    var perfil = obtenerPerfilActivo();
+    var borrador = leerJSON(CLAVE_ENTRENO_BORRADOR, null);
+    if (!borrador || borrador.perfilId !== perfil.id || !borrador.entreno) return null;
+    return borrador.entreno;
+  }
+
+  function guardarEntrenoEnCurso(entreno) {
+    if (!entreno) return false;
+    var perfil = obtenerPerfilActivo();
+    return guardarJSON(CLAVE_ENTRENO_BORRADOR, {
+      perfilId: perfil.id,
+      fechaGuardado: Date.now(),
+      entreno: entreno
+    });
+  }
+
+  function limpiarEntrenoEnCurso() {
+    try { localStorage.removeItem(CLAVE_ENTRENO_BORRADOR); } catch (e) {}
   }
 
   async function calcularHashSHA256(cadena) {
@@ -433,6 +475,7 @@
     if (!r) throw new Error('Rutina no encontrada');
 
     var db = global.ENTRENO_DB;
+    var waEntrenador = obtenerWhatsappEntrenador();
     // Empaquetar de forma compacta omitiendo campos por defecto y nombres duplicados de la BD
     var paquete = {
       v: 3,
@@ -459,6 +502,8 @@
         };
       })
     };
+
+    if (waEntrenador) paquete.wa = waEntrenador;
 
     var jsonStr = JSON.stringify(paquete);
     var b64;
@@ -562,6 +607,12 @@
       var guardada = guardarRutina(nuevaRutina);
       establecerRutinaActiva(guardada.id);
 
+      if (paq.wa) {
+        var datosCli = obtenerDatosUsuario();
+        datosCli.whatsappEntrenador = String(paq.wa).replace(/[^0-9]/g, '');
+        guardarDatosUsuario(datosCli);
+      }
+
       // Limpiar hash para no reimportar al refrescar
       try {
         history.replaceState(null, '', global.location.href.split('#')[0]);
@@ -662,6 +713,11 @@
     cambiarPasswordAdmin: cambiarPasswordAdmin,
     obtenerSinonimosPdf: obtenerSinonimosPdf,
     guardarSinonimoPdf: guardarSinonimoPdf,
+    obtenerWhatsappEntrenador: obtenerWhatsappEntrenador,
+    guardarWhatsappEntrenador: guardarWhatsappEntrenador,
+    obtenerEntrenoEnCurso: obtenerEntrenoEnCurso,
+    guardarEntrenoEnCurso: guardarEntrenoEnCurso,
+    limpiarEntrenoEnCurso: limpiarEntrenoEnCurso,
     obtenerPerfiles: obtenerPerfiles,
     obtenerPerfilActivo: obtenerPerfilActivo,
     cambiarPerfilActivo: cambiarPerfilActivo,
