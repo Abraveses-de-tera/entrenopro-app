@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#050505">
+  <meta name="theme-color" content="#18181b">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="CGM Performance">
@@ -14,7 +14,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" href="icon.png">
   <link rel="apple-touch-icon" href="icon.png">
-  <link rel="stylesheet" href="styles.css?v=4">
+  <link rel="stylesheet" href="styles.css?v=5">
 </head>
 <body>
 
@@ -31,7 +31,7 @@
           <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
             <span style="font-size:10px; color:var(--text-dim); font-weight:700;">Carlos Graña ·</span>
             <button id="headerProfileSwitchBtn" class="header-profile-pill" title="Cambiar de persona">
-              <span id="headerProfileAvatar">🏋️</span>
+              <span id="headerProfileAvatar">C</span>
               <span id="headerProfileName">Mi Perfil</span>
               <span class="caret">▾</span>
             </button>
@@ -39,9 +39,15 @@
         </div>
       </div>
       <div class="header-actions">
-        <button id="wakeLockBtn" class="icon-btn" title="Mantener pantalla encendida">☀️</button>
-        <button id="soundToggleBtn" class="icon-btn active" title="Sonido del descanso">🔔</button>
-        <button id="plateCalcQuickBtn" class="icon-btn" title="¿Qué discos pongo?">⚖️</button>
+        <button id="wakeLockBtn" class="icon-btn" title="Mantener pantalla encendida" aria-label="Mantener pantalla encendida">
+          <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+        </button>
+        <button id="soundToggleBtn" class="icon-btn active" title="Sonido del descanso" aria-label="Sonido del descanso">
+          <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+        </button>
+        <button id="plateCalcQuickBtn" class="icon-btn" title="¿Qué discos pongo?" aria-label="Discos de la barra">
+          <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6.5 6.5 11 11"/><path d="m21 21-1-1"/><path d="m3 3 1 1"/><path d="m18 22 4-4"/><path d="m2 6 4-4"/><path d="m3 10 7-7"/><path d="m14 21 7-7"/></svg>
+        </button>
       </div>
     </div>
   </header>
@@ -50,7 +56,7 @@
   <div class="main-container">
     <div id="pwaBanner" class="pwa-banner">
       <div class="pwa-banner-text">
-        <strong>📱 Instalar CGM Performance en tu móvil</strong>
+        <strong>Instalar CGM Performance en tu móvil</strong>
         <span>Úsala en el gimnasio a pantalla completa y sin internet</span>
       </div>
       <button id="pwaInstallBtn" class="pwa-install-btn">Instalar</button>
@@ -71,32 +77,38 @@
         <!-- Entrenamiento libre -->
         <div class="quick-start-card">
           <div class="quick-start-info">
-            <span class="badge-accent">⚡ Sin rutina fija</span>
+            <span class="badge-accent">Sin rutina fija</span>
             <h2>Entrenar por libre</h2>
             <p>Empieza ahora y ve añadiendo los ejercicios que hagas hoy.</p>
           </div>
           <button id="btnStartEmptyWorkout" class="btn-primary btn-start-freestyle">
-            ▶ Empezar
+            Empezar
           </button>
         </div>
 
         <!-- Barra de Acciones de Rutinas -->
         <div class="section-heading">
-          <span>📋 Mis Rutinas</span>
+          <span>Mis Rutinas</span>
           <span id="routinesCountBadge" class="badge-info">0 rutinas</span>
         </div>
 
         <div class="routine-action-bar three-cols">
           <button id="btnNewRoutineBuilder" class="btn-action-tile primary">
-            <span class="tile-icon">➕</span>
+            <span class="tile-icon">
+              <svg class="svg-icon svg-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+            </span>
             <span class="tile-text">Hacer mi rutina</span>
           </button>
           <button id="btnOpenTemplates" class="btn-action-tile">
-            <span class="tile-icon">✨</span>
+            <span class="tile-icon">
+              <svg class="svg-icon svg-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6"/><path d="M9 16h6"/></svg>
+            </span>
             <span class="tile-text">Rutinas ya hechas</span>
           </button>
           <button id="btnImportPdfRoutine" class="btn-action-tile">
-            <span class="tile-icon">📄</span>
+            <span class="tile-icon">
+              <svg class="svg-icon svg-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
+            </span>
             <span class="tile-text">Subir PDF</span>
           </button>
         </div>
@@ -120,11 +132,11 @@
         <div class="active-workout-bar">
           <div class="active-workout-meta">
             <span id="activeWorkoutTitle" class="active-title">Entrenamiento de hoy</span>
-            <span id="activeWorkoutTimer" class="active-clock">⏱ 00:00</span>
+            <span id="activeWorkoutTimer" class="active-clock">00:00</span>
           </div>
           <div class="active-workout-btns">
             <button id="btnCancelActiveWorkout" class="btn-danger-ghost" title="Salir sin guardar">Salir</button>
-            <button id="btnFinishActiveWorkout" class="btn-success-solid">✓ Terminar</button>
+            <button id="btnFinishActiveWorkout" class="btn-success-solid">Terminar</button>
           </div>
         </div>
 
@@ -165,7 +177,7 @@
       <!-- Resumen semanal por músculo -->
       <div class="card-block">
         <div class="card-header-row">
-          <h2 class="card-title">💪 Tu semana por músculo</h2>
+          <h2 class="card-title">Tu semana por músculo</h2>
           <span class="badge-info">Últimos 7 días</span>
         </div>
         <div id="muscleVolumeContainer"></div>
@@ -174,7 +186,7 @@
       <!-- Evolución de fuerza -->
       <div class="card-block">
         <div class="card-header-row">
-          <h2 class="card-title">📈 Cómo subes de fuerza</h2>
+          <h2 class="card-title">Cómo subes de fuerza</h2>
         </div>
         <select id="progressExerciseSelect" class="form-select" style="margin-bottom: 12px;"></select>
         <div id="exerciseChartContainer"></div>
@@ -183,7 +195,7 @@
       <!-- Registro de Peso Corporal -->
       <div class="card-block">
         <div class="card-header-row">
-          <h2 class="card-title">⚖️ Tu peso corporal</h2>
+          <h2 class="card-title">Tu peso corporal</h2>
         </div>
         <div class="bodyweight-input-row">
           <input type="number" step="0.1" id="bodyWeightInput" class="form-input" placeholder="Ej. 78.5 kg">
@@ -195,7 +207,7 @@
       <!-- Mejores marcas -->
       <div class="card-block">
         <div class="card-header-row">
-          <h2 class="card-title">🏆 Tus mejores marcas</h2>
+          <h2 class="card-title">Tus mejores marcas</h2>
         </div>
         <div id="recordsListContainer"></div>
       </div>
@@ -203,7 +215,7 @@
       <!-- Historial -->
       <div class="card-block">
         <div class="card-header-row">
-          <h2 class="card-title">📅 Días que has entrenado</h2>
+          <h2 class="card-title">Días que has entrenado</h2>
           <span id="historyCountBadge" class="badge-info">0 días</span>
         </div>
         <div id="historyListContainer"></div>
@@ -217,7 +229,7 @@
       <div class="card-block">
         <div class="card-header-row">
           <div>
-            <h2 class="card-title">🎬 Vídeos de Carlos Graña</h2>
+            <h2 class="card-title">Vídeos de Carlos Graña</h2>
             <small style="font-size:11px; color:var(--text-dim);">Aprende cómo se hace cada ejercicio o añade los tuyos</small>
           </div>
           <button id="btnOpenNewCustomExercise" class="btn-primary-sm">+ Añadir ejercicio</button>
@@ -238,7 +250,7 @@
     <section id="tab-tools" class="tab-view">
       <!-- Discos -->
       <div class="card-block">
-        <h2 class="card-title">⚖️ ¿Qué discos pongo en la barra?</h2>
+        <h2 class="card-title">¿Qué discos pongo en la barra?</h2>
         <div class="tools-input-grid">
           <div>
             <label class="input-label">Peso total que quieres (kg)</label>
@@ -259,7 +271,7 @@
 
       <!-- Peso máximo -->
       <div class="card-block">
-        <h2 class="card-title">🎯 ¿Cuál sería tu peso máximo (1 repetición)?</h2>
+        <h2 class="card-title">¿Cuál sería tu peso máximo (1 repetición)?</h2>
         <div class="tools-input-grid">
           <div>
             <label class="input-label">Kilos levantados</label>
@@ -275,7 +287,7 @@
 
       <!-- Serie ligera -20% -->
       <div class="card-block">
-        <h2 class="card-title">📉 Calcular serie más ligera (−20 %)</h2>
+        <h2 class="card-title">Calcular serie más ligera (−20 %)</h2>
         <label class="input-label">Kilos de tu serie más fuerte</label>
         <input type="number" step="2.5" id="topSetInput" class="form-input" value="100">
         <div id="backOffResultBox" class="backoff-result-box"></div>
@@ -284,14 +296,14 @@
       <!-- Guía rápida -->
       <div class="card-block">
         <div class="card-header-row">
-          <h2 class="card-title">📋 Cómo entrenar · Carlos Graña</h2>
+          <h2 class="card-title">Cómo entrenar · Carlos Graña</h2>
           <span class="badge-gold">Método CGM</span>
         </div>
         <div style="display:flex; flex-direction:column; gap:8px; font-size:12px; color:var(--text-muted);">
-          <div><strong style="color:#f87171;">🔥 Serie fuerte:</strong> El máximo peso que puedas mover con buena técnica.</div>
-          <div><strong style="color:#fbbf24;">📉 Serie ligera (−20 %):</strong> Quitas un 20 % de peso respecto a la serie anterior para hacer las mismas repeticiones o alguna más.</div>
-          <div><strong style="color:#c084fc;">⚡ Seguida bajando peso:</strong> Al terminar, bajas peso al momento y sigues sin descansar.</div>
-          <div><strong style="color:#fb7185;">💀 Hasta no poder más:</strong> Todas las repeticiones posibles manteniendo buena postura.</div>
+          <div><strong style="color:#f87171;">Serie fuerte:</strong> El máximo peso que puedas mover con buena técnica.</div>
+          <div><strong style="color:#f3d689;">Serie ligera (−20 %):</strong> Quitas un 20 % de peso respecto a la serie anterior para hacer las mismas repeticiones o alguna más.</div>
+          <div><strong style="color:#c084fc;">Seguida bajando peso:</strong> Al terminar, bajas peso al momento y sigues sin descansar.</div>
+          <div><strong style="color:#fb7185;">Hasta no poder más:</strong> Todas las repeticiones posibles manteniendo buena postura.</div>
         </div>
       </div>
     </section>
@@ -302,7 +314,7 @@
     <section id="tab-profiles" class="tab-view">
       <div class="card-block">
         <div class="card-header-row">
-          <h2 class="card-title">👤 ¿Quién va a entrenar?</h2>
+          <h2 class="card-title">¿Quién va a entrenar?</h2>
           <button id="btnOpenCreateProfile" class="btn-primary-sm">+ Añadir persona</button>
         </div>
         <p class="helper-text">
@@ -312,7 +324,7 @@
       </div>
 
       <div class="card-block">
-        <h2 class="card-title">⚙️ Comodidades en el gimnasio</h2>
+        <h2 class="card-title">Comodidades en el gimnasio</h2>
         <div class="settings-list">
           <label class="setting-row">
             <div>
@@ -346,18 +358,18 @@
       </div>
 
       <div class="card-block">
-        <h2 class="card-title">💾 Guardar o pasar tus datos a otro móvil</h2>
+        <h2 class="card-title">Guardar o pasar tus datos a otro móvil</h2>
         <p class="helper-text">Si cambias de teléfono o quieres guardar tus progresos en un archivo, usa estos botones:</p>
         <div class="backup-buttons-grid">
-          <button id="btnExportActiveProfile" class="btn-secondary">📤 Guardar mis datos en archivo</button>
-          <button id="btnImportProfileFile" class="btn-secondary">📥 Cargar datos de una persona</button>
+          <button id="btnExportActiveProfile" class="btn-secondary">Guardar mis datos</button>
+          <button id="btnImportProfileFile" class="btn-secondary">Cargar datos de persona</button>
           <input type="file" id="importProfileFileInput" accept=".json" style="display:none;">
-          <button id="btnExportGlobalBackup" class="btn-secondary">📦 Guardar copia de todos</button>
-          <button id="btnImportGlobalBackup" class="btn-secondary">♻️ Recuperar copia de todos</button>
+          <button id="btnExportGlobalBackup" class="btn-secondary">Guardar copia de todos</button>
+          <button id="btnImportGlobalBackup" class="btn-secondary">Recuperar copia de todos</button>
           <input type="file" id="importGlobalBackupInput" accept=".json" style="display:none;">
         </div>
         <div style="margin-top:8px;">
-          <button id="btnImportJsonRoutine" class="btn-ghost-sm" style="width:100%; padding:9px;">📂 Cargar una rutina desde archivo guardado</button>
+          <button id="btnImportJsonRoutine" class="btn-ghost-sm" style="width:100%; padding:9px;">Cargar rutina desde un archivo guardado</button>
           <input type="file" id="importRoutineJsonInput" accept=".json" style="display:none;">
         </div>
       </div>
@@ -365,26 +377,36 @@
 
   </main>
 
-  <!-- Barra de Navegación Inferior Fija -->
+  <!-- Barra de Navegación Inferior Fija con Iconos SVG Limpios -->
   <nav class="bottom-nav">
     <button class="nav-btn active" data-tab="tab-workout">
-      <span class="nav-icon">🏋️</span>
+      <span class="nav-icon">
+        <svg class="svg-icon svg-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6.5 6.5 11 11"/><path d="m21 21-1-1"/><path d="m3 3 1 1"/><path d="m18 22 4-4"/><path d="m2 6 4-4"/><path d="m3 10 7-7"/><path d="m14 21 7-7"/></svg>
+      </span>
       <span class="nav-label">Entrenar</span>
     </button>
     <button class="nav-btn" data-tab="tab-progress">
-      <span class="nav-icon">📈</span>
+      <span class="nav-icon">
+        <svg class="svg-icon svg-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+      </span>
       <span class="nav-label">Progreso</span>
     </button>
     <button class="nav-btn" data-tab="tab-exercises">
-      <span class="nav-icon">🎬</span>
+      <span class="nav-icon">
+        <svg class="svg-icon svg-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+      </span>
       <span class="nav-label">Vídeos</span>
     </button>
     <button class="nav-btn" data-tab="tab-tools">
-      <span class="nav-icon">🧮</span>
+      <span class="nav-icon">
+        <svg class="svg-icon svg-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/></svg>
+      </span>
       <span class="nav-label">Calcular</span>
     </button>
     <button class="nav-btn" data-tab="tab-profiles">
-      <span class="nav-icon">👤</span>
+      <span class="nav-icon">
+        <svg class="svg-icon svg-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      </span>
       <span class="nav-label">Personas</span>
     </button>
   </nav>
@@ -430,7 +452,7 @@
           <span class="keypad-tab-value"><strong id="keypadDisplayReps">0</strong> <small>reps</small></span>
         </button>
         <button id="keypadCopyPrevBtn" class="keypad-copy-btn" type="button" title="Copiar marca anterior">
-          <span>📋</span>
+          <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
           <small id="keypadPrevHint">Anterior</small>
         </button>
       </div>
@@ -474,9 +496,9 @@
       </div>
 
       <div class="gym-keypad-actions">
-        <button id="keypadQuickPlateBtn" class="keypad-action-ghost" type="button">⚖️ Discos</button>
-        <button id="keypadNextFieldBtn" class="keypad-action-next" type="button">Siguiente ➔</button>
-        <button id="keypadDoneSetBtn" class="keypad-action-done" type="button">✓ Hecha</button>
+        <button id="keypadQuickPlateBtn" class="keypad-action-ghost" type="button">Discos</button>
+        <button id="keypadNextFieldBtn" class="keypad-action-next" type="button">Siguiente</button>
+        <button id="keypadDoneSetBtn" class="keypad-action-done" type="button">Hecha</button>
       </div>
     </div>
   </div>
@@ -511,7 +533,7 @@
       </div>
       <div class="modal-footer">
         <button id="btnCancelBuilder" class="btn-secondary">Cancelar</button>
-        <button id="btnSaveBuilder" class="btn-primary">💾 Guardar rutina</button>
+        <button id="btnSaveBuilder" class="btn-primary">Guardar rutina</button>
       </div>
     </div>
   </div>
@@ -578,14 +600,16 @@
   <div id="pdfUploadModal" class="modal-overlay">
     <div class="modal-content" style="max-width:440px;">
       <div class="modal-header">
-        <h3>📄 Subir rutina desde PDF</h3>
+        <h3>Subir rutina desde PDF</h3>
         <button id="closePdfUploadBtn" class="modal-close-btn">✕</button>
       </div>
       <p class="helper-text">
         Elige el PDF con tu entrenamiento. La aplicación leerá los días y ejercicios automáticamente para que no tengas que escribirlos uno a uno.
       </p>
       <div id="pdfDropZone" class="pdf-drop-zone">
-        <div style="font-size:38px; margin-bottom:6px;">📂</div>
+        <div style="margin-bottom:8px; color:var(--accent);">
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+        </div>
         <strong>Toca aquí para elegir el PDF de tu móvil</strong>
         <small>Se lee de forma privada sin enviarse a ningún sitio</small>
         <input type="file" id="pdfFileInput" accept=".pdf,application/pdf" style="display:none;">
@@ -600,7 +624,7 @@
   <div id="templatesModal" class="modal-overlay">
     <div class="modal-content" style="max-width:480px;">
       <div class="modal-header">
-        <h3>✨ Rutinas listas para usar</h3>
+        <h3>Rutinas listas para usar</h3>
         <button id="closeTemplatesBtn" class="modal-close-btn">✕</button>
       </div>
       <p class="helper-text">Elige una rutina ya preparada. Luego podrás cambiar cualquier ejercicio si lo necesitas.</p>
@@ -621,15 +645,15 @@
           <input type="text" id="profileNameInput" class="form-input" placeholder="Ej. Laura, Carlos, David...">
         </div>
         <div>
-          <label class="input-label">Elige un dibujo</label>
+          <label class="input-label">Inicial o distintivo</label>
           <div id="profileAvatarPicker" class="avatar-picker-row">
-            <button type="button" class="avatar-opt active" data-avatar="🏋️">🏋️</button>
-            <button type="button" class="avatar-opt" data-avatar="💪">💪</button>
-            <button type="button" class="avatar-opt" data-avatar="🔥">🔥</button>
-            <button type="button" class="avatar-opt" data-avatar="⚡">⚡</button>
-            <button type="button" class="avatar-opt" data-avatar="🦁">🦁</button>
-            <button type="button" class="avatar-opt" data-avatar="🏃">🏃</button>
-            <button type="button" class="avatar-opt" data-avatar="🥇">🥇</button>
+            <button type="button" class="avatar-opt active" data-avatar="A">A</button>
+            <button type="button" class="avatar-opt" data-avatar="C">C</button>
+            <button type="button" class="avatar-opt" data-avatar="D">D</button>
+            <button type="button" class="avatar-opt" data-avatar="J">J</button>
+            <button type="button" class="avatar-opt" data-avatar="L">L</button>
+            <button type="button" class="avatar-opt" data-avatar="M">M</button>
+            <button type="button" class="avatar-opt" data-avatar="S">S</button>
           </div>
         </div>
         <div>
@@ -652,7 +676,7 @@
   <div id="quickProfileSwitcherModal" class="modal-overlay">
     <div class="modal-content" style="max-width:380px;">
       <div class="modal-header">
-        <h3>👤 ¿Quién va a entrenar?</h3>
+        <h3>¿Quién va a entrenar?</h3>
         <button id="closeQuickProfileSwitcherBtn" class="modal-close-btn">✕</button>
       </div>
       <div id="quickProfileSwitcherList" class="modal-body-scroll" style="max-height:50vh;"></div>
@@ -666,7 +690,7 @@
   <div id="magicLinkModal" class="modal-overlay">
     <div class="modal-content" style="max-width:440px;">
       <div class="modal-header">
-        <h3>📲 Enviar rutina por WhatsApp</h3>
+        <h3>Enviar rutina por WhatsApp</h3>
         <button id="closeMagicLinkBtn" class="modal-close-btn">✕</button>
       </div>
       <p class="helper-text">
@@ -675,9 +699,9 @@
       <textarea id="magicLinkPreviewText" class="form-input" rows="4" readonly style="font-size:12px; margin-bottom:12px;"></textarea>
       <div style="display:flex; flex-direction:column; gap:8px;">
         <a id="btnShareWhatsApp" href="#" target="_blank" rel="noopener noreferrer" class="btn-whatsapp">
-          💬 Enviar por WhatsApp ahora
+          Enviar por WhatsApp ahora
         </a>
-        <button id="btnCopyMagicLink" class="btn-secondary">📋 Copiar mensaje</button>
+        <button id="btnCopyMagicLink" class="btn-secondary">Copiar mensaje</button>
       </div>
     </div>
   </div>
@@ -705,7 +729,7 @@
     <div class="modal-content" style="max-width:460px;">
       <div class="modal-header">
         <div>
-          <span class="badge-gold">📋 Marcas Anteriores</span>
+          <span class="badge-gold">Marcas Anteriores</span>
           <h3 id="exHistoryTitle" style="margin-top:4px;">Ejercicio</h3>
         </div>
         <button id="closeExHistoryBtn" class="modal-close-btn">✕</button>
@@ -718,7 +742,7 @@
   <div id="quickPlateModal" class="modal-overlay">
     <div class="modal-content" style="max-width:420px; text-align:center;">
       <div class="modal-header">
-        <h3 style="font-size:16px;">⚖️ Discos por Lado</h3>
+        <h3 style="font-size:16px;">Discos por Lado</h3>
         <button id="closeQuickPlateBtn" class="modal-close-btn">✕</button>
       </div>
       <div class="quick-plate-box">
@@ -778,10 +802,10 @@
   <!-- Scripts Modulares -->
   <script src="lib/pdf.min.js"></script>
   <script src="lib/pdf.worker.min.js"></script>
-  <script src="js/storage.js?v=4"></script>
-  <script src="js/ejercicios-db.js?v=4"></script>
-  <script src="js/pdf-parser.js?v=4"></script>
-  <script src="js/charts.js?v=4"></script>
-  <script src="js/app.js?v=4"></script>
+  <script src="js/storage.js?v=5"></script>
+  <script src="js/ejercicios-db.js?v=5"></script>
+  <script src="js/pdf-parser.js?v=5"></script>
+  <script src="js/charts.js?v=5"></script>
+  <script src="js/app.js?v=5"></script>
 </body>
 </html>

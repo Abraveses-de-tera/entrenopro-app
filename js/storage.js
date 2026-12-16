@@ -72,9 +72,9 @@
       var perfilInicial = {
         id: 'usr_principal',
         nombre: 'Mi Perfil',
-        avatar: '🏋️',
-        color: '#f59e0b',
-        objetivo: 'Hipertrofia y Fuerza',
+        avatar: 'M',
+        color: '#dfb85b',
+        objetivo: 'Entrenamiento general',
         fechaCreacion: new Date().toISOString()
       };
       perfiles = [perfilInicial];
@@ -119,8 +119,8 @@
     var nuevo = {
       id: generarId('usr'),
       nombre: nombre,
-      avatar: (opciones && opciones.avatar) || '💪',
-      color: (opciones && opciones.color) || '#f59e0b',
+      avatar: (opciones && opciones.avatar) || nombre.charAt(0).toUpperCase() || 'A',
+      color: (opciones && opciones.color) || '#dfb85b',
       objetivo: (opciones && opciones.objetivo) || 'Entrenamiento general',
       fechaCreacion: new Date().toISOString()
     };
@@ -450,8 +450,8 @@
       var nombreNuevo = (paquete.perfil && paquete.perfil.nombre) ? paquete.perfil.nombre : 'Perfil Importado';
       var nuevo = crearPerfil({
         nombre: nombreNuevo,
-        avatar: paquete.perfil ? paquete.perfil.avatar : '💪',
-        color: paquete.perfil ? paquete.perfil.color : '#f59e0b',
+        avatar: paquete.perfil ? paquete.perfil.avatar : nombreNuevo.charAt(0).toUpperCase(),
+        color: paquete.perfil ? paquete.perfil.color : '#dfb85b',
         objetivo: paquete.perfil ? paquete.perfil.objetivo : ''
       });
       guardarDatosUsuario(paquete.datos, nuevo.id);

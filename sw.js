@@ -1,5 +1,5 @@
-// Service Worker para CGM Performance (v4)
-const NOMBRE_CACHE = 'cgm-performance-v4';
+// Service Worker para CGM Performance (v5)
+const NOMBRE_CACHE = 'cgm-performance-v5';
 const ARCHIVOS_CACHE = [
   './',
   './index.html',

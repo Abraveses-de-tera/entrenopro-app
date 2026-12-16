@@ -53,6 +53,24 @@
       .replace(/"/g, '&quot;');
   }
 
+  // Iconos SVG minimalistas de trazo fino para reemplazar emojis
+  var SVG = {
+    edit: '<svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+    share: '<svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+    copy: '<svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>',
+    trash: '<svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>',
+    play: '<svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></svg>',
+    history: '<svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>',
+    weights: '<svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6.5 6.5 11 11"/><path d="m21 21-1-1"/><path d="m3 3 1 1"/><path d="m18 22 4-4"/><path d="m2 6 4-4"/><path d="m3 10 7-7"/><path d="m14 21 7-7"/></svg>'
+  };
+
+  function obtenerInicialAvatar(perfil) {
+    if (!perfil) return 'A';
+    var av = String(perfil.avatar || '').trim();
+    if (/^[A-Za-zÁÉÍÓÚÑ0-9]{1,2}$/.test(av)) return av.toUpperCase();
+    return (perfil.nombre || 'A').charAt(0).toUpperCase();
+  }
+
   // ===========================================================================
   // AUDIO (WEB AUDIO API) Y VIBRACIÓN HÁPTICA
   // ===========================================================================
@@ -124,7 +142,7 @@
 
   function refrescarTodaLaApp() {
     var perfil = Storage.obtenerPerfilActivo();
-    if ($('headerProfileAvatar')) $('headerProfileAvatar').textContent = perfil.avatar || '🏋️';
+    if ($('headerProfileAvatar')) $('headerProfileAvatar').textContent = obtenerInicialAvatar(perfil);
     if ($('headerProfileName')) $('headerProfileName').textContent = perfil.nombre || 'Mi Perfil';
 
     var datos = Storage.obtenerDatosUsuario();
@@ -159,9 +177,9 @@
         '<h3>¿Cómo quieres empezar?</h3>' +
         '<p>Todavía no tienes ninguna rutina guardada. Elige la de Carlos Graña para empezar al instante, busca otra ya hecha o crea la tuya:</p>' +
         '<div style="display:flex; justify-content:center; gap:8px; flex-wrap:wrap;">' +
-        '  <button class="btn-primary" id="btnEmptyLoadCGM">⭐ Usar rutina de Carlos Graña (4 días)</button>' +
-        '  <button class="btn-secondary" id="btnEmptyTemplates">✨ Ver otras rutinas</button>' +
-        '  <button class="btn-secondary" id="btnEmptyCreate">➕ Hacer la mía propia</button>' +
+        '  <button class="btn-primary" id="btnEmptyLoadCGM">Usar rutina de Carlos Graña (4 días)</button>' +
+        '  <button class="btn-secondary" id="btnEmptyTemplates">Ver otras rutinas</button>' +
+        '  <button class="btn-secondary" id="btnEmptyCreate">Hacer la mía propia</button>' +
         '</div>' +
         '</div>';
       escuchar($('btnEmptyLoadCGM'), 'click', function() {
@@ -207,10 +225,10 @@
       }
       html += '  </div>';
       html += '  <div class="routine-card-actions">';
-      html += '    <button class="btn-secondary-sm btn-edit-rutina" data-id="' + r.id + '">✏️ Editar</button>';
-      html += '    <button class="btn-secondary-sm btn-share-rutina" data-id="' + r.id + '">📲 WhatsApp</button>';
-      html += '    <button class="btn-secondary-sm btn-dup-rutina" data-id="' + r.id + '">📑 Hacer copia</button>';
-      html += '    <button class="btn-secondary-sm btn-del-rutina" data-id="' + r.id + '" style="color:#f87171;">🗑️ Borrar</button>';
+      html += '    <button class="btn-secondary-sm btn-edit-rutina" data-id="' + r.id + '">' + SVG.edit + ' Editar</button>';
+      html += '    <button class="btn-secondary-sm btn-share-rutina" data-id="' + r.id + '">' + SVG.share + ' WhatsApp</button>';
+      html += '    <button class="btn-secondary-sm btn-dup-rutina" data-id="' + r.id + '">' + SVG.copy + ' Copiar</button>';
+      html += '    <button class="btn-secondary-sm btn-del-rutina" data-id="' + r.id + '" style="color:#f87171;">' + SVG.trash + ' Borrar</button>';
       html += '  </div>';
       html += '</div>';
     }
@@ -281,7 +299,7 @@
         gridHtml += '<div class="direct-day-card' + (esSug ? ' suggested' : '') + '" data-day-idx="' + d + '">';
         gridHtml += '  <span class="direct-day-badge">' + escaparHTML(dia.titulo || ('DÍA ' + (d + 1))) + (esSug ? ' · TOCA HOY' : '') + '</span>';
         gridHtml += '  <div class="direct-day-title">' + escaparHTML(dia.nombre || ('Día ' + (d + 1))) + '</div>';
-        gridHtml += '  <div class="direct-day-sub">' + numExs + (numExs === 1 ? ' ejercicio' : ' ejercicios') + ' · ▶ Empezar</div>';
+        gridHtml += '  <div class="direct-day-sub">' + numExs + (numExs === 1 ? ' ejercicio' : ' ejercicios') + ' · Empezar</div>';
         gridHtml += '</div>';
       }
       $('daysDirectGrid').innerHTML = gridHtml;
@@ -408,7 +426,7 @@
       var m = Math.floor(segs / 60);
       var s = segs % 60;
       if ($('activeWorkoutTimer')) {
-        $('activeWorkoutTimer').textContent = '⏱ ' + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+        $('activeWorkoutTimer').textContent = (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
       }
     };
     actualizar();
@@ -454,18 +472,18 @@
       html += '      <h3 class="exercise-name">' + escaparHTML(ex.nombre) + '</h3>';
       html += '    </div>';
       html += '    <div class="exercise-tools-btns">';
-      html += '      <button class="btn-video-trigger" data-ex-idx="' + exIdx + '" title="Ver cómo se hace">🎬 Cómo se hace</button>';
-      html += '      <button class="icon-btn btn-ex-history" data-ex-idx="' + exIdx + '" title="Ver última vez">📋</button>';
-      html += '      <button class="icon-btn btn-ex-plates" data-ex-idx="' + exIdx + '" title="Ver discos para la barra">⚖️</button>';
+      html += '      <button class="btn-video-trigger" data-ex-idx="' + exIdx + '" title="Ver cómo se hace">' + SVG.play + ' Cómo se hace</button>';
+      html += '      <button class="icon-btn btn-ex-history" data-ex-idx="' + exIdx + '" title="Ver última vez">' + SVG.history + '</button>';
+      html += '      <button class="icon-btn btn-ex-plates" data-ex-idx="' + exIdx + '" title="Ver discos para la barra">' + SVG.weights + '</button>';
       html += '    </div>';
       html += '  </div>';
 
       if (ex.indicaciones) {
-        html += '  <div class="exercise-notes-banner">💡 ' + escaparHTML(ex.indicaciones) + '</div>';
+        html += '  <div class="exercise-notes-banner">' + escaparHTML(ex.indicaciones) + '</div>';
       }
 
       html += '  <div class="exercise-custom-note-row">';
-      html += '    <input type="text" class="custom-note-input" data-ex-idx="' + exIdx + '" placeholder="📌 Apuntar nota (ej. altura del asiento al 4...)" value="' + escaparHTML(notaMaquina) + '">';
+      html += '    <input type="text" class="custom-note-input" data-ex-idx="' + exIdx + '" placeholder="Apuntar nota (ej. altura del asiento al 4...)" value="' + escaparHTML(notaMaquina) + '">';
       html += '  </div>';
 
       html += '  <div class="sets-table">';
@@ -484,7 +502,7 @@
         html += '    <div class="set-index">' + s.numero + '</div>';
         html += '    <div class="set-badge-col">';
         html += '      <span class="set-tag ' + s.tipo + '" data-ex-idx="' + exIdx + '" data-set-idx="' + sIdx + '" title="Cambiar categoría de serie">' + escaparHTML(s.insignia) + '</span>';
-        html += '      <span class="previous-hint' + (esCopiable ? ' copyable' : '') + '" data-ex-idx="' + exIdx + '" data-set-idx="' + sIdx + '">Ant: ' + textoAnt + (esCopiable ? ' 📋' : '') + '</span>';
+        html += '      <span class="previous-hint' + (esCopiable ? ' copyable' : '') + '" data-ex-idx="' + exIdx + '" data-set-idx="' + sIdx + '">Ant: ' + textoAnt + (esCopiable ? ' (tocar)' : '') + '</span>';
         html += '    </div>';
         html += '    <input type="text" class="set-input weight-input' + (focoPeso ? ' active-gym-focus' : '') + '"' + inputAttr + ' placeholder="' + (s.pesoAnterior || '0') + '" value="' + escaparHTML(s.peso) + '" data-ex-idx="' + exIdx + '" data-set-idx="' + sIdx + '">';
         html += '    <input type="text" class="set-input reps-input' + (focoReps ? ' active-gym-focus' : '') + '"' + repsAttr + ' placeholder="' + (s.repeticionesObjetivo || '10') + '" value="' + escaparHTML(s.repeticiones) + '" data-ex-idx="' + exIdx + '" data-set-idx="' + sIdx + '">';
@@ -751,7 +769,7 @@
     lanzarConfeti();
 
     var msg = '¡Entrenamiento guardado! ' + seriesHechas + ' series · ' + Math.round(volumenTotal) + ' kg';
-    if (nuevosPRs.length > 0) msg += ' · 🏆 ¡' + nuevosPRs.length + ' Récord(s) nuevo(s)!';
+    if (nuevosPRs.length > 0) msg += ' · ¡' + nuevosPRs.length + ' marca(s) personal(es) nueva(s)!';
     mostrarToast(msg);
   }
 
@@ -931,7 +949,7 @@
       html += '  <div class="builder-day-header">';
       html += '    <span class="badge-gold">DÍA ' + (d + 1) + '</span>';
       html += '    <input type="text" class="form-input builder-day-name" data-day-idx="' + d + '" value="' + escaparHTML(dia.nombre || '') + '" placeholder="Nombre del día (ej. Torso, Pierna...)">';
-      html += '    <button class="btn-danger-ghost btn-builder-del-day" data-day-idx="' + d + '" title="Eliminar día">🗑️</button>';
+      html += '    <button class="btn-danger-ghost btn-builder-del-day" data-day-idx="' + d + '" title="Eliminar día">' + SVG.trash + '</button>';
       html += '  </div>';
 
       for (var e = 0; e < dia.ejercicios.length; e++) {
@@ -943,7 +961,7 @@
 
         html += '  <div class="builder-ex-row">';
         html += '    <div class="builder-ex-top">';
-        html += '      <div><strong>' + (e + 1) + '. ' + escaparHTML(ex.nombre) + '</strong> ' + (tieneVideo ? '<span style="font-size:10px;color:#4ade80;">🎬 Vídeo OK</span>' : '<span style="font-size:10px;color:#94a3b8;">⚪ Sin vídeo</span>') + '</div>';
+        html += '      <div><strong>' + (e + 1) + '. ' + escaparHTML(ex.nombre) + '</strong> ' + (tieneVideo ? '<span style="font-size:10px;color:#4ade80;">(con vídeo)</span>' : '<span style="font-size:10px;color:#b0aba1;">(sin vídeo)</span>') + '</div>';
         html += '      <div style="display:flex; gap:4px;">';
         if (e > 0) html += '<button class="btn-secondary-sm btn-b-up" data-d="' + d + '" data-e="' + e + '">▲</button>';
         if (e < dia.ejercicios.length - 1) html += '<button class="btn-secondary-sm btn-b-down" data-d="' + d + '" data-e="' + e + '">▼</button>';
@@ -1107,7 +1125,7 @@
       var ex = lista[i];
       var tieneVid = (ex.driveId && ex.estado === 'disponible') || ex.youtubeId;
       html += '<div class="catalog-ex-item" style="margin-bottom:6px; cursor:pointer;" data-db-id="' + escaparHTML(ex.id) + '">';
-      html += '  <div><strong>' + escaparHTML(ex.nombre) + '</strong><div style="font-size:11px; color:var(--text-dim);">' + escaparHTML(ex.grupo) + (tieneVid ? ' · 🎬 Vídeo' : '') + '</div></div>';
+      html += '  <div><strong>' + escaparHTML(ex.nombre) + '</strong><div style="font-size:11px; color:var(--text-dim);">' + escaparHTML(ex.grupo) + (tieneVid ? ' · Con vídeo' : '') + '</div></div>';
       html += '  <button class="btn-primary-sm">+ Añadir</button>';
       html += '</div>';
     }
@@ -1168,10 +1186,10 @@
       html += '<div class="catalog-ex-item">';
       html += '  <div style="min-width:0;">';
       html += '    <strong style="font-size:13px; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">' + escaparHTML(ex.nombre) + '</strong>';
-      html += '    <small style="font-size:11px; color:var(--text-dim);">' + escaparHTML(ex.grupo) + (ex.esPropio ? ' · ⭐ Propio' : '') + '</small>';
+      html += '    <small style="font-size:11px; color:var(--text-dim);">' + escaparHTML(ex.grupo) + (ex.esPropio ? ' · Propio' : '') + '</small>';
       html += '  </div>';
       if (disp) {
-        html += '  <button class="btn-video-trigger btn-cat-vid" data-id="' + escaparHTML(ex.id) + '" data-nombre="' + escaparHTML(ex.nombre) + '">🎬</button>';
+        html += '  <button class="btn-video-trigger btn-cat-vid" data-id="' + escaparHTML(ex.id) + '" data-nombre="' + escaparHTML(ex.nombre) + '" aria-label="Ver vídeo">' + SVG.play + '</button>';
       }
       html += '</div>';
     }
@@ -1251,7 +1269,7 @@
           var kId = prKeys[p];
           var ejBD = DB.buscar(kId);
           var nomPr = ejBD ? ejBD.nombre : kId;
-          rHtml += '<div class="catalog-ex-item"><span>' + escaparHTML(nomPr) + '</span><strong style="color:var(--accent-light);">🏆 ' + datos.records[kId] + ' kg</strong></div>';
+          rHtml += '<div class="catalog-ex-item"><span>' + escaparHTML(nomPr) + '</span><strong style="color:var(--accent-light);">' + datos.records[kId] + ' kg</strong></div>';
         }
         rHtml += '</div>';
         recCont.innerHTML = rHtml;
@@ -1260,10 +1278,10 @@
 
     // Historial de sesiones
     var hCont = $('historyListContainer');
-    if ($('historyCountBadge')) $('historyCountBadge').textContent = hist.length + ' sesiones';
+    if ($('historyCountBadge')) $('historyCountBadge').textContent = hist.length + ' días';
     if (hCont) {
       if (hist.length === 0) {
-        hCont.innerHTML = '<p class="helper-text" style="margin:0;">Todavía no hay sesiones registradas en este perfil.</p>';
+        hCont.innerHTML = '<p class="helper-text" style="margin:0;">Todavía no hay entrenamientos guardados para esta persona.</p>';
       } else {
         var hHtml = '';
         for (var s = 0; s < hist.length; s++) {
@@ -1274,7 +1292,7 @@
           hHtml += '    <strong>' + escaparHTML(item.diaTitulo || item.rutinaTitulo || 'Entrenamiento') + '</strong>';
           hHtml += '    <button class="btn-secondary-sm btn-del-ses" data-ses-id="' + item.id + '" style="color:#f87171;">✕</button>';
           hHtml += '  </div>';
-          hHtml += '  <div style="font-size:11px; color:var(--text-dim);">📅 ' + fechaStr + ' · ⏱ ' + (item.duracionMinutos || 0) + ' min · 📦 ' + (item.volumenKg || 0) + ' kg · ✓ ' + (item.seriesCompletadas || 0) + ' series</div>';
+          hHtml += '  <div style="font-size:11px; color:var(--text-dim);">' + fechaStr + ' · ' + (item.duracionMinutos || 0) + ' min · ' + (item.volumenKg || 0) + ' kg · ' + (item.seriesCompletadas || 0) + ' series</div>';
           hHtml += '</div>';
         }
         hCont.innerHTML = hHtml;
@@ -1315,7 +1333,7 @@
 
       html += '<div class="profile-row-card' + (esActivo ? ' active' : '') + '">';
       html += '  <div style="display:flex; align-items:center; gap:10px;">';
-      html += '    <span style="font-size:26px;">' + (p.avatar || '🏋️') + '</span>';
+      html += '    <span class="profile-avatar-badge">' + obtenerInicialAvatar(p) + '</span>';
       html += '    <div>';
       html += '      <strong>' + escaparHTML(p.nombre) + '</strong> ' + (esActivo ? '<span class="badge-gold">En uso</span>' : '');
       html += '      <div style="font-size:11px; color:var(--text-dim);">' + nRutinas + (nRutinas === 1 ? ' rutina' : ' rutinas') + ' · ' + nSesiones + (nSesiones === 1 ? ' entreno' : ' entrenos') + (p.objetivo ? ' · ' + escaparHTML(p.objetivo) : '') + '</div>';
@@ -1323,8 +1341,8 @@
       html += '  </div>';
       html += '  <div style="display:flex; gap:6px;">';
       if (!esActivo) html += '<button class="btn-primary-sm btn-use-profile" data-id="' + p.id + '">Elegir</button>';
-      html += '    <button class="btn-secondary-sm btn-edit-profile" data-id="' + p.id + '">✏️</button>';
-      if (perfiles.length > 1) html += '<button class="btn-secondary-sm btn-del-profile" data-id="' + p.id + '" style="color:#f87171;">🗑️</button>';
+      html += '    <button class="btn-secondary-sm btn-edit-profile" data-id="' + p.id + '" title="Editar">' + SVG.edit + '</button>';
+      if (perfiles.length > 1) html += '<button class="btn-secondary-sm btn-del-profile" data-id="' + p.id + '" style="color:#f87171;" title="Borrar">' + SVG.trash + '</button>';
       html += '  </div>';
       html += '</div>';
     }
@@ -1363,7 +1381,7 @@
   function abrirModalPerfil(perfilId) {
     editandoPerfilId = perfilId || null;
     var avOpts = document.querySelectorAll('#profileAvatarPicker .avatar-opt');
-    var avatarActual = '🏋️';
+    var avatarActual = 'A';
 
     if (editandoPerfilId) {
       var perfiles = Storage.obtenerPerfiles();
@@ -1372,7 +1390,7 @@
       $('profileNameInput').value = p ? p.nombre : '';
       $('profileGoalInput').value = p ? (p.objetivo || '') : '';
       $('profileInitialWeightWrap').style.display = 'none';
-      avatarActual = (p && p.avatar) ? p.avatar : '🏋️';
+      avatarActual = obtenerInicialAvatar(p);
     } else {
       $('profileModalTitle').textContent = 'Añadir persona';
       $('profileNameInput').value = '';
@@ -1397,8 +1415,8 @@
       var p = perfiles[i];
       var esAct = p.id === activo.id;
       html += '<div class="profile-row-card' + (esAct ? ' active' : '') + '" style="margin-bottom:8px; cursor:pointer;" data-id="' + p.id + '">';
-      html += '  <div style="display:flex; align-items:center; gap:10px;"><span style="font-size:22px;">' + (p.avatar || '🏋️') + '</span><strong>' + escaparHTML(p.nombre) + '</strong></div>';
-      html += esAct ? '<span class="badge-gold">Actual</span>' : '<span style="font-size:12px; color:var(--accent-light);">Cambiar ➔</span>';
+      html += '  <div style="display:flex; align-items:center; gap:10px;"><span class="profile-avatar-badge">' + obtenerInicialAvatar(p) + '</span><strong>' + escaparHTML(p.nombre) + '</strong></div>';
+      html += esAct ? '<span class="badge-gold">Actual</span>' : '<span style="font-size:12px; color:var(--accent-light);">Cambiar</span>';
       html += '</div>';
     }
     cont.innerHTML = html;
@@ -1492,7 +1510,7 @@
             encontrados++;
             var fStr = new Date(ses.fecha).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
             html += '<div class="history-item-card">';
-            html += '  <div style="font-size:12px; font-weight:800; color:var(--accent-light); margin-bottom:6px;">📅 ' + fStr + ' · ' + escaparHTML(ses.diaTitulo || '') + '</div>';
+            html += '  <div style="font-size:12px; font-weight:800; color:var(--accent-light); margin-bottom:6px;">' + fStr + ' · ' + escaparHTML(ses.diaTitulo || '') + '</div>';
             for (var s = 0; s < validas.length; s++) {
               var sr = validas[s];
               var est1rm = Math.round(parseFloat(sr.peso) * (1 + parseInt(sr.repeticiones, 10) / 30) * 10) / 10;
@@ -1940,7 +1958,7 @@
       var nom = ($('profileNameInput').value || '').trim();
       if (!nom) return alert('Introduce un nombre para el perfil.');
       var avAct = document.querySelector('#profileAvatarPicker .avatar-opt.active');
-      var avatar = avAct ? avAct.dataset.avatar : '🏋️';
+      var avatar = avAct ? avAct.dataset.avatar : nom.charAt(0).toUpperCase();
       var obj = ($('profileGoalInput').value || '').trim();
 
       if (editandoPerfilId) {
@@ -2009,7 +2027,7 @@
 
     // Registrar Service Worker PWA
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js?v=4').catch(function() {});
+      navigator.serviceWorker.register('./sw.js?v=5').catch(function() {});
     }
     window.addEventListener('beforeinstallprompt', function(e) {
       e.preventDefault(); peticionPWA = e;

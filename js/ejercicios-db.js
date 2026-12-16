@@ -208,7 +208,7 @@
   var PLANTILLAS_BASE = [
     {
       id: 'tpl_cgm_oficial_4d',
-      nombre: '⭐ Plan Oficial CGM · Frecuencia 1,5 (Carlos Graña)',
+      nombre: 'Plan Oficial CGM · Frecuencia 1,5 (Carlos Graña)',
       nivel: 'Carlos Graña · 4 Días Rotativos',
       descripcion: 'Sistema oficial de 4 días de Carlos Graña (Espalda, Pecho/Hombro, Pierna y Brazos) con Top Set + Descarga −20 %, Descendentes y vídeos oficiales.',
       dias: [
