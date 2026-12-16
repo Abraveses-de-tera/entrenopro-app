@@ -14,7 +14,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" href="icon.png">
   <link rel="apple-touch-icon" href="icon.png">
-  <link rel="stylesheet" href="styles.css?v=14">
+  <link rel="stylesheet" href="styles.css?v=15">
 </head>
 <body>
 
@@ -123,6 +123,9 @@
 
         <!-- Lista Dinámica de Rutinas -->
         <div id="routinesListContainer" class="routines-list-wrap"></div>
+
+        <!-- Resumen semanal rápido del cliente -->
+        <div id="clientWeeklyStrip" class="client-weekly-strip" style="display:none;"></div>
 
         <!-- Selector Directo de Días de la Rutina Activa -->
         <div id="activeRoutineDaysSection" style="display:none;">
@@ -688,26 +691,33 @@
     </div>
   </div>
 
-  <!-- Modal Subir PDF -->
+  <!-- Modal Subir PDF o Pegar Texto de Rutina -->
   <div id="pdfUploadModal" class="modal-overlay">
-    <div class="modal-content" style="max-width:440px;">
+    <div class="modal-content" style="max-width:460px;">
       <div class="modal-header">
-        <h3>Subir rutina desde PDF</h3>
-        <button id="closePdfUploadBtn" class="modal-close-btn">✕</button>
+        <h3>Importar rutina (PDF o texto)</h3>
+        <button id="closePdfUploadBtn" type="button" class="modal-close-btn">✕</button>
       </div>
-      <p class="helper-text">
-        Elige el PDF con tu entrenamiento. La aplicación leerá los días y ejercicios automáticamente para que no tengas que escribirlos uno a uno.
-      </p>
-      <div id="pdfDropZone" class="pdf-drop-zone">
-        <div style="margin-bottom:8px; color:var(--accent);">
-          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+      <div class="modal-body-scroll">
+        <p class="helper-text">
+          Elige un PDF o pega el texto de la rutina (desde WhatsApp, Notas o Word). La aplicación detecta los días y asigna los vídeos automáticamente.
+        </p>
+        <div id="pdfDropZone" class="pdf-drop-zone">
+          <div style="margin-bottom:8px; color:var(--accent);">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+          </div>
+          <strong>Toca aquí para elegir el PDF de tu móvil</strong>
+          <small>Se lee de forma privada sin enviarse a ningún sitio</small>
+          <input type="file" id="pdfFileInput" accept=".pdf,application/pdf" style="display:none;">
         </div>
-        <strong>Toca aquí para elegir el PDF de tu móvil</strong>
-        <small>Se lee de forma privada sin enviarse a ningún sitio</small>
-        <input type="file" id="pdfFileInput" accept=".pdf,application/pdf" style="display:none;">
-      </div>
-      <div id="pdfStatusBox" class="pdf-status-box" style="display:none;">
-        <span id="pdfStatusText">Leyendo tu rutina...</span>
+        <div id="pdfStatusBox" class="pdf-status-box" style="display:none;">
+          <span id="pdfStatusText">Leyendo tu rutina...</span>
+        </div>
+        <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border-subtle);">
+          <label class="input-label">O pega aquí el texto de una rutina:</label>
+          <textarea id="pasteRoutineTextarea" class="form-input" rows="4" placeholder="Ej.&#10;DÍA 1: Pecho y Hombro&#10;1. Press inclinado 3x10&#10;2. Aperturas 3x12"></textarea>
+          <button id="btnParsePastedRoutine" type="button" class="btn-secondary" style="width:100%; margin-top:8px;">Convertir texto en rutina</button>
+        </div>
       </div>
     </div>
   </div>
@@ -853,6 +863,9 @@
         <button id="closeCloudHistoryBtn" type="button" class="modal-close-btn">✕</button>
       </div>
       <div id="cloudHistoryBody" class="modal-body-scroll"></div>
+      <div class="modal-footer">
+        <button id="btnCopyCloudHistory" type="button" class="btn-secondary" style="width:100%;">Copiar resumen para WhatsApp</button>
+      </div>
     </div>
   </div>
 
@@ -1031,11 +1044,11 @@
   <!-- Scripts Modulares -->
   <script src="lib/pdf.min.js"></script>
   <script src="lib/pdf.worker.min.js"></script>
-  <script src="js/storage.js?v=14"></script>
-  <script src="js/ejercicios-db.js?v=14"></script>
-  <script src="js/pdf-parser.js?v=14"></script>
-  <script src="js/charts.js?v=14"></script>
-  <script type="module" src="js/firebase-cloud.js?v=14"></script>
-  <script src="js/app.js?v=14"></script>
+  <script src="js/storage.js?v=15"></script>
+  <script src="js/ejercicios-db.js?v=15"></script>
+  <script src="js/pdf-parser.js?v=15"></script>
+  <script src="js/charts.js?v=15"></script>
+  <script type="module" src="js/firebase-cloud.js?v=15"></script>
+  <script src="js/app.js?v=15"></script>
 </body>
 </html>

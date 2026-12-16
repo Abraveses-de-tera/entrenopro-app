@@ -394,8 +394,17 @@
     return parsearLineas(lineas, archivo.name);
   }
 
+  function parsearTexto(texto, nombrePlan) {
+    if (!texto || !String(texto).trim()) {
+      throw new Error('Pega el texto de la rutina antes de analizar.');
+    }
+    var lineas = String(texto).split(/\r?\n/).map(function(l) { return l.trim(); }).filter(Boolean);
+    return parsearLineas(lineas, nombrePlan || 'Rutina desde texto');
+  }
+
   global.ENTRENO_PDF_PARSER = {
     parsear: parsearPDF,
+    parsearTexto: parsearTexto,
     buscarCoincidencia: buscarCoincidenciaEnBD
   };
 
