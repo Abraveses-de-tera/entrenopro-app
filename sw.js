@@ -1,5 +1,5 @@
-// Service Worker para CGM Rendimiento · EntrenoPro (v2)
-const NOMBRE_CACHE = 'cgm-entrenopro-v2';
+// Service Worker para CGM Rendimiento · Versión sencilla (v3)
+const NOMBRE_CACHE = 'cgm-entrenopro-v3';
 const ARCHIVOS_CACHE = [
   './',
   './index.html',

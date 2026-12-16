@@ -7,14 +7,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="CGM Entreno">
-  <meta name="description" content="CGM Rendimiento · Aplicación multi-usuario de entrenamiento de fuerza con la videoteca oficial de Carlos Graña, rutinas a medida, PDF y 1RM.">
+  <meta name="description" content="Tu cuaderno de entrenamiento en el gimnasio: elige tu rutina, apunta tus pesos y mira los vídeos de Carlos Graña.">
 
-  <title>CGM Rendimiento · Carlos Graña · EntrenoPro</title>
+  <title>CGM Rendimiento · Tu Entrenamiento</title>
 
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" href="icon.png">
   <link rel="apple-touch-icon" href="icon.png">
-  <link rel="stylesheet" href="styles.css?v=2">
+  <link rel="stylesheet" href="styles.css?v=3">
 </head>
 <body>
 
@@ -61,22 +61,22 @@
   <main class="main-container">
 
     <!-- ===================================================================
-         PESTAÑA 1: ENTRENAR (RUTINAS PROPIAS + SESIÓN LIBRE + ENTRENO ACTIVO)
+         PESTAÑA 1: ENTRENAR
          =================================================================== -->
     <section id="tab-workout" class="tab-view active">
 
-      <!-- Vista de Selección de Rutina / Inicio (se oculta cuando hay entreno activo) -->
+      <!-- Vista de Inicio -->
       <div id="workoutLobbyView">
 
-        <!-- Tarjeta de Entrenamiento Libre (estilo Hevy / Strong / openGym) -->
+        <!-- Entrenamiento libre -->
         <div class="quick-start-card">
           <div class="quick-start-info">
-            <span class="badge-accent">⚡ Sesión Libre</span>
-            <h2>Entrenar Ahora Sin Rutina Fija</h2>
-            <p>Empieza una sesión vacía y añade ejercicios sobre la marcha.</p>
+            <span class="badge-accent">⚡ Sin rutina fija</span>
+            <h2>Entrenar por libre</h2>
+            <p>Empieza ahora y ve añadiendo los ejercicios que hagas hoy.</p>
           </div>
           <button id="btnStartEmptyWorkout" class="btn-primary btn-start-freestyle">
-            ▶ Empezar Libre
+            ▶ Empezar
           </button>
         </div>
 
@@ -86,34 +86,29 @@
           <span id="routinesCountBadge" class="badge-info">0 rutinas</span>
         </div>
 
-        <div class="routine-action-bar">
+        <div class="routine-action-bar three-cols">
           <button id="btnNewRoutineBuilder" class="btn-action-tile primary">
             <span class="tile-icon">➕</span>
-            <span class="tile-text">Crear Rutina</span>
-          </button>
-          <button id="btnImportPdfRoutine" class="btn-action-tile">
-            <span class="tile-icon">📄</span>
-            <span class="tile-text">Desde PDF</span>
+            <span class="tile-text">Hacer mi rutina</span>
           </button>
           <button id="btnOpenTemplates" class="btn-action-tile">
             <span class="tile-icon">✨</span>
-            <span class="tile-text">Plantillas</span>
+            <span class="tile-text">Rutinas ya hechas</span>
           </button>
-          <button id="btnImportJsonRoutine" class="btn-action-tile">
-            <span class="tile-icon">📥</span>
-            <span class="tile-text">Archivo JSON</span>
+          <button id="btnImportPdfRoutine" class="btn-action-tile">
+            <span class="tile-icon">📄</span>
+            <span class="tile-text">Subir PDF</span>
           </button>
-          <input type="file" id="importRoutineJsonInput" accept=".json" style="display:none;">
         </div>
 
-        <!-- Lista Dinámica de Rutinas del Perfil Activo -->
+        <!-- Lista Dinámica de Rutinas -->
         <div id="routinesListContainer" class="routines-list-wrap"></div>
 
         <!-- Selector Directo de Días de la Rutina Activa -->
         <div id="activeRoutineDaysSection" style="display:none;">
           <div class="section-heading" style="margin-top: 18px;">
-            <span id="activeRoutineDaysHeading">Días de la Rutina</span>
-            <span id="nextSuggestedDayBadge" class="badge-gold">Siguiente: Día 1</span>
+            <span id="activeRoutineDaysHeading">Elige qué día entrenas hoy</span>
+            <span id="nextSuggestedDayBadge" class="badge-gold">Toca: Día 1</span>
           </div>
           <div id="daysDirectGrid" class="days-direct-grid"></div>
         </div>
@@ -124,12 +119,12 @@
       <div id="activeWorkoutView" style="display:none;">
         <div class="active-workout-bar">
           <div class="active-workout-meta">
-            <span id="activeWorkoutTitle" class="active-title">Sesión de Entrenamiento</span>
+            <span id="activeWorkoutTitle" class="active-title">Entrenamiento de hoy</span>
             <span id="activeWorkoutTimer" class="active-clock">⏱ 00:00</span>
           </div>
           <div class="active-workout-btns">
-            <button id="btnCancelActiveWorkout" class="btn-danger-ghost" title="Descartar sesión">Cancelar</button>
-            <button id="btnFinishActiveWorkout" class="btn-success-solid">✓ Finalizar</button>
+            <button id="btnCancelActiveWorkout" class="btn-danger-ghost" title="Salir sin guardar">Salir</button>
+            <button id="btnFinishActiveWorkout" class="btn-success-solid">✓ Terminar</button>
           </div>
         </div>
 
@@ -137,7 +132,7 @@
 
         <div class="active-workout-bottom-actions">
           <button id="btnAddExerciseInSession" class="btn-secondary" style="width:100%; padding:13px;">
-            + Añadir Ejercicio a esta Sesión
+            + Añadir otro ejercicio hoy
           </button>
         </div>
       </div>
@@ -145,41 +140,41 @@
     </section>
 
     <!-- ===================================================================
-         PESTAÑA 2: PROGRESO Y ANALÍTICAS
+         PESTAÑA 2: MI PROGRESO
          =================================================================== -->
     <section id="tab-progress" class="tab-view">
       <div class="stats-summary-grid">
         <div class="stat-box">
-          <span class="stat-label">Sesiones</span>
+          <span class="stat-label">Entrenos</span>
           <strong id="statTotalSessions" class="stat-value">0</strong>
         </div>
         <div class="stat-box">
-          <span class="stat-label">Tonelaje</span>
+          <span class="stat-label">Kilos movidos</span>
           <strong id="statTotalVolume" class="stat-value">0 kg</strong>
         </div>
         <div class="stat-box">
-          <span class="stat-label">Últimos 7d</span>
+          <span class="stat-label">Esta semana</span>
           <strong id="statWeeklySessions" class="stat-value">0</strong>
         </div>
         <div class="stat-box">
-          <span class="stat-label">Peso Corp.</span>
+          <span class="stat-label">Mi peso</span>
           <strong id="statCurrentBodyWeight" class="stat-value">-- kg</strong>
         </div>
       </div>
 
-      <!-- Volumen Semanal por Grupo Muscular -->
+      <!-- Resumen semanal por músculo -->
       <div class="card-block">
         <div class="card-header-row">
-          <h2 class="card-title">🧬 Series Efectivas (Últimos 7 días)</h2>
-          <span class="badge-info">Sin calentamiento</span>
+          <h2 class="card-title">💪 Tu semana por músculo</h2>
+          <span class="badge-info">Últimos 7 días</span>
         </div>
         <div id="muscleVolumeContainer"></div>
       </div>
 
-      <!-- Progresión de Fuerza (1RM) por Ejercicio -->
+      <!-- Evolución de fuerza -->
       <div class="card-block">
         <div class="card-header-row">
-          <h2 class="card-title">📈 Progresión 1RM por Ejercicio</h2>
+          <h2 class="card-title">📈 Cómo subes de fuerza</h2>
         </div>
         <select id="progressExerciseSelect" class="form-select" style="margin-bottom: 12px;"></select>
         <div id="exerciseChartContainer"></div>
@@ -188,49 +183,49 @@
       <!-- Registro de Peso Corporal -->
       <div class="card-block">
         <div class="card-header-row">
-          <h2 class="card-title">⚖️ Peso Corporal</h2>
+          <h2 class="card-title">⚖️ Tu peso corporal</h2>
         </div>
         <div class="bodyweight-input-row">
           <input type="number" step="0.1" id="bodyWeightInput" class="form-input" placeholder="Ej. 78.5 kg">
-          <button id="btnAddBodyWeight" class="btn-primary" style="white-space:nowrap;">Guardar Peso</button>
+          <button id="btnAddBodyWeight" class="btn-primary" style="white-space:nowrap;">Apuntar peso</button>
         </div>
         <div id="bodyWeightChartContainer" style="margin-top: 12px;"></div>
       </div>
 
-      <!-- Récords Personales (PRs) -->
+      <!-- Mejores marcas -->
       <div class="card-block">
         <div class="card-header-row">
-          <h2 class="card-title">🏆 Récords Personales (PRs)</h2>
+          <h2 class="card-title">🏆 Tus mejores marcas</h2>
         </div>
         <div id="recordsListContainer"></div>
       </div>
 
-      <!-- Historial de Sesiones -->
+      <!-- Historial -->
       <div class="card-block">
         <div class="card-header-row">
-          <h2 class="card-title">📅 Historial de Entrenamientos</h2>
-          <span id="historyCountBadge" class="badge-info">0 sesiones</span>
+          <h2 class="card-title">📅 Días que has entrenado</h2>
+          <span id="historyCountBadge" class="badge-info">0 días</span>
         </div>
         <div id="historyListContainer"></div>
       </div>
     </section>
 
     <!-- ===================================================================
-         PESTAÑA 3: BIBLIOTECA DE EJERCICIOS Y VÍDEOS (CARLOS GRAÑA)
+         PESTAÑA 3: VÍDEOS DE EJERCICIOS (CARLOS GRAÑA)
          =================================================================== -->
     <section id="tab-exercises" class="tab-view">
       <div class="card-block">
         <div class="card-header-row">
           <div>
-            <h2 class="card-title">🎬 Videoteca Oficial · Carlos Graña</h2>
-            <small style="font-size:11px; color:var(--text-dim);">103 ejercicios con demostración + tus ejercicios propios</small>
+            <h2 class="card-title">🎬 Vídeos de Carlos Graña</h2>
+            <small style="font-size:11px; color:var(--text-dim);">Aprende cómo se hace cada ejercicio o añade los tuyos</small>
           </div>
-          <button id="btnOpenNewCustomExercise" class="btn-primary-sm">+ Crear Ejercicio</button>
+          <button id="btnOpenNewCustomExercise" class="btn-primary-sm">+ Añadir ejercicio</button>
         </div>
         <div class="catalog-filters">
           <input type="text" id="catalogSearchInput" class="form-input" placeholder="Buscar ejercicio (press, jalón, prensa...)">
           <select id="catalogGroupSelect" class="form-select">
-            <option value="">Todos los grupos</option>
+            <option value="">Todos los músculos</option>
           </select>
         </div>
         <div id="catalogListContainer" class="catalog-grid"></div>
@@ -238,112 +233,112 @@
     </section>
 
     <!-- ===================================================================
-         PESTAÑA 4: UTILIDADES (DISCOS, 1RM, DESCARGA)
+         PESTAÑA 4: CALCULADORAS Y GUÍA
          =================================================================== -->
     <section id="tab-tools" class="tab-view">
-      <!-- Calculadora de Discos -->
+      <!-- Discos -->
       <div class="card-block">
-        <h2 class="card-title">⚖️ Calculadora de Discos</h2>
+        <h2 class="card-title">⚖️ ¿Qué discos pongo en la barra?</h2>
         <div class="tools-input-grid">
           <div>
-            <label class="input-label">Peso Total (kg)</label>
+            <label class="input-label">Peso total que quieres (kg)</label>
             <input type="number" step="2.5" id="calcTargetWeight" class="form-input" value="80">
           </div>
           <div>
-            <label class="input-label">Barra (kg)</label>
+            <label class="input-label">Peso de la barra</label>
             <select id="calcBarWeight" class="form-select">
-              <option value="20" selected>Olímpica (20 kg)</option>
-              <option value="15">Técnica / Fem (15 kg)</option>
-              <option value="10">Barra Z / Ligera (10 kg)</option>
-              <option value="0">Sin barra / Multipower</option>
+              <option value="20" selected>Barra grande normal (20 kg)</option>
+              <option value="15">Barra mediana (15 kg)</option>
+              <option value="10">Barra pequeña / Z (10 kg)</option>
+              <option value="0">Sin barra (Multipower)</option>
             </select>
           </div>
         </div>
         <div id="calcPlatesResult" class="plates-result-box"></div>
       </div>
 
-      <!-- Calculadora 1RM -->
+      <!-- Peso máximo -->
       <div class="card-block">
-        <h2 class="card-title">🎯 Calculadora de 1RM y Porcentajes</h2>
+        <h2 class="card-title">🎯 ¿Cuál sería tu peso máximo (1 repetición)?</h2>
         <div class="tools-input-grid">
           <div>
-            <label class="input-label">Peso Levantado (kg)</label>
+            <label class="input-label">Kilos levantados</label>
             <input type="number" step="0.5" id="onermWeightInput" class="form-input" value="80">
           </div>
           <div>
-            <label class="input-label">Repeticiones</label>
+            <label class="input-label">Repeticiones hechas</label>
             <input type="number" step="1" id="onermRepsInput" class="form-input" value="6">
           </div>
         </div>
         <div id="onermResultBox" class="onerm-result-box"></div>
       </div>
 
-      <!-- Calculadora de Descarga (-20%) -->
+      <!-- Serie ligera -20% -->
       <div class="card-block">
-        <h2 class="card-title">📉 Calculadora Serie de Descarga (−20 %)</h2>
-        <label class="input-label">Peso de tu Serie Pesada (Top Set)</label>
+        <h2 class="card-title">📉 Calcular serie más ligera (−20 %)</h2>
+        <label class="input-label">Kilos de tu serie más fuerte</label>
         <input type="number" step="2.5" id="topSetInput" class="form-input" value="100">
         <div id="backOffResultBox" class="backoff-result-box"></div>
       </div>
 
-      <!-- Metodología CGM Rendimiento · Carlos Graña -->
+      <!-- Guía rápida -->
       <div class="card-block">
         <div class="card-header-row">
-          <h2 class="card-title">📋 Metodología CGM · Carlos Graña</h2>
-          <span class="badge-gold">Frecuencia 1,5</span>
+          <h2 class="card-title">📋 Cómo entrenar · Carlos Graña</h2>
+          <span class="badge-gold">Método CGM</span>
         </div>
         <div style="display:flex; flex-direction:column; gap:8px; font-size:12px; color:var(--text-muted);">
-          <div><strong style="color:#f87171;">🔥 Serie Pesada (Top Set):</strong> Máximo peso con técnica estricta para el rango de repeticiones objetivo.</div>
-          <div><strong style="color:#fbbf24;">📉 Descarga (−20 %):</strong> Un 20 % menos de peso que la serie pesada, buscando sacar las mismas repeticiones o alguna más.</div>
-          <div><strong style="color:#c084fc;">⚡ Serie Descendente:</strong> Al llegar al límite, baja peso sin descanso y continúa sacando repeticiones.</div>
-          <div><strong style="color:#fb7185;">💀 Al Fallo:</strong> Tantas repeticiones con buena técnica como puedas hasta no completar una más.</div>
+          <div><strong style="color:#f87171;">🔥 Serie fuerte:</strong> El máximo peso que puedas mover con buena técnica.</div>
+          <div><strong style="color:#fbbf24;">📉 Serie ligera (−20 %):</strong> Quitas un 20 % de peso respecto a la serie anterior para hacer las mismas repeticiones o alguna más.</div>
+          <div><strong style="color:#c084fc;">⚡ Seguida bajando peso:</strong> Al terminar, bajas peso al momento y sigues sin descansar.</div>
+          <div><strong style="color:#fb7185;">💀 Hasta no poder más:</strong> Todas las repeticiones posibles manteniendo buena postura.</div>
         </div>
       </div>
     </section>
 
     <!-- ===================================================================
-         PESTAÑA 5: PERFILES MULTI-USUARIO Y COPIAS DE SEGURIDAD
+         PESTAÑA 5: PERSONAS Y AJUSTES
          =================================================================== -->
     <section id="tab-profiles" class="tab-view">
       <div class="card-block">
         <div class="card-header-row">
-          <h2 class="card-title">👥 Perfiles de Usuarios</h2>
-          <button id="btnOpenCreateProfile" class="btn-primary-sm">+ Nuevo Usuario</button>
+          <h2 class="card-title">👤 ¿Quién va a entrenar?</h2>
+          <button id="btnOpenCreateProfile" class="btn-primary-sm">+ Añadir persona</button>
         </div>
         <p class="helper-text">
-          Cada perfil mantiene aisladas sus rutinas, marcas, historial, peso corporal y notas de máquinas. Ideal para gestionar varios atletas o cuentas personales.
+          Cada persona tiene aquí sus propias rutinas y sus pesos guardados, sin mezclarse con nadie más.
         </p>
         <div id="profilesListContainer" class="profiles-list"></div>
       </div>
 
       <div class="card-block">
-        <h2 class="card-title">⚙️ Preferencias de Entrenamiento</h2>
+        <h2 class="card-title">⚙️ Comodidades en el gimnasio</h2>
         <div class="settings-list">
           <label class="setting-row">
             <div>
-              <strong>Teclado Táctil de Gimnasio</strong>
-              <small>Botones grandes +/- kg sin abrir teclado del sistema</small>
+              <strong>Botones grandes para apuntar pesos</strong>
+              <small>Más rápido de usar con una mano en el móvil</small>
             </div>
             <input type="checkbox" id="settingGymKeypad" checked>
           </label>
           <label class="setting-row">
             <div>
-              <strong>Aviso Sonoro (3, 2, 1 y campana)</strong>
-              <small>Avisa al finalizar el descanso aunque no mires el móvil</small>
+              <strong>Aviso con sonido al descansar</strong>
+              <small>Pita en los últimos 3 segundos y suena al acabar</small>
             </div>
             <input type="checkbox" id="settingSound" checked>
           </label>
           <label class="setting-row">
             <div>
-              <strong>Vibración Háptica</strong>
-              <small>Vibración al completar serie y terminar descanso</small>
+              <strong>Vibrar al terminar el descanso</strong>
+              <small>Para notar el aviso aunque lleves el móvil en el bolsillo</small>
             </div>
             <input type="checkbox" id="settingVibrate" checked>
           </label>
           <div class="setting-row">
             <div>
-              <strong>Descanso Predeterminado (segundos)</strong>
-              <small>Usado al crear ejercicios o entrenar libre</small>
+              <strong>Descanso habitual (segundos)</strong>
+              <small>Tiempo normal entre series</small>
             </div>
             <input type="number" id="settingDefaultRest" class="form-input" style="width:82px; text-align:center;" value="90" step="15" min="15" max="600">
           </div>
@@ -351,14 +346,19 @@
       </div>
 
       <div class="card-block">
-        <h2 class="card-title">💾 Copias de Seguridad</h2>
+        <h2 class="card-title">💾 Guardar o pasar tus datos a otro móvil</h2>
+        <p class="helper-text">Si cambias de teléfono o quieres guardar tus progresos en un archivo, usa estos botones:</p>
         <div class="backup-buttons-grid">
-          <button id="btnExportActiveProfile" class="btn-secondary">📤 Exportar Perfil Actual</button>
-          <button id="btnImportProfileFile" class="btn-secondary">📥 Importar Perfil (.json)</button>
+          <button id="btnExportActiveProfile" class="btn-secondary">📤 Guardar mis datos en archivo</button>
+          <button id="btnImportProfileFile" class="btn-secondary">📥 Cargar datos de una persona</button>
           <input type="file" id="importProfileFileInput" accept=".json" style="display:none;">
-          <button id="btnExportGlobalBackup" class="btn-secondary">📦 Copia Global (Todos)</button>
-          <button id="btnImportGlobalBackup" class="btn-secondary">♻️ Restaurar Global</button>
+          <button id="btnExportGlobalBackup" class="btn-secondary">📦 Guardar copia de todos</button>
+          <button id="btnImportGlobalBackup" class="btn-secondary">♻️ Recuperar copia de todos</button>
           <input type="file" id="importGlobalBackupInput" accept=".json" style="display:none;">
+        </div>
+        <div style="margin-top:8px;">
+          <button id="btnImportJsonRoutine" class="btn-ghost-sm" style="width:100%; padding:9px;">📂 Cargar una rutina desde archivo guardado</button>
+          <input type="file" id="importRoutineJsonInput" accept=".json" style="display:none;">
         </div>
       </div>
     </section>
@@ -372,20 +372,20 @@
       <span class="nav-label">Entrenar</span>
     </button>
     <button class="nav-btn" data-tab="tab-progress">
-      <span class="nav-icon">📊</span>
+      <span class="nav-icon">📈</span>
       <span class="nav-label">Progreso</span>
     </button>
     <button class="nav-btn" data-tab="tab-exercises">
       <span class="nav-icon">🎬</span>
-      <span class="nav-label">Ejercicios</span>
+      <span class="nav-label">Vídeos</span>
     </button>
     <button class="nav-btn" data-tab="tab-tools">
-      <span class="nav-icon">⚖️</span>
-      <span class="nav-label">Utilidades</span>
+      <span class="nav-icon">🧮</span>
+      <span class="nav-label">Calcular</span>
     </button>
     <button class="nav-btn" data-tab="tab-profiles">
-      <span class="nav-icon">👥</span>
-      <span class="nav-label">Perfiles</span>
+      <span class="nav-icon">👤</span>
+      <span class="nav-label">Personas</span>
     </button>
   </nav>
 
@@ -485,33 +485,33 @@
        MODALES DE CONSTRUCCIÓN DE RUTINAS, PDF, PERFILES Y VÍDEO
        =================================================================== -->
 
-  <!-- Modal Constructor Visual de Rutina (Crear / Editar / Revisar PDF) -->
+  <!-- Modal Crear / Editar Rutina -->
   <div id="routineBuilderModal" class="modal-overlay">
     <div class="modal-content modal-lg">
       <div class="modal-header">
         <div>
-          <span class="badge-gold">Editor de Rutina</span>
-          <h3 id="builderModalTitle">Crear Nueva Rutina</h3>
+          <span class="badge-gold">Tu Rutina</span>
+          <h3 id="builderModalTitle">Hacer nueva rutina</h3>
         </div>
         <button id="closeBuilderModalBtn" class="modal-close-btn">✕</button>
       </div>
       <div class="modal-body-scroll">
         <div class="builder-meta-grid">
           <div>
-            <label class="input-label">Nombre de la Rutina</label>
-            <input type="text" id="builderRoutineTitle" class="form-input" placeholder="Ej. Hipertrofia 4 Días">
+            <label class="input-label">Nombre de tu rutina</label>
+            <input type="text" id="builderRoutineTitle" class="form-input" placeholder="Ej. Mi rutina de 4 días">
           </div>
           <div>
-            <label class="input-label">Descripción / Objetivo (Opcional)</label>
-            <input type="text" id="builderRoutineDesc" class="form-input" placeholder="Ej. Enfoque fuerza e hipertrofia">
+            <label class="input-label">Nota breve (opcional)</label>
+            <input type="text" id="builderRoutineDesc" class="form-input" placeholder="Ej. Para ganar fuerza y músculo">
           </div>
         </div>
         <div id="builderDaysContainer" class="builder-days-container"></div>
-        <button id="btnBuilderAddDay" class="btn-secondary" style="width:100%; margin-top:10px;">+ Añadir Nuevo Día</button>
+        <button id="btnBuilderAddDay" class="btn-secondary" style="width:100%; margin-top:10px;">+ Añadir otro día</button>
       </div>
       <div class="modal-footer">
         <button id="btnCancelBuilder" class="btn-secondary">Cancelar</button>
-        <button id="btnSaveBuilder" class="btn-primary">💾 Guardar Rutina</button>
+        <button id="btnSaveBuilder" class="btn-primary">💾 Guardar rutina</button>
       </div>
     </div>
   </div>
@@ -578,50 +578,50 @@
   <div id="pdfUploadModal" class="modal-overlay">
     <div class="modal-content" style="max-width:440px;">
       <div class="modal-header">
-        <h3>📄 Importar Rutina desde PDF</h3>
+        <h3>📄 Subir rutina desde PDF</h3>
         <button id="closePdfUploadBtn" class="modal-close-btn">✕</button>
       </div>
       <p class="helper-text">
-        Sube un PDF con cualquier rutina (días numerados, días de la semana, Torso/Pierna...). Se analiza 100% en tu navegador y luego podrás editarla antes de guardar.
+        Elige el PDF con tu entrenamiento. La aplicación leerá los días y ejercicios automáticamente para que no tengas que escribirlos uno a uno.
       </p>
       <div id="pdfDropZone" class="pdf-drop-zone">
         <div style="font-size:38px; margin-bottom:6px;">📂</div>
-        <strong>Pulsa para elegir un PDF o arrástralo aquí</strong>
-        <small>Soporta múltiples días, series y notas técnicas</small>
+        <strong>Toca aquí para elegir el PDF de tu móvil</strong>
+        <small>Se lee de forma privada sin enviarse a ningún sitio</small>
         <input type="file" id="pdfFileInput" accept=".pdf,application/pdf" style="display:none;">
       </div>
       <div id="pdfStatusBox" class="pdf-status-box" style="display:none;">
-        <span id="pdfStatusText">Procesando...</span>
+        <span id="pdfStatusText">Leyendo tu rutina...</span>
       </div>
     </div>
   </div>
 
-  <!-- Modal Plantillas Iniciales -->
+  <!-- Modal Rutinas ya hechas -->
   <div id="templatesModal" class="modal-overlay">
     <div class="modal-content" style="max-width:480px;">
       <div class="modal-header">
-        <h3>✨ Plantillas Base Editables</h3>
+        <h3>✨ Rutinas listas para usar</h3>
         <button id="closeTemplatesBtn" class="modal-close-btn">✕</button>
       </div>
-      <p class="helper-text">Elige una estructura equilibrada como punto de partida y personalízala a tu gusto.</p>
+      <p class="helper-text">Elige una rutina ya preparada. Luego podrás cambiar cualquier ejercicio si lo necesitas.</p>
       <div id="templatesListContainer" class="modal-body-scroll" style="max-height:60vh;"></div>
     </div>
   </div>
 
-  <!-- Modal Crear / Editar Perfil de Usuario -->
+  <!-- Modal Añadir / Editar Persona -->
   <div id="profileModal" class="modal-overlay">
     <div class="modal-content" style="max-width:420px;">
       <div class="modal-header">
-        <h3 id="profileModalTitle">Nuevo Perfil de Usuario</h3>
+        <h3 id="profileModalTitle">Añadir persona</h3>
         <button id="closeProfileModalBtn" class="modal-close-btn">✕</button>
       </div>
       <div class="form-stack">
         <div>
-          <label class="input-label">Nombre del Usuario / Atleta</label>
-          <input type="text" id="profileNameInput" class="form-input" placeholder="Ej. Laura, Carlos, Entreno Casa...">
+          <label class="input-label">Nombre de la persona</label>
+          <input type="text" id="profileNameInput" class="form-input" placeholder="Ej. Laura, Carlos, David...">
         </div>
         <div>
-          <label class="input-label">Icono / Avatar</label>
+          <label class="input-label">Elige un dibujo</label>
           <div id="profileAvatarPicker" class="avatar-picker-row">
             <button type="button" class="avatar-opt active" data-avatar="🏋️">🏋️</button>
             <button type="button" class="avatar-opt" data-avatar="💪">💪</button>
@@ -633,51 +633,51 @@
           </div>
         </div>
         <div>
-          <label class="input-label">Objetivo (Opcional)</label>
-          <input type="text" id="profileGoalInput" class="form-input" placeholder="Ej. Ganancia muscular, Fuerza...">
+          <label class="input-label">Meta o nota (opcional)</label>
+          <input type="text" id="profileGoalInput" class="form-input" placeholder="Ej. Ponerse fuerte, perder peso...">
         </div>
         <div id="profileInitialWeightWrap">
-          <label class="input-label">Peso Corporal Actual (kg, opcional)</label>
+          <label class="input-label">Peso actual en kg (opcional)</label>
           <input type="number" step="0.1" id="profileWeightInput" class="form-input" placeholder="Ej. 75.5">
         </div>
       </div>
       <div class="modal-footer">
         <button id="btnCancelProfileModal" class="btn-secondary">Cancelar</button>
-        <button id="btnSaveProfileModal" class="btn-primary">Guardar Perfil</button>
+        <button id="btnSaveProfileModal" class="btn-primary">Guardar persona</button>
       </div>
     </div>
   </div>
 
-  <!-- Modal Selector Rápido de Perfil desde Cabecera -->
+  <!-- Modal Cambio Rápido de Persona -->
   <div id="quickProfileSwitcherModal" class="modal-overlay">
     <div class="modal-content" style="max-width:380px;">
       <div class="modal-header">
-        <h3>👥 Cambiar Usuario</h3>
+        <h3>👤 ¿Quién va a entrenar?</h3>
         <button id="closeQuickProfileSwitcherBtn" class="modal-close-btn">✕</button>
       </div>
       <div id="quickProfileSwitcherList" class="modal-body-scroll" style="max-height:50vh;"></div>
       <div class="modal-footer">
-        <button id="btnQuickNewProfile" class="btn-primary" style="width:100%;">+ Crear Nuevo Usuario</button>
+        <button id="btnQuickNewProfile" class="btn-primary" style="width:100%;">+ Añadir otra persona</button>
       </div>
     </div>
   </div>
 
-  <!-- Modal Enlace Mágico (Compartir Rutina Limpia) -->
+  <!-- Modal Enviar por WhatsApp -->
   <div id="magicLinkModal" class="modal-overlay">
     <div class="modal-content" style="max-width:440px;">
       <div class="modal-header">
-        <h3>🔗 Compartir Rutina (Enlace Mágico)</h3>
+        <h3>📲 Enviar rutina por WhatsApp</h3>
         <button id="closeMagicLinkBtn" class="modal-close-btn">✕</button>
       </div>
       <p class="helper-text">
-        Este enlace contiene únicamente la estructura de la rutina (sin tus pesos ni historial). Al abrirlo, cualquier persona la importará en su propio perfil.
+        Quien reciba este mensaje solo tiene que tocar el enlace en su móvil para tener la rutina lista. No incluye tus pesos ni tu historial.
       </p>
       <textarea id="magicLinkPreviewText" class="form-input" rows="4" readonly style="font-size:12px; margin-bottom:12px;"></textarea>
       <div style="display:flex; flex-direction:column; gap:8px;">
         <a id="btnShareWhatsApp" href="#" target="_blank" rel="noopener noreferrer" class="btn-whatsapp">
-          💬 Enviar por WhatsApp
+          💬 Enviar por WhatsApp ahora
         </a>
-        <button id="btnCopyMagicLink" class="btn-secondary">📋 Copiar Enlace</button>
+        <button id="btnCopyMagicLink" class="btn-secondary">📋 Copiar mensaje</button>
       </div>
     </div>
   </div>
@@ -740,33 +740,33 @@
   <div id="setTypePickerModal" class="modal-overlay">
     <div class="modal-content" style="max-width:380px;">
       <div class="modal-header">
-        <h3 id="setTypePickerTitle">Tipo de Serie</h3>
+        <h3 id="setTypePickerTitle">¿Qué tipo de serie es?</h3>
         <button id="closeSetTypePickerBtn" class="modal-close-btn">✕</button>
       </div>
       <div class="set-type-options-stack">
         <button class="btn-set-type-opt" data-type="normal" data-badge="SERIE">
-          <div><strong>Serie Normal</strong><small>Trabajo estándar</small></div>
+          <div><strong>Serie normal</strong><small>La serie habitual de trabajo</small></div>
           <span class="set-tag normal">SERIE</span>
         </button>
         <button class="btn-set-type-opt" data-type="calentamiento" data-badge="CAL">
-          <div><strong style="color:#f59e0b;">Calentamiento</strong><small>No suma al volumen ni tonelaje</small></div>
+          <div><strong style="color:#f59e0b;">Calentamiento</strong><small>Serie suave para entrar en calor</small></div>
           <span class="set-tag calentamiento">CAL</span>
         </button>
-        <button class="btn-set-type-opt" data-type="pesada" data-badge="PESADA">
-          <div><strong style="color:#f87171;">Serie Pesada (Top Set)</strong><small>Máxima carga efectiva</small></div>
-          <span class="set-tag pesada">PESADA</span>
+        <button class="btn-set-type-opt" data-type="pesada" data-badge="FUERTE">
+          <div><strong style="color:#f87171;">Serie fuerte</strong><small>La serie más pesada del ejercicio</small></div>
+          <span class="set-tag pesada">FUERTE</span>
         </button>
-        <button class="btn-set-type-opt" data-type="descarga" data-badge="DESCARGA -20%">
-          <div><strong style="color:#fbbf24;">Descarga (−20 %)</strong><small>Back-off set</small></div>
-          <span class="set-tag descarga">DESCARGA</span>
+        <button class="btn-set-type-opt" data-type="descarga" data-badge="LIGERA -20%">
+          <div><strong style="color:#fbbf24;">Más ligera (−20 %)</strong><small>Un 20 % menos de peso</small></div>
+          <span class="set-tag descarga">LIGERA</span>
         </button>
-        <button class="btn-set-type-opt" data-type="descendente" data-badge="DESCENDENTE">
-          <div><strong style="color:#c084fc;">Serie Descendente</strong><small>Drop set bajando peso</small></div>
-          <span class="set-tag descendente">DESCENDENTE</span>
+        <button class="btn-set-type-opt" data-type="descendente" data-badge="BAJANDO PESO">
+          <div><strong style="color:#c084fc;">Seguida bajando peso</strong><small>Bajas kilos y sigues sin descansar</small></div>
+          <span class="set-tag descendente">BAJANDO</span>
         </button>
-        <button class="btn-set-type-opt" data-type="fallo" data-badge="FALLO">
-          <div><strong style="color:#fb7185;">Al Fallo Muscular</strong><small>RIR 0</small></div>
-          <span class="set-tag fallo">FALLO</span>
+        <button class="btn-set-type-opt" data-type="fallo" data-badge="AL LÍMITE">
+          <div><strong style="color:#fb7185;">Hasta no poder más</strong><small>Todas las repeticiones que puedas</small></div>
+          <span class="set-tag fallo">AL LÍMITE</span>
         </button>
       </div>
     </div>
@@ -778,10 +778,10 @@
   <!-- Scripts Modulares -->
   <script src="lib/pdf.min.js"></script>
   <script src="lib/pdf.worker.min.js"></script>
-  <script src="js/storage.js?v=2"></script>
-  <script src="js/ejercicios-db.js?v=2"></script>
-  <script src="js/pdf-parser.js?v=2"></script>
-  <script src="js/charts.js?v=2"></script>
-  <script src="js/app.js?v=2"></script>
+  <script src="js/storage.js?v=3"></script>
+  <script src="js/ejercicios-db.js?v=3"></script>
+  <script src="js/pdf-parser.js?v=3"></script>
+  <script src="js/charts.js?v=3"></script>
+  <script src="js/app.js?v=3"></script>
 </body>
 </html>

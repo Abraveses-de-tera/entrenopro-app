@@ -86,7 +86,7 @@
     if (!cont) return;
 
     if (!exIdOrName || !Array.isArray(historial) || historial.length === 0) {
-      cont.innerHTML = '<div class="chart-empty-state">Registra sesiones con este ejercicio para ver tu gráfica de progresión de fuerza (1RM).</div>';
+      cont.innerHTML = '<div class="chart-empty-state">Cuando entrenes este ejercicio podrás ver aquí cómo vas subiendo de fuerza.</div>';
       return;
     }
 
@@ -131,11 +131,11 @@
     }
 
     if (puntos.length === 0) {
-      cont.innerHTML = '<div class="chart-empty-state">Aún no hay marcas registradas para este ejercicio.</div>';
+      cont.innerHTML = '<div class="chart-empty-state">Todavía no has anotado pesos en este ejercicio.</div>';
       return;
     }
 
-    cont.innerHTML = construirSvgLinea(puntos, 'onerm', '1RM est. (kg)', '#f59e0b');
+    cont.innerHTML = construirSvgLinea(puntos, 'onerm', 'Fuerza máxima estimada', '#f59e0b');
   }
 
   function renderizarGraficaPesoCorporal(contenedorId, registros) {
@@ -143,7 +143,7 @@
     if (!cont) return;
 
     if (!Array.isArray(registros) || registros.length === 0) {
-      cont.innerHTML = '<div class="chart-empty-state">Añade tu peso corporal para visualizar tu tendencia.</div>';
+      cont.innerHTML = '<div class="chart-empty-state">Apunta tu peso arriba para ir viendo tu evolución.</div>';
       return;
     }
 

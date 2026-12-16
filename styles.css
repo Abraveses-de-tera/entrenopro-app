@@ -458,6 +458,10 @@ html, body {
   margin-bottom: 14px;
 }
 
+.routine-action-bar.three-cols {
+  grid-template-columns: repeat(3, 1fr);
+}
+
 .btn-action-tile {
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
@@ -1521,6 +1525,7 @@ html, body {
 
 @media (max-width: 520px) {
   .routine-action-bar { grid-template-columns: repeat(2, 1fr); }
+  .routine-action-bar.three-cols { grid-template-columns: repeat(3, 1fr); }
   .stats-summary-grid { grid-template-columns: repeat(2, 1fr); }
   .builder-meta-grid { grid-template-columns: 1fr; }
   .catalog-filters { grid-template-columns: 1fr; }

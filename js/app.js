@@ -156,12 +156,12 @@
     if (rutinas.length === 0) {
       cont.innerHTML = '<div class="empty-routines-card">' +
         '<img src="icon.png" alt="CGM Rendimiento" style="width:58px; height:58px; border-radius:14px; border:1px solid var(--border-accent); margin-bottom:6px;">' +
-        '<h3>Tu espacio de entrenamiento está listo</h3>' +
-        '<p>Este perfil aún no tiene rutinas. Carga el plan oficial de Carlos Graña en 1 toque, crea una a tu medida, importa un PDF o elige otra plantilla.</p>' +
+        '<h3>¿Cómo quieres empezar?</h3>' +
+        '<p>Todavía no tienes ninguna rutina guardada. Elige la de Carlos Graña para empezar al instante, busca otra ya hecha o crea la tuya:</p>' +
         '<div style="display:flex; justify-content:center; gap:8px; flex-wrap:wrap;">' +
-        '  <button class="btn-primary" id="btnEmptyLoadCGM">⭐ Cargar Plan CGM (Carlos Graña)</button>' +
-        '  <button class="btn-secondary" id="btnEmptyCreate">➕ Crear Rutina</button>' +
-        '  <button class="btn-secondary" id="btnEmptyTemplates">✨ Más Plantillas</button>' +
+        '  <button class="btn-primary" id="btnEmptyLoadCGM">⭐ Usar rutina de Carlos Graña (4 días)</button>' +
+        '  <button class="btn-secondary" id="btnEmptyTemplates">✨ Ver otras rutinas</button>' +
+        '  <button class="btn-secondary" id="btnEmptyCreate">➕ Hacer la mía propia</button>' +
         '</div>' +
         '</div>';
       escuchar($('btnEmptyLoadCGM'), 'click', function() {
@@ -169,13 +169,13 @@
         if (!tplCGM) return;
         var g = Storage.guardarRutina({
           id: null,
-          titulo: 'Rutina Oficial CGM · Carlos Graña (4 Días)',
-          descripcion: tplCGM.descripcion,
+          titulo: 'Rutina Carlos Graña (4 Días)',
+          descripcion: 'Plan CGM Frecuencia 1,5',
           dias: tplCGM.dias
         });
         Storage.establecerRutinaActiva(g.id);
         renderizarLobbyRutinas();
-        mostrarToast('¡Plan CGM de Carlos Graña cargado en tu perfil!');
+        mostrarToast('¡Rutina de Carlos Graña lista para entrenar!');
       });
       escuchar($('btnEmptyCreate'), 'click', function() { abrirConstructorRutina(null); });
       escuchar($('btnEmptyTemplates'), 'click', abrirModalPlantillas);
@@ -201,17 +201,16 @@
       html += '      <div class="routine-card-meta">' + numDias + (numDias === 1 ? ' día' : ' días') + (r.descripcion ? ' · ' + escaparHTML(r.descripcion) : '') + '</div>';
       html += '    </div>';
       if (esActiva) {
-        html += '    <span class="badge-gold">Activa</span>';
+        html += '    <span class="badge-gold">Elegida</span>';
       } else {
         html += '    <button class="btn-primary-sm btn-select-rutina" data-id="' + r.id + '">Elegir</button>';
       }
       html += '  </div>';
       html += '  <div class="routine-card-actions">';
       html += '    <button class="btn-secondary-sm btn-edit-rutina" data-id="' + r.id + '">✏️ Editar</button>';
-      html += '    <button class="btn-secondary-sm btn-share-rutina" data-id="' + r.id + '">🔗 Compartir</button>';
-      html += '    <button class="btn-secondary-sm btn-export-rutina" data-id="' + r.id + '">📤 JSON</button>';
-      html += '    <button class="btn-secondary-sm btn-dup-rutina" data-id="' + r.id + '">📑 Duplicar</button>';
-      html += '    <button class="btn-secondary-sm btn-del-rutina" data-id="' + r.id + '" style="color:#f87171;">🗑️</button>';
+      html += '    <button class="btn-secondary-sm btn-share-rutina" data-id="' + r.id + '">📲 WhatsApp</button>';
+      html += '    <button class="btn-secondary-sm btn-dup-rutina" data-id="' + r.id + '">📑 Hacer copia</button>';
+      html += '    <button class="btn-secondary-sm btn-del-rutina" data-id="' + r.id + '" style="color:#f87171;">🗑️ Borrar</button>';
       html += '  </div>';
       html += '</div>';
     }
@@ -242,22 +241,13 @@
         b.addEventListener('click', function() { abrirModalEnlaceMagico(b.dataset.id); });
       })(btnsShare[sh]);
     }
-    var btnsExp = cont.querySelectorAll('.btn-export-rutina');
-    for (var ex = 0; ex < btnsExp.length; ex++) {
-      (function(b) {
-        b.addEventListener('click', function() {
-          var rut = Storage.obtenerRutinaPorId(b.dataset.id);
-          if (rut) descargarArchivoJSON(rut, (rut.titulo.replace(/[^a-z0-9]/gi, '_').toLowerCase()) + '.json');
-        });
-      })(btnsExp[ex]);
-    }
     var btnsDup = cont.querySelectorAll('.btn-dup-rutina');
     for (var dp = 0; dp < btnsDup.length; dp++) {
       (function(b) {
         b.addEventListener('click', function() {
           Storage.duplicarRutina(b.dataset.id);
           renderizarLobbyRutinas();
-          mostrarToast('Rutina duplicada');
+          mostrarToast('Copia creada');
         });
       })(btnsDup[dp]);
     }
@@ -265,10 +255,10 @@
     for (var dl = 0; dl < btnsDel.length; dl++) {
       (function(b) {
         b.addEventListener('click', function() {
-          if (confirm('¿Eliminar esta rutina de este perfil? Tu historial de entrenos previos se conservará.')) {
+          if (confirm('¿Quieres borrar esta rutina? Tus marcas y días entrenados anteriores seguirán guardados.')) {
             Storage.eliminarRutina(b.dataset.id);
             renderizarLobbyRutinas();
-            mostrarToast('Rutina eliminada');
+            mostrarToast('Rutina borrada');
           }
         });
       })(btnsDel[dl]);
@@ -277,11 +267,11 @@
     // Renderizar Días de la Rutina Activa
     if (activa && Array.isArray(activa.dias) && activa.dias.length > 0 && daysSection) {
       daysSection.style.display = 'block';
-      $('activeRoutineDaysHeading').textContent = activa.titulo;
+      $('activeRoutineDaysHeading').textContent = 'Toca el día que entrenas hoy:';
       var idxSug = (datos.rotacionPorRutina && datos.rotacionPorRutina[activa.id]) || 0;
       if (idxSug >= activa.dias.length) idxSug = 0;
       var diaSug = activa.dias[idxSug];
-      $('nextSuggestedDayBadge').textContent = 'Sugerido: ' + (diaSug.titulo || 'Día ' + (idxSug + 1));
+      $('nextSuggestedDayBadge').textContent = 'Toca: ' + (diaSug.titulo || 'Día ' + (idxSug + 1));
 
       var gridHtml = '';
       for (var d = 0; d < activa.dias.length; d++) {
@@ -291,7 +281,7 @@
         gridHtml += '<div class="direct-day-card' + (esSug ? ' suggested' : '') + '" data-day-idx="' + d + '">';
         gridHtml += '  <span class="direct-day-badge">' + escaparHTML(dia.titulo || ('DÍA ' + (d + 1))) + (esSug ? ' · TOCA HOY' : '') + '</span>';
         gridHtml += '  <div class="direct-day-title">' + escaparHTML(dia.nombre || ('Día ' + (d + 1))) + '</div>';
-        gridHtml += '  <div class="direct-day-sub">' + numExs + (numExs === 1 ? ' ejercicio' : ' ejercicios') + '</div>';
+        gridHtml += '  <div class="direct-day-sub">' + numExs + (numExs === 1 ? ' ejercicio' : ' ejercicios') + ' · ▶ Empezar</div>';
         gridHtml += '</div>';
       }
       $('daysDirectGrid').innerHTML = gridHtml;
@@ -464,9 +454,9 @@
       html += '      <h3 class="exercise-name">' + escaparHTML(ex.nombre) + '</h3>';
       html += '    </div>';
       html += '    <div class="exercise-tools-btns">';
-      html += '      <button class="btn-video-trigger" data-ex-idx="' + exIdx + '" title="Ver técnica en vídeo">🎬 Vídeo</button>';
-      html += '      <button class="icon-btn btn-ex-history" data-ex-idx="' + exIdx + '" title="Marcas anteriores">📋</button>';
-      html += '      <button class="icon-btn btn-ex-plates" data-ex-idx="' + exIdx + '" title="Calcular discos">⚖️</button>';
+      html += '      <button class="btn-video-trigger" data-ex-idx="' + exIdx + '" title="Ver cómo se hace">🎬 Cómo se hace</button>';
+      html += '      <button class="icon-btn btn-ex-history" data-ex-idx="' + exIdx + '" title="Ver última vez">📋</button>';
+      html += '      <button class="icon-btn btn-ex-plates" data-ex-idx="' + exIdx + '" title="Ver discos para la barra">⚖️</button>';
       html += '    </div>';
       html += '  </div>';
 
@@ -475,11 +465,11 @@
       }
 
       html += '  <div class="exercise-custom-note-row">';
-      html += '    <input type="text" class="custom-note-input" data-ex-idx="' + exIdx + '" placeholder="📌 Ajuste de máquina o nota personal..." value="' + escaparHTML(notaMaquina) + '">';
+      html += '    <input type="text" class="custom-note-input" data-ex-idx="' + exIdx + '" placeholder="📌 Apuntar nota (ej. altura del asiento al 4...)" value="' + escaparHTML(notaMaquina) + '">';
       html += '  </div>';
 
       html += '  <div class="sets-table">';
-      html += '    <div class="set-row-header"><span>#</span><span style="text-align:left">TIPO / ANTERIOR</span><span>KG</span><span>REPS</span><span>OK</span></div>';
+      html += '    <div class="set-row-header"><span>#</span><span style="text-align:left">TIPO / ÚLTIMA VEZ</span><span>KILOS</span><span>REPES</span><span>LISTO</span></div>';
 
       for (var sIdx = 0; sIdx < ex.series.length; sIdx++) {
         var s = ex.series[sIdx];
@@ -1327,12 +1317,12 @@
       html += '  <div style="display:flex; align-items:center; gap:10px;">';
       html += '    <span style="font-size:26px;">' + (p.avatar || '🏋️') + '</span>';
       html += '    <div>';
-      html += '      <strong>' + escaparHTML(p.nombre) + '</strong> ' + (esActivo ? '<span class="badge-gold">Activo</span>' : '');
-      html += '      <div style="font-size:11px; color:var(--text-dim);">' + nRutinas + ' rutinas · ' + nSesiones + ' sesiones' + (p.objetivo ? ' · ' + escaparHTML(p.objetivo) : '') + '</div>';
+      html += '      <strong>' + escaparHTML(p.nombre) + '</strong> ' + (esActivo ? '<span class="badge-gold">En uso</span>' : '');
+      html += '      <div style="font-size:11px; color:var(--text-dim);">' + nRutinas + (nRutinas === 1 ? ' rutina' : ' rutinas') + ' · ' + nSesiones + (nSesiones === 1 ? ' entreno' : ' entrenos') + (p.objetivo ? ' · ' + escaparHTML(p.objetivo) : '') + '</div>';
       html += '    </div>';
       html += '  </div>';
       html += '  <div style="display:flex; gap:6px;">';
-      if (!esActivo) html += '<button class="btn-primary-sm btn-use-profile" data-id="' + p.id + '">Usar</button>';
+      if (!esActivo) html += '<button class="btn-primary-sm btn-use-profile" data-id="' + p.id + '">Elegir</button>';
       html += '    <button class="btn-secondary-sm btn-edit-profile" data-id="' + p.id + '">✏️</button>';
       if (perfiles.length > 1) html += '<button class="btn-secondary-sm btn-del-profile" data-id="' + p.id + '" style="color:#f87171;">🗑️</button>';
       html += '  </div>';
@@ -1346,7 +1336,7 @@
         b.addEventListener('click', function() {
           Storage.cambiarPerfilActivo(b.dataset.id);
           refrescarTodaLaApp();
-          mostrarToast('Cambiado a perfil: ' + Storage.obtenerPerfilActivo().nombre);
+          mostrarToast('Ahora entrena: ' + Storage.obtenerPerfilActivo().nombre);
         });
       })(uses[u]);
     }
@@ -1360,10 +1350,10 @@
     for (var d = 0; d < dels.length; d++) {
       (function(b) {
         b.addEventListener('click', function() {
-          if (confirm('¿Seguro que deseas eliminar este perfil y todos sus entrenamientos?')) {
+          if (confirm('¿Quieres borrar a esta persona y todos sus entrenamientos guardados?')) {
             Storage.eliminarPerfil(b.dataset.id);
             refrescarTodaLaApp();
-            mostrarToast('Perfil eliminado');
+            mostrarToast('Persona borrada');
           }
         });
       })(dels[d]);
@@ -1378,13 +1368,13 @@
     if (editandoPerfilId) {
       var perfiles = Storage.obtenerPerfiles();
       var p = perfiles.filter(function(x) { return x.id === editandoPerfilId; })[0];
-      $('profileModalTitle').textContent = 'Editar Perfil';
+      $('profileModalTitle').textContent = 'Cambiar datos';
       $('profileNameInput').value = p ? p.nombre : '';
       $('profileGoalInput').value = p ? (p.objetivo || '') : '';
       $('profileInitialWeightWrap').style.display = 'none';
       avatarActual = (p && p.avatar) ? p.avatar : '🏋️';
     } else {
-      $('profileModalTitle').textContent = 'Nuevo Usuario / Atleta';
+      $('profileModalTitle').textContent = 'Añadir persona';
       $('profileNameInput').value = '';
       $('profileGoalInput').value = '';
       $('profileWeightInput').value = '';
@@ -1506,7 +1496,7 @@
             for (var s = 0; s < validas.length; s++) {
               var sr = validas[s];
               var est1rm = Math.round(parseFloat(sr.peso) * (1 + parseInt(sr.repeticiones, 10) / 30) * 10) / 10;
-              html += '<div style="display:flex; justify-content:space-between; font-size:12px; padding:3px 0;"><span>Serie ' + (s + 1) + ': <strong>' + sr.peso + ' kg × ' + sr.repeticiones + '</strong></span><span style="color:var(--text-dim);">1RM: ' + est1rm + ' kg</span></div>';
+              html += '<div style="display:flex; justify-content:space-between; font-size:12px; padding:3px 0;"><span>Serie ' + (s + 1) + ': <strong>' + sr.peso + ' kg × ' + sr.repeticiones + '</strong></span><span style="color:var(--text-dim);">Fuerza máx: ' + est1rm + ' kg</span></div>';
             }
             html += '</div>';
             break;
@@ -1516,7 +1506,7 @@
       if (encontrados >= 6) break;
     }
 
-    body.innerHTML = encontrados > 0 ? html : '<p class="helper-text" style="text-align:center; padding:20px;">Este perfil todavía no tiene marcas guardadas para este ejercicio.</p>';
+    body.innerHTML = encontrados > 0 ? html : '<p class="helper-text" style="text-align:center; padding:20px;">Todavía no hay datos guardados para este ejercicio.</p>';
     $('exHistoryModal').classList.add('open');
   }
 
@@ -1564,12 +1554,12 @@
       (info.discos.length > 0 ? info.discos.map(function(d) { return '<span class="quick-plate-chip">' + d.cant + ' × ' + d.peso + ' kg</span>'; }).join('') : '<span style="font-size:12px; color:var(--text-dim);">Sin discos adicionales</span>') +
       '</div>';
 
-    // 2. 1RM
+    // 2. Peso máximo estimado
     var w1 = parseFloat($('onermWeightInput').value) || 0;
     var r1 = parseInt($('onermRepsInput').value, 10) || 1;
     var rm = r1 === 1 ? w1 : Math.round(w1 * (1 + r1 / 30) * 10) / 10;
     var pcts = [95, 90, 85, 80, 75, 70];
-    $('onermResultBox').innerHTML = '<div style="font-size:14px; margin-bottom:8px;">1RM Estimado: <strong style="font-size:20px; color:var(--accent-light);">' + rm + ' kg</strong></div>' +
+    $('onermResultBox').innerHTML = '<div style="font-size:14px; margin-bottom:8px;">Peso máximo estimado (1 repe): <strong style="font-size:20px; color:var(--accent-light);">' + rm + ' kg</strong></div>' +
       '<div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; font-size:12px;">' +
       pcts.map(function(p) { return '<div style="background:rgba(255,255,255,0.03); padding:6px; border-radius:6px; text-align:center;"><strong>' + p + '%</strong><br>' + (Math.round((rm * p / 100) / 2.5) * 2.5) + ' kg</div>'; }).join('') +
       '</div>';
@@ -1577,7 +1567,7 @@
     // 3. Descarga -20%
     var top = parseFloat($('topSetInput').value) || 0;
     var desc = Math.round((top * 0.8) / 2.5) * 2.5;
-    $('backOffResultBox').innerHTML = '<div style="font-size:13px;">Peso recomendado serie descarga (−20 %): <strong style="font-size:18px; color:var(--accent-light);">' + desc + ' kg</strong></div>';
+    $('backOffResultBox').innerHTML = '<div style="font-size:13px;">Peso para la serie más ligera (−20 %): <strong style="font-size:18px; color:var(--accent-light);">' + desc + ' kg</strong></div>';
   }
 
   function abrirModalPlantillas() {
@@ -1628,7 +1618,7 @@
     try {
       var url = await Storage.generarEnlaceMagico(rutinaId);
       var r = Storage.obtenerRutinaPorId(rutinaId);
-      var msg = '¡Hola! Te comparto la rutina "' + r.titulo + '" en CGM Rendimiento · EntrenoPro (con los vídeos oficiales de Carlos Graña). Toca este enlace desde tu móvil para cargarla en tu perfil:\n\n' + url;
+      var msg = '¡Hola! Aquí tienes tu rutina "' + r.titulo + '" para entrenar con los vídeos de Carlos Graña. Toca el enlace en tu móvil para abrirla:\n\n' + url;
       $('magicLinkPreviewText').value = msg;
       $('btnShareWhatsApp').href = 'https://wa.me/?text=' + encodeURIComponent(msg);
       $('magicLinkModal').classList.add('open');
@@ -2010,8 +2000,8 @@
         try {
           Storage.importarTodoElSistema(JSON.parse(ev.target.result));
           refrescarTodaLaApp();
-          mostrarToast('Copia global restaurada correctamente');
-        } catch (err) { alert('Archivo global no válido: ' + err.message); }
+          mostrarToast('Copia recuperada correctamente');
+        } catch (err) { alert('Ese archivo no es válido: ' + err.message); }
       };
       rd.readAsText(f);
       e.target.value = '';
@@ -2019,7 +2009,7 @@
 
     // Registrar Service Worker PWA
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js?v=2').catch(function() {});
+      navigator.serviceWorker.register('./sw.js?v=3').catch(function() {});
     }
     window.addEventListener('beforeinstallprompt', function(e) {
       e.preventDefault(); peticionPWA = e;
