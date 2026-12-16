@@ -1,5 +1,5 @@
-// Service Worker para CGM Performance (v8)
-const NOMBRE_CACHE = 'cgm-performance-v8';
+// Service Worker para CGM Performance (v9)
+const NOMBRE_CACHE = 'cgm-performance-v9';
 const ARCHIVOS_CACHE = [
   './',
   './index.html',
@@ -12,6 +12,7 @@ const ARCHIVOS_CACHE = [
   './js/storage.js',
   './js/pdf-parser.js',
   './js/charts.js',
+  './js/firebase-cloud.js',
   './js/app.js',
   './lib/pdf.min.js',
   './lib/pdf.worker.min.js'

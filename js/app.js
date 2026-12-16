@@ -27,6 +27,20 @@
   var peticionPWA = null;
   var videoActual = { driveId: '', youtubeId: '', fuente: 'drive' };
   var rutinaIdParaCompartir = null;
+  var clienteNubeParaCompartirId = null;
+  var clienteNubeEditandoId = null;
+  var clientesNubeCache = [];
+  var modoLoginLocal = false;
+
+  function Cloud() {
+    return window.ENTRENO_CLOUD || null;
+  }
+
+  function esAdminActivo() {
+    if (Storage.esAdmin()) return true;
+    var c = Cloud();
+    return !!(c && c.obtenerEstado().esAdminVerificado);
+  }
 
   function $(id) {
     return document.getElementById(id);
@@ -143,7 +157,7 @@
   }
 
   function refrescarTodaLaApp() {
-    var esAdmin = Storage.esAdmin();
+    var esAdmin = esAdminActivo();
     document.body.classList.toggle('is-admin', esAdmin);
 
     var perfil = Storage.obtenerPerfilActivo();
@@ -169,13 +183,14 @@
     renderizarPestanaProgreso();
     renderizarCatalogo();
     renderizarPestanaPerfiles();
+    actualizarPanelNubeAdmin();
   }
 
   // ===========================================================================
   // LOBBY DE ENTRENAMIENTO (RUTINAS PROPIAS + DÍAS)
   // ===========================================================================
   function renderizarLobbyRutinas() {
-    var esAdmin = Storage.esAdmin();
+    var esAdmin = esAdminActivo();
     var datos = Storage.obtenerDatosUsuario();
     var rutinas = datos.rutinas || [];
     var cont = $('routinesListContainer');
@@ -543,7 +558,7 @@
 
       html += '  <div class="exercise-card-footer">';
       html += '    <button class="btn-ghost-sm btn-add-set" data-ex-idx="' + exIdx + '">+ Añadir Serie</button>';
-      if (Storage.esAdmin()) {
+      if (esAdminActivo()) {
         html += '    <button class="btn-ghost-sm btn-remove-ex-session" data-ex-idx="' + exIdx + '" style="color:#f87171;">Quitar ejercicio</button>';
       }
       html += '  </div>';
@@ -799,6 +814,9 @@
     }
 
     Storage.guardarDatosUsuario(datos);
+    if (Cloud()) {
+      Cloud().subirSesionClienteANube(sesionNueva, datos.historial.length);
+    }
     cerrarVistaEntrenoActivo();
     refrescarTodaLaApp();
     lanzarConfeti();
@@ -1034,6 +1052,7 @@
   function cerrarConstructorRutina() {
     $('routineBuilderModal').classList.remove('open');
     rutinaEnConstruccion = null;
+    clienteNubeEditandoId = null;
   }
 
   function renderizarDiasConstructor() {
@@ -1188,7 +1207,7 @@
     }
   }
 
-  function guardarRutinaDesdeConstructor() {
+  async function guardarRutinaDesdeConstructor() {
     if (!rutinaEnConstruccion) return;
     if (document.activeElement && typeof document.activeElement.blur === 'function') {
       document.activeElement.blur();
@@ -1197,11 +1216,18 @@
     rutinaEnConstruccion.descripcion = ($('builderRoutineDesc') ? $('builderRoutineDesc').value : '').trim();
 
     try {
+      var clienteCloudId = clienteNubeEditandoId;
       var guardada = Storage.guardarRutina(rutinaEnConstruccion);
       Storage.establecerRutinaActiva(guardada.id);
+      if (clienteCloudId && Cloud() && Cloud().obtenerEstado().esAdminVerificado) {
+        await Cloud().actualizarRutinaClienteExistente(clienteCloudId, guardada);
+        mostrarToast('Rutina actualizada y enviada al móvil del cliente');
+        cargarListaClientesNube();
+      } else {
+        mostrarToast('Rutina "' + guardada.titulo + '" guardada correctamente');
+      }
       cerrarConstructorRutina();
       renderizarLobbyRutinas();
-      mostrarToast('Rutina "' + guardada.titulo + '" guardada correctamente');
     } catch (err) {
       alert('No se pudo guardar la rutina: ' + err.message);
     }
@@ -1786,57 +1812,374 @@
     }
   }
 
-  async function actualizarPreviewEnlaceMagico() {
-    if (!rutinaIdParaCompartir || !Storage.esAdmin()) return;
+  // ===========================================================================
+  // PANEL NUBE FIREBASE (SEGUIMIENTO CLIENTES + ENLACES CORTOS + LOGIN)
+  // ===========================================================================
+  function aplicarPlanDesdeNubeLocal(info, mostrarBienvenida) {
+    if (!info || !info.rutina) return;
+    var nombreCliente = (info.nombre || '').trim();
+    if (nombreCliente) {
+      var perfiles = Storage.obtenerPerfiles();
+      var objetivo = null;
+      for (var i = 0; i < perfiles.length; i++) {
+        if (perfiles[i].nombre.toLowerCase() === nombreCliente.toLowerCase()) {
+          objetivo = perfiles[i];
+          break;
+        }
+      }
+      if (objetivo) {
+        Storage.cambiarPerfilActivo(objetivo.id);
+      } else if (perfiles.length === 1 && perfiles[0].id === 'usr_principal' && perfiles[0].nombre === 'Mi Perfil') {
+        Storage.actualizarPerfil(perfiles[0].id, {
+          nombre: nombreCliente,
+          avatar: nombreCliente.charAt(0).toUpperCase(),
+          objetivo: info.nota || 'Plan personalizado CGM Performance'
+        });
+      } else {
+        Storage.crearPerfil({
+          nombre: nombreCliente,
+          avatar: nombreCliente.charAt(0).toUpperCase(),
+          objetivo: info.nota || 'Plan personalizado CGM Performance'
+        });
+      }
+    }
+
+    var rutClon = JSON.parse(JSON.stringify(info.rutina));
+    rutClon.id = 'cloud_' + info.clienteId;
+    var previa = Storage.obtenerRutinaPorId(rutClon.id);
+    var cambioReal = !previa || JSON.stringify(previa.dias) !== JSON.stringify(rutClon.dias) || previa.titulo !== rutClon.titulo;
+    var guardada = Storage.guardarRutina(rutClon);
+    Storage.establecerRutinaActiva(guardada.id);
+    refrescarTodaLaApp();
+
+    if (mostrarBienvenida) {
+      mostrarBienvenidaCliente({ rutina: guardada, cliente: nombreCliente, nota: info.nota || '' });
+    } else if (cambioReal && previa) {
+      mostrarToast('¡Tu entrenador actualizó tu rutina!');
+    }
+  }
+
+  function actualizarPanelNubeAdmin() {
+    var badge = $('adminCloudStatusBadge');
+    var setupBox = $('cloudAdminUidSetupBox');
+    var uidTxt = $('cloudAdminUidText');
+    var listCont = $('cloudClientsListContainer');
+    var c = Cloud();
+    if (!c) return;
+
+    var st = c.obtenerEstado();
+    if (st.esAdminVerificado) {
+      if (badge) badge.textContent = 'Nube Activa (cgmapp-1900b)';
+      if (setupBox) setupBox.style.display = 'none';
+      if (esAdminActivo()) cargarListaClientesNube();
+    } else if (st.uidAdminPendiente) {
+      if (badge) badge.textContent = 'Falta autorizar en Firestore';
+      if (setupBox) setupBox.style.display = 'block';
+      if (uidTxt) uidTxt.textContent = st.uidAdminPendiente;
+      if (listCont) listCont.innerHTML = '<p class="helper-text" style="margin:0;">Autoriza tu UID arriba en Firebase Console para ver tus clientes en vivo.</p>';
+    } else {
+      if (badge) badge.textContent = 'Modo Local';
+      if (setupBox) setupBox.style.display = 'none';
+      if (listCont) listCont.innerHTML = '<p class="helper-text" style="margin:0;">Inicia sesión con tu correo de entrenador para sincronizar clientes en la nube.</p>';
+    }
+  }
+
+  async function cargarListaClientesNube() {
+    var c = Cloud();
+    var cont = $('cloudClientsListContainer');
+    if (!c || !cont || !c.obtenerEstado().esAdminVerificado) return;
+    try {
+      var lista = await c.listarClientesNube();
+      clientesNubeCache = lista;
+      renderizarClientesNube(lista);
+    } catch (err) {
+      cont.innerHTML = '<p class="helper-text" style="color:#f87171;">No se pudo cargar la nube: ' + escaparHTML(err.message) + '</p>';
+    }
+  }
+
+  function renderizarClientesNube(lista) {
+    var cont = $('cloudClientsListContainer');
+    if (!cont) return;
+    if (!lista || lista.length === 0) {
+      cont.innerHTML = '<p class="helper-text" style="margin:0;">Todavía no has enviado ningún enlace en la nube. Pulsa «WhatsApp» en cualquier rutina para crear tu primer cliente.</p>';
+      return;
+    }
+
+    var html = '';
+    for (var i = 0; i < lista.length; i++) {
+      var cl = lista[i];
+      var ultStr = cl.ultimaActividad
+        ? new Date(cl.ultimaActividad).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+        : 'Aún no ha entrenado';
+      var estadoMovil = cl.ownerUid ? '<span class="badge-gold">Móvil vinculado</span>' : '<span class="badge-info">Pendiente de abrir</span>';
+      html += '<div class="cloud-client-card">';
+      html += '  <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">';
+      html += '    <div>';
+      html += '      <strong>' + escaparHTML(cl.nombre) + '</strong>';
+      html += '      <div style="font-size:11px; color:var(--accent-light);">' + escaparHTML(cl.rutina ? cl.rutina.titulo : 'Sin rutina') + '</div>';
+      html += '    </div>';
+      html += '    ' + estadoMovil;
+      html += '  </div>';
+      html += '  <div style="font-size:11px; color:var(--text-dim); margin-top:4px;">Entrenos: <strong>' + (cl.totalEntrenos || 0) + '</strong> · Último: ' + ultStr + (cl.ultimoEsfuerzo ? ' · ' + escaparHTML(cl.ultimoEsfuerzo) : '') + '</div>';
+      html += '  <div class="cloud-client-actions">';
+      html += '    <button type="button" class="btn-primary-sm btn-cloud-hist" data-cid="' + cl.id + '">Ver entrenos</button>';
+      html += '    <button type="button" class="btn-secondary-sm btn-cloud-edit" data-cid="' + cl.id + '">Editar rutina</button>';
+      html += '    <button type="button" class="btn-secondary-sm btn-cloud-wa" data-cid="' + cl.id + '">WhatsApp</button>';
+      html += '    <button type="button" class="btn-secondary-sm btn-cloud-reset" data-cid="' + cl.id + '" title="Si cambió de móvil">Nuevo móvil</button>';
+      html += '    <button type="button" class="btn-secondary-sm btn-cloud-del" data-cid="' + cl.id + '" style="color:#f87171;">✕</button>';
+      html += '  </div>';
+      html += '</div>';
+    }
+    cont.innerHTML = html;
+
+    var buscarCl = function(id) {
+      return clientesNubeCache.filter(function(x) { return x.id === id; })[0];
+    };
+
+    var bHists = cont.querySelectorAll('.btn-cloud-hist');
+    for (var h = 0; h < bHists.length; h++) {
+      (function(b) {
+        b.addEventListener('click', function() { abrirHistorialClienteNube(b.dataset.cid); });
+      })(bHists[h]);
+    }
+    var bEdits = cont.querySelectorAll('.btn-cloud-edit');
+    for (var ed = 0; ed < bEdits.length; ed++) {
+      (function(b) {
+        b.addEventListener('click', function() {
+          var cl = buscarCl(b.dataset.cid);
+          if (!cl || !cl.rutina) return;
+          clienteNubeEditandoId = cl.id;
+          var rCopy = JSON.parse(JSON.stringify(cl.rutina));
+          rCopy.id = 'cloud_' + cl.id;
+          abrirConstructorRutina(rCopy);
+        });
+      })(bEdits[ed]);
+    }
+    var bWas = cont.querySelectorAll('.btn-cloud-wa');
+    for (var wa = 0; wa < bWas.length; wa++) {
+      (function(b) {
+        b.addEventListener('click', function() {
+          var cl = buscarCl(b.dataset.cid);
+          if (!cl || !cl.rutina) return;
+          var rCopy = JSON.parse(JSON.stringify(cl.rutina));
+          rCopy.id = 'cloud_' + cl.id;
+          var g = Storage.guardarRutina(rCopy);
+          abrirModalEnlaceMagico(g.id, cl);
+        });
+      })(bWas[wa]);
+    }
+    var bRes = cont.querySelectorAll('.btn-cloud-reset');
+    for (var rs = 0; rs < bRes.length; rs++) {
+      (function(b) {
+        b.addEventListener('click', async function() {
+          if (!confirm('¿Generar un enlace nuevo para otro móvil? El móvil anterior dejará de sincronizar.')) return;
+          try {
+            var nuevaUrl = await Cloud().desvincularDispositivoCliente(b.dataset.cid);
+            if (nuevaUrl) {
+              navigator.clipboard.writeText(nuevaUrl).catch(function() {});
+              mostrarToast('Enlace nuevo copiado y listo para enviar');
+              cargarListaClientesNube();
+            }
+          } catch (err) { alert('Error: ' + err.message); }
+        });
+      })(bRes[rs]);
+    }
+    var bDels = cont.querySelectorAll('.btn-cloud-del');
+    for (var dl = 0; dl < bDels.length; dl++) {
+      (function(b) {
+        b.addEventListener('click', async function() {
+          if (!confirm('¿Borrar este cliente de la nube?')) return;
+          try {
+            await Cloud().eliminarClienteNube(b.dataset.cid);
+            mostrarToast('Cliente eliminado de la nube');
+            cargarListaClientesNube();
+          } catch (err) { alert('Error: ' + err.message); }
+        });
+      })(bDels[dl]);
+    }
+  }
+
+  async function abrirHistorialClienteNube(clienteId) {
+    var cl = clientesNubeCache.filter(function(x) { return x.id === clienteId; })[0];
+    if ($('cloudHistoryClientName')) $('cloudHistoryClientName').textContent = cl ? cl.nombre : 'Cliente';
+    var body = $('cloudHistoryBody');
+    if (body) body.innerHTML = '<p class="helper-text">Cargando entrenamientos...</p>';
+    if ($('cloudClientHistoryModal')) $('cloudClientHistoryModal').classList.add('open');
+
+    try {
+      var sesiones = await Cloud().obtenerSesionesClienteNube(clienteId);
+      if (!sesiones || sesiones.length === 0) {
+        body.innerHTML = '<p class="helper-text" style="text-align:center; padding:18px;">Este cliente aún no ha terminado ningún entrenamiento en la nube.</p>';
+        return;
+      }
+      var html = '';
+      for (var i = 0; i < sesiones.length; i++) {
+        var s = sesiones[i];
+        var fStr = s.fecha ? new Date(s.fecha).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+        html += '<div class="history-item-card">';
+        html += '  <div class="history-item-top"><strong>' + escaparHTML(s.diaTitulo || s.rutinaTitulo || 'Sesión') + '</strong><span style="font-size:11px; color:var(--text-dim);">' + fStr + '</span></div>';
+        html += '  <div style="font-size:11px; color:var(--accent-light); margin-bottom:4px;">' + (s.duracionMinutos || 0) + ' min · ' + (s.seriesCompletadas || 0) + ' series · ' + (s.volumenKg || 0) + ' kg' + (s.esfuerzo ? ' · ' + escaparHTML(s.esfuerzo) : '') + '</div>';
+        var exs = s.ejercicios || [];
+        for (var e = 0; e < exs.length; e++) {
+          var hechas = (exs[e].series || []).filter(function(sr) { return sr.completada; });
+          if (hechas.length === 0) continue;
+          html += '<div style="font-size:11px; color:var(--text-muted);">• ' + escaparHTML(exs[e].nombre) + ': ' + hechas.map(function(sr) { return (sr.peso || '0') + 'kg×' + (sr.repeticiones || '-'); }).join(', ') + '</div>';
+        }
+        html += '</div>';
+      }
+      body.innerHTML = html;
+    } catch (err) {
+      body.innerHTML = '<p class="helper-text" style="color:#f87171;">Error leyendo historial: ' + escaparHTML(err.message) + '</p>';
+    }
+  }
+
+  function construirMensajeWhatsAppCliente(nomCliente, tituloRutina, notaCliente, url) {
+    var saludo = nomCliente ? ('¡Hola ' + nomCliente + '!') : '¡Hola!';
+    return saludo + ' Aquí tienes tu aplicación CGM Performance preparada con tu rutina "' + tituloRutina + '"' +
+      (notaCliente ? ' (' + notaCliente + ')' : '') +
+      '.\n\nToca este enlace desde tu móvil para abrir tu plan personalizado:\n' + url;
+  }
+
+  async function actualizarPreviewEnlaceMagico(forzarGuardarNube) {
+    if (!rutinaIdParaCompartir || !esAdminActivo()) return;
     try {
       var r = Storage.obtenerRutinaPorId(rutinaIdParaCompartir);
       if (!r) return;
       var nomCliente = ($('magicClientNameInput') ? $('magicClientNameInput').value : '').trim();
       var notaCliente = ($('magicClientNoteInput') ? $('magicClientNoteInput').value : '').trim();
-      var url = await Storage.generarEnlaceMagico(rutinaIdParaCompartir, nomCliente, notaCliente);
-      var saludo = nomCliente ? ('¡Hola ' + nomCliente + '!') : '¡Hola!';
-      var msg = saludo + ' Aquí tienes tu aplicación CGM Performance preparada con tu rutina "' + r.titulo + '"' +
-        (notaCliente ? ' (' + notaCliente + ')' : '') +
-        '.\n\nToca este enlace desde tu móvil para abrir tu plan personalizado:\n' + url;
+      var c = Cloud();
+      var nubeActiva = !!(c && c.obtenerEstado().esAdminVerificado);
+      var url = '';
+
+      if (nubeActiva && forzarGuardarNube) {
+        if ($('btnRegenerateMagicLink')) $('btnRegenerateMagicLink').textContent = 'Guardando en nube...';
+        var resNube = await c.guardarClienteYRutinaEnNube({
+          clienteIdExistente: clienteNubeParaCompartirId,
+          nombre: nomCliente || 'Cliente CGM',
+          nota: notaCliente,
+          rutina: r
+        });
+        clienteNubeParaCompartirId = resNube.clienteId;
+        url = resNube.url;
+        if ($('btnRegenerateMagicLink')) $('btnRegenerateMagicLink').textContent = 'Actualizar enlace en la nube';
+        cargarListaClientesNube();
+        mostrarToast('Cliente guardado en la nube y enlace corto listo');
+      } else if (nubeActiva && clienteNubeParaCompartirId) {
+        var existente = clientesNubeCache.filter(function(x) { return x.id === clienteNubeParaCompartirId; })[0];
+        if (existente && existente.accessKey) {
+          url = c.construirUrlEnlaceCliente(existente.id, existente.accessKey);
+        }
+      }
+
+      if (!url) {
+        url = await Storage.generarEnlaceMagico(rutinaIdParaCompartir, nomCliente, notaCliente);
+      }
+
+      var msg = construirMensajeWhatsAppCliente(nomCliente, r.titulo, notaCliente, url);
       if ($('magicLinkPreviewText')) $('magicLinkPreviewText').value = msg;
       if ($('btnShareWhatsApp')) $('btnShareWhatsApp').href = 'https://wa.me/?text=' + encodeURIComponent(msg);
     } catch (err) {
+      if ($('btnRegenerateMagicLink')) $('btnRegenerateMagicLink').textContent = 'Generar enlace personalizado';
       alert('No se pudo generar el enlace: ' + err.message);
     }
   }
 
-  async function abrirModalEnlaceMagico(rutinaId) {
-    if (!Storage.esAdmin()) return;
+  async function abrirModalEnlaceMagico(rutinaId, clienteNubeExistente) {
+    if (!esAdminActivo()) return;
     rutinaIdParaCompartir = rutinaId;
-    if ($('magicClientNameInput')) $('magicClientNameInput').value = '';
-    if ($('magicClientNoteInput')) $('magicClientNoteInput').value = '';
-    await actualizarPreviewEnlaceMagico();
+    clienteNubeParaCompartirId = clienteNubeExistente ? clienteNubeExistente.id : null;
+    if ($('magicClientNameInput')) $('magicClientNameInput').value = clienteNubeExistente ? (clienteNubeExistente.nombre || '') : '';
+    if ($('magicClientNoteInput')) $('magicClientNoteInput').value = clienteNubeExistente ? (clienteNubeExistente.nota || '') : '';
+
+    var c = Cloud();
+    var nubeActiva = !!(c && c.obtenerEstado().esAdminVerificado);
+    if ($('magicCloudModeHint')) {
+      $('magicCloudModeHint').textContent = nubeActiva
+        ? 'Nube Firebase activa: escribe el nombre de tu cliente y pulsa "Generar enlace personalizado" para crear su enlace corto y poder actualizarle la rutina a distancia.'
+        : 'Escribe el nombre de tu cliente. Se creará un enlace único para que su app quede configurada con su nombre y bloqueada para que no edite nada de más.';
+    }
+    if ($('btnRegenerateMagicLink')) {
+      $('btnRegenerateMagicLink').textContent = nubeActiva ? 'Guardar en nube y generar enlace corto' : 'Actualizar enlace';
+    }
+    await actualizarPreviewEnlaceMagico(false);
     if ($('magicLinkModal')) $('magicLinkModal').classList.add('open');
   }
 
+  function actualizarModoModalLoginAdmin() {
+    if ($('adminEmailWrap')) $('adminEmailWrap').style.display = modoLoginLocal ? 'none' : 'block';
+    if ($('adminCreateWrap')) $('adminCreateWrap').style.display = modoLoginLocal ? 'none' : 'flex';
+    if ($('adminLoginSubtitle')) {
+      $('adminLoginSubtitle').textContent = modoLoginLocal
+        ? 'Modo sin internet: introduce la clave local de administrador de este dispositivo.'
+        : 'Entra con tu cuenta de entrenador (Firebase) para gestionar clientes y sincronizar rutinas en la nube.';
+    }
+    if ($('btnToggleLocalAdminMode')) {
+      $('btnToggleLocalAdminMode').textContent = modoLoginLocal
+        ? 'Volver a entrar con correo Firebase'
+        : 'Usar clave local sin internet';
+    }
+  }
+
   function abrirModalLoginAdmin() {
+    modoLoginLocal = false;
+    actualizarModoModalLoginAdmin();
     if ($('adminPasswordInput')) $('adminPasswordInput').value = '';
+    if ($('adminCreateAccountCheck')) $('adminCreateAccountCheck').checked = false;
     if ($('adminLoginError')) {
       $('adminLoginError').style.display = 'none';
       $('adminLoginError').textContent = '';
     }
     if ($('adminLoginModal')) $('adminLoginModal').classList.add('open');
     setTimeout(function() {
-      if ($('adminPasswordInput')) $('adminPasswordInput').focus();
+      if ($('adminEmailInput') && !modoLoginLocal) $('adminEmailInput').focus();
+      else if ($('adminPasswordInput')) $('adminPasswordInput').focus();
     }, 80);
   }
 
   async function intentarLoginAdmin() {
     var clave = $('adminPasswordInput') ? $('adminPasswordInput').value : '';
-    var ok = await Storage.autenticarAdmin(clave);
-    if (ok) {
+    var errBox = $('adminLoginError');
+    if (errBox) errBox.style.display = 'none';
+
+    if (modoLoginLocal || !Cloud()) {
+      var okLocal = await Storage.autenticarAdmin(clave);
+      if (okLocal) {
+        if ($('adminLoginModal')) $('adminLoginModal').classList.remove('open');
+        if ($('adminPasswordInput')) $('adminPasswordInput').value = '';
+        refrescarTodaLaApp();
+        mostrarToast('Modo Entrenador local activado');
+      } else if (errBox) {
+        errBox.textContent = 'Clave local incorrecta. Inténtalo de nuevo.';
+        errBox.style.display = 'block';
+      }
+      return;
+    }
+
+    var email = $('adminEmailInput') ? $('adminEmailInput').value.trim() : '';
+    var crear = $('adminCreateAccountCheck') ? $('adminCreateAccountCheck').checked : false;
+    try {
+      var res = await Cloud().loginEntrenador(email, clave, crear);
+      // Activar también sesión local para tener acceso inmediato al editor aunque falte añadir admins/{uid}
+      try { sessionStorage.setItem('cgm_perf_admin_sesion', 'ok'); } catch (e) {}
       if ($('adminLoginModal')) $('adminLoginModal').classList.remove('open');
       if ($('adminPasswordInput')) $('adminPasswordInput').value = '';
       refrescarTodaLaApp();
-      mostrarToast('Modo Entrenador activado');
-    } else if ($('adminLoginError')) {
-      $('adminLoginError').textContent = 'Contraseña incorrecta. Inténtalo de nuevo.';
-      $('adminLoginError').style.display = 'block';
+      if (res.autorizado) {
+        mostrarToast('Conectado a la nube como entrenador');
+      } else {
+        cambiarPestana('tab-profiles');
+        mostrarToast('Sesión iniciada: revisa en Cuenta cómo autorizar tu UID en Firestore');
+      }
+    } catch (err) {
+      if (errBox) {
+        var msg = err.message || 'No se pudo iniciar sesión.';
+        if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password') msg = 'Correo o contraseña incorrectos.';
+        else if (err.code === 'auth/email-already-in-use') msg = 'Ese correo ya existe; desmarca "Primera vez" para entrar.';
+        else if (err.code === 'auth/weak-password') msg = 'La contraseña debe tener al menos 6 caracteres.';
+        else if (err.code === 'auth/operation-not-allowed') msg = 'Activa Email/Contraseña en Firebase Console -> Authentication.';
+        errBox.textContent = msg;
+        errBox.style.display = 'block';
+      }
     }
   }
 
@@ -1906,16 +2249,62 @@
   // ===========================================================================
   // INICIALIZACIÓN DE EVENTOS
   // ===========================================================================
+  async function esperarModuloNubeSiHayHash() {
+    if (window.location.hash.indexOf('#id=') !== 0) return;
+    if (Cloud()) return;
+    await new Promise(function(resolve) {
+      var timer = setTimeout(resolve, 4500);
+      window.addEventListener('cgm-cloud-ready', function() {
+        clearTimeout(timer);
+        resolve();
+      }, { once: true });
+    });
+  }
+
   async function iniciarAplicacion() {
-    // Verificar si llegó un plan personalizado por Enlace Mágico (#c=... o #r=...)
+    // Si llegó un enlace corto de cliente Firebase (#id=...&k=...), esperar brevemente al SDK modular
+    await esperarModuloNubeSiHayHash();
+
+    var importadaNube = null;
+    if (Cloud() && window.location.hash.indexOf('#id=') === 0) {
+      try {
+        Storage.cerrarSesionAdmin();
+        importadaNube = await Cloud().procesarEnlaceNubeEnHash();
+      } catch (err) {
+        alert('No se pudo abrir el enlace de entrenamiento: ' + (err.message || err));
+      }
+    }
+
+    // Verificar si llegó un plan por Enlace Mágico clásico (#c=... o #r=...)
     var importada = await Storage.procesarEnlaceMagicoEnHash();
 
-    refrescarTodaLaApp();
+    if (importadaNube && importadaNube.rutina) {
+      aplicarPlanDesdeNubeLocal(importadaNube, true);
+    } else {
+      refrescarTodaLaApp();
+    }
     actualizarTodasUtilidades();
 
     if (importada && importada.rutina) {
       mostrarBienvenidaCliente(importada);
     }
+
+    // Conectar actualizaciones automáticas desde la nube para clientes vinculados
+    var conectarEscuchaNube = function() {
+      if (!Cloud()) return;
+      Cloud().iniciarEscuchaClienteNube(function(info) {
+        if (!esAdminActivo()) aplicarPlanDesdeNubeLocal(info, false);
+      });
+      Cloud().reintentarPendientesNube();
+    };
+    conectarEscuchaNube();
+    window.addEventListener('cgm-cloud-ready', function() {
+      conectarEscuchaNube();
+      refrescarTodaLaApp();
+    });
+    window.addEventListener('cgm-cloud-state', function() {
+      refrescarTodaLaApp();
+    });
 
     // Navegación inferior
     var navBtns = document.querySelectorAll('.nav-btn');
@@ -1927,7 +2316,7 @@
 
     // Cabecera
     escuchar($('headerProfileSwitchBtn'), 'click', function() {
-      if (!Storage.esAdmin()) return;
+      if (!esAdminActivo()) return;
       abrirSelectorRapidoPerfil();
     });
     escuchar($('plateCalcQuickBtn'), 'click', function() { abrirCalculadoraDiscosRapida(60); });
@@ -1953,23 +2342,23 @@
 
     // Lobby Entrenar (acciones de edición solo disponibles para Entrenador)
     escuchar($('btnStartEmptyWorkout'), 'click', function() {
-      if (!Storage.esAdmin()) return;
+      if (!esAdminActivo()) return;
       iniciarEntrenamientoLibre();
     });
     escuchar($('btnNewRoutineBuilder'), 'click', function() {
-      if (!Storage.esAdmin()) return;
+      if (!esAdminActivo()) return;
       abrirConstructorRutina(null);
     });
     escuchar($('btnImportPdfRoutine'), 'click', function() {
-      if (!Storage.esAdmin()) return;
+      if (!esAdminActivo()) return;
       $('pdfUploadModal').classList.add('open');
     });
     escuchar($('btnOpenTemplates'), 'click', function() {
-      if (!Storage.esAdmin()) return;
+      if (!esAdminActivo()) return;
       abrirModalPlantillas();
     });
     escuchar($('btnImportJsonRoutine'), 'click', function() {
-      if (!Storage.esAdmin()) return;
+      if (!esAdminActivo()) return;
       $('importRoutineJsonInput').click();
     });
     escuchar($('importRoutineJsonInput'), 'change', function(e) {
@@ -2112,9 +2501,13 @@
     // Plantillas y Enlace Mágico WhatsApp
     escuchar($('closeTemplatesBtn'), 'click', function() { $('templatesModal').classList.remove('open'); });
     escuchar($('closeMagicLinkBtn'), 'click', function() { $('magicLinkModal').classList.remove('open'); });
-    escuchar($('btnRegenerateMagicLink'), 'click', actualizarPreviewEnlaceMagico);
-    escuchar($('magicClientNameInput'), 'input', actualizarPreviewEnlaceMagico);
-    escuchar($('magicClientNoteInput'), 'input', actualizarPreviewEnlaceMagico);
+    escuchar($('btnRegenerateMagicLink'), 'click', function() { actualizarPreviewEnlaceMagico(true); });
+    escuchar($('magicClientNameInput'), 'input', function() {
+      if (!Cloud() || !Cloud().obtenerEstado().esAdminVerificado) actualizarPreviewEnlaceMagico(false);
+    });
+    escuchar($('magicClientNoteInput'), 'input', function() {
+      if (!Cloud() || !Cloud().obtenerEstado().esAdminVerificado) actualizarPreviewEnlaceMagico(false);
+    });
     escuchar($('btnCopyMagicLink'), 'click', function() {
       navigator.clipboard.writeText($('magicLinkPreviewText').value).then(function() {
         mostrarToast('Mensaje y enlace copiados');
@@ -2148,6 +2541,7 @@
           if (!ses) return;
           ses.esfuerzo = btn.dataset.effort;
           Storage.guardarDatosUsuario(dWc);
+          if (Cloud()) Cloud().actualizarEsfuerzoSesionNube(ses.id, ses.esfuerzo);
           actualizarVistaModalEntrenoTerminado();
           renderizarPestanaProgreso();
         });
@@ -2166,24 +2560,47 @@
     escuchar($('closeAdminLoginBtn'), 'click', function() { $('adminLoginModal').classList.remove('open'); });
     escuchar($('btnCancelAdminLogin'), 'click', function() { $('adminLoginModal').classList.remove('open'); });
     escuchar($('btnSubmitAdminLogin'), 'click', intentarLoginAdmin);
+    escuchar($('btnToggleLocalAdminMode'), 'click', function() {
+      modoLoginLocal = !modoLoginLocal;
+      actualizarModoModalLoginAdmin();
+    });
     escuchar($('adminPasswordInput'), 'keydown', function(e) {
       if (e.key === 'Enter') { e.preventDefault(); intentarLoginAdmin(); }
     });
-    escuchar($('btnAdminLogout'), 'click', function() {
+    escuchar($('btnAdminLogout'), 'click', async function() {
       Storage.cerrarSesionAdmin();
+      if (Cloud()) await Cloud().logoutEntrenador().catch(function() {});
       refrescarTodaLaApp();
       mostrarToast('Has salido del modo entrenador');
+    });
+    escuchar($('btnCopyAdminUid'), 'click', function() {
+      var u = $('cloudAdminUidText') ? $('cloudAdminUidText').textContent : '';
+      if (!u) return;
+      navigator.clipboard.writeText(u).then(function() {
+        mostrarToast('Código UID copiado');
+      }).catch(function() {});
+    });
+    escuchar($('btnRevalidateCloudAdmin'), 'click', async function() {
+      if (!Cloud()) return;
+      var ok = await Cloud().revalidarAdmin();
+      refrescarTodaLaApp();
+      if (ok) mostrarToast('¡Cuenta autorizada y conectada a la nube!');
+      else alert('Aún no aparece tu documento en la colección "admins" de Firestore (cgmapp-1900b) o falta publicar las reglas.');
+    });
+    escuchar($('btnRefreshCloudClients'), 'click', cargarListaClientesNube);
+    escuchar($('closeCloudHistoryBtn'), 'click', function() {
+      if ($('cloudClientHistoryModal')) $('cloudClientHistoryModal').classList.remove('open');
     });
     escuchar($('btnAdminGoToRoutines'), 'click', function() {
       cambiarPestana('tab-workout');
     });
     escuchar($('btnAdminOpenPdf'), 'click', function() {
-      if (!Storage.esAdmin()) return;
+      if (!esAdminActivo()) return;
       cambiarPestana('tab-workout');
       if ($('pdfUploadModal')) $('pdfUploadModal').classList.add('open');
     });
     escuchar($('btnAdminChangePass'), 'click', async function() {
-      if (!Storage.esAdmin()) return;
+      if (!esAdminActivo()) return;
       var nueva = prompt('Escribe la nueva contraseña de entrenador (mínimo 4 caracteres):');
       if (!nueva) return;
       if (nueva.trim().length < 4) return alert('La contraseña debe tener al menos 4 caracteres.');
@@ -2333,7 +2750,7 @@
 
     // Registrar Service Worker PWA y detectar actualizaciones
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js?v=8').then(function(reg) {
+      navigator.serviceWorker.register('./sw.js?v=9').then(function(reg) {
         reg.addEventListener('updatefound', function() {
           var nuevoSw = reg.installing;
           if (!nuevoSw) return;

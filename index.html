@@ -14,7 +14,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" href="icon.png">
   <link rel="apple-touch-icon" href="icon.png">
-  <link rel="stylesheet" href="styles.css?v=8">
+  <link rel="stylesheet" href="styles.css?v=9">
 </head>
 <body>
 
@@ -325,19 +325,45 @@
       <div id="adminPanelCard" class="card-block admin-only" style="border-color: var(--border-accent); background: linear-gradient(135deg, #2d2719 0%, #242428 100%);">
         <div class="card-header-row">
           <div>
-            <span class="badge-gold">Modo Entrenador Activo</span>
+            <span id="adminCloudStatusBadge" class="badge-gold">Modo Entrenador Activo</span>
             <h2 class="card-title" style="margin-top:4px;">Panel de Administración</h2>
           </div>
-          <button id="btnAdminLogout" class="btn-danger-ghost">Salir de Admin</button>
+          <button id="btnAdminLogout" type="button" class="btn-danger-ghost">Salir de Admin</button>
         </div>
         <p class="helper-text">
-          Aquí puedes gestionar tus clientes, crear o importar rutinas en PDF y enviar enlaces personalizados por WhatsApp.
+          Aquí puedes gestionar tus clientes en la nube, crear o importar rutinas en PDF y enviar enlaces personalizados por WhatsApp.
         </p>
-        <div class="backup-buttons-grid" style="margin-bottom:10px;">
-          <button id="btnAdminGoToRoutines" class="btn-primary">Crear / Editar Rutinas</button>
-          <button id="btnAdminOpenPdf" class="btn-secondary">Subir Rutina en PDF</button>
+
+        <!-- Aviso único si la cuenta Firebase aún no tiene permiso en admins/{uid} -->
+        <div id="cloudAdminUidSetupBox" class="cloud-setup-box" style="display:none;">
+          <strong>Autoriza tu cuenta en Firebase (solo 1 vez)</strong>
+          <p>Has iniciado sesión con Firebase, pero falta añadir tu código de entrenador en la colección <code>admins</code> de Firestore (<code>cgmapp-1900b</code>):</p>
+          <div style="display:flex; gap:6px; align-items:center; margin:8px 0;">
+            <code id="cloudAdminUidText" class="cloud-uid-code">---</code>
+            <button id="btnCopyAdminUid" type="button" class="btn-secondary-sm">Copiar</button>
+          </div>
+          <button id="btnRevalidateCloudAdmin" type="button" class="btn-primary-sm" style="width:100%;">Ya lo añadí en Firebase · Comprobar ahora</button>
         </div>
-        <button id="btnAdminChangePass" class="btn-ghost-sm" style="width:100%; padding:8px;">Cambiar contraseña de administrador</button>
+
+        <div class="backup-buttons-grid" style="margin-bottom:10px;">
+          <button id="btnAdminGoToRoutines" type="button" class="btn-primary">Crear / Editar Rutinas</button>
+          <button id="btnAdminOpenPdf" type="button" class="btn-secondary">Subir Rutina en PDF</button>
+        </div>
+        <button id="btnAdminChangePass" type="button" class="btn-ghost-sm" style="width:100%; padding:8px;">Cambiar clave local (sin conexión)</button>
+      </div>
+
+      <!-- Seguimiento de Clientes en la Nube (Firebase Firestore) -->
+      <div id="cloudClientsCard" class="card-block admin-only">
+        <div class="card-header-row">
+          <div>
+            <h2 class="card-title">Seguimiento en la nube</h2>
+            <small style="font-size:11px; color:var(--text-dim);">Entrenos reales y actualización remota de rutinas</small>
+          </div>
+          <button id="btnRefreshCloudClients" type="button" class="btn-secondary-sm">Actualizar</button>
+        </div>
+        <div id="cloudClientsListContainer" class="profiles-list" style="margin-top:10px;">
+          <p class="helper-text" style="margin:0;">Inicia sesión con tu cuenta Firebase en Administración para ver aquí a tus clientes y sus entrenamientos en vivo.</p>
+        </div>
       </div>
 
       <!-- Gestión de múltiples clientes (solo visible en Modo Admin) -->
@@ -745,7 +771,7 @@
         <h3>Enviar app personalizada</h3>
         <button id="closeMagicLinkBtn" class="modal-close-btn">✕</button>
       </div>
-      <p class="helper-text">
+      <p class="helper-text" id="magicCloudModeHint">
         Escribe el nombre de tu cliente. Se creará un enlace único para que su aplicación quede configurada con su nombre y esta rutina, bloqueada para que no edite nada de más.
       </p>
       <div class="form-stack" style="margin-bottom:12px;">
@@ -757,37 +783,62 @@
           <label class="input-label">Mensaje personal (opcional)</label>
           <input type="text" id="magicClientNoteInput" class="form-input" placeholder="Ej. Plan de fuerza 4 días · Mes 1">
         </div>
-        <button id="btnRegenerateMagicLink" class="btn-secondary-sm" style="align-self:flex-start;">Actualizar enlace</button>
+        <button id="btnRegenerateMagicLink" type="button" class="btn-primary-sm" style="align-self:flex-start;">Generar enlace personalizado</button>
       </div>
       <textarea id="magicLinkPreviewText" class="form-input" rows="4" readonly style="font-size:12px; margin-bottom:12px;"></textarea>
       <div style="display:flex; flex-direction:column; gap:8px;">
         <a id="btnShareWhatsApp" href="#" target="_blank" rel="noopener noreferrer" class="btn-whatsapp">
           Enviar por WhatsApp ahora
         </a>
-        <button id="btnCopyMagicLink" class="btn-secondary">Copiar mensaje y enlace</button>
+        <button id="btnCopyMagicLink" type="button" class="btn-secondary">Copiar mensaje y enlace</button>
       </div>
     </div>
   </div>
 
-  <!-- Modal Acceso Administración (Contraseña Entrenador) -->
+  <!-- Modal Acceso Administración (Firebase Entrenador + Alternativa Local) -->
   <div id="adminLoginModal" class="modal-overlay">
-    <div class="modal-content" style="max-width:380px;">
+    <div class="modal-content" style="max-width:400px;">
       <div class="modal-header">
         <h3>Acceso Entrenador</h3>
-        <button id="closeAdminLoginBtn" class="modal-close-btn">✕</button>
+        <button id="closeAdminLoginBtn" type="button" class="modal-close-btn">✕</button>
       </div>
-      <p class="helper-text">Introduce tu contraseña para desbloquear la creación, edición de rutinas y envío a clientes.</p>
-      <div class="form-stack">
-        <div>
-          <label class="input-label">Contraseña</label>
-          <input type="password" id="adminPasswordInput" class="form-input" placeholder="Introduce tu clave">
+      <div class="modal-body-scroll">
+        <p class="helper-text" id="adminLoginSubtitle">Entra con tu cuenta de entrenador (Firebase) para gestionar clientes y sincronizar rutinas en la nube.</p>
+        <div class="form-stack">
+          <div id="adminEmailWrap">
+            <label class="input-label">Correo electrónico</label>
+            <input type="email" id="adminEmailInput" class="form-input" placeholder="tu@correo.com">
+          </div>
+          <div>
+            <label class="input-label">Contraseña</label>
+            <input type="password" id="adminPasswordInput" class="form-input" placeholder="Introduce tu contraseña">
+          </div>
+          <label id="adminCreateWrap" style="display:flex; align-items:center; gap:8px; font-size:12px; color:var(--text-muted); cursor:pointer;">
+            <input type="checkbox" id="adminCreateAccountCheck">
+            <span>Primera vez: crear mi cuenta de entrenador ahora</span>
+          </label>
+          <div id="adminLoginError" style="display:none; font-size:12px; color:#f87171; font-weight:700;"></div>
+          <button id="btnToggleLocalAdminMode" type="button" class="btn-ghost-sm" style="align-self:flex-start; margin-top:2px;">Usar clave local sin internet</button>
         </div>
-        <div id="adminLoginError" style="display:none; font-size:12px; color:#f87171; font-weight:700;"></div>
       </div>
       <div class="modal-footer">
-        <button id="btnCancelAdminLogin" class="btn-secondary">Cancelar</button>
-        <button id="btnSubmitAdminLogin" class="btn-primary">Entrar</button>
+        <button id="btnCancelAdminLogin" type="button" class="btn-secondary">Cancelar</button>
+        <button id="btnSubmitAdminLogin" type="button" class="btn-primary">Entrar</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Modal Historial en la Nube de un Cliente (Solo Entrenador) -->
+  <div id="cloudClientHistoryModal" class="modal-overlay">
+    <div class="modal-content" style="max-width:500px;">
+      <div class="modal-header">
+        <div>
+          <span class="badge-gold">Seguimiento en la nube</span>
+          <h3 id="cloudHistoryClientName" style="margin-top:4px;">Cliente</h3>
+        </div>
+        <button id="closeCloudHistoryBtn" type="button" class="modal-close-btn">✕</button>
+      </div>
+      <div id="cloudHistoryBody" class="modal-body-scroll"></div>
     </div>
   </div>
 
@@ -966,10 +1017,11 @@
   <!-- Scripts Modulares -->
   <script src="lib/pdf.min.js"></script>
   <script src="lib/pdf.worker.min.js"></script>
-  <script src="js/storage.js?v=8"></script>
-  <script src="js/ejercicios-db.js?v=8"></script>
-  <script src="js/pdf-parser.js?v=8"></script>
-  <script src="js/charts.js?v=8"></script>
-  <script src="js/app.js?v=8"></script>
+  <script src="js/storage.js?v=9"></script>
+  <script src="js/ejercicios-db.js?v=9"></script>
+  <script src="js/pdf-parser.js?v=9"></script>
+  <script src="js/charts.js?v=9"></script>
+  <script type="module" src="js/firebase-cloud.js?v=9"></script>
+  <script src="js/app.js?v=9"></script>
 </body>
 </html>

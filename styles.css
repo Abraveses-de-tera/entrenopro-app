@@ -1533,6 +1533,52 @@ html, body {
   font-weight: 800;
 }
 
+.cloud-setup-box {
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  font-size: 12px;
+}
+
+.cloud-setup-box strong {
+  display: block;
+  color: #fcd34d;
+  margin-bottom: 4px;
+}
+
+.cloud-setup-box p {
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.cloud-uid-code {
+  flex: 1;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 11px;
+  color: var(--accent-light);
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
+.cloud-client-card {
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+}
+
+.cloud-client-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
 /* Dropzone PDF */
 .pdf-drop-zone {
   border: 2px dashed var(--border-accent);
