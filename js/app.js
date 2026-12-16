@@ -1,0 +1,2028 @@
+// =============================================================================
+// ENTRENOPRO · CONTROLADOR PRINCIPAL DE LA APLICACIÓN (v1.0)
+// Multi-usuario · Constructor visual de rutinas · Entreno Libre · PDF · 1RM
+// 100% en castellano y compatible offline (PWA)
+// =============================================================================
+
+(function() {
+  'use strict';
+
+  var Storage = window.ENTRENO_STORAGE;
+  var DB = window.ENTRENO_DB;
+  var Charts = window.ENTRENO_CHARTS;
+  var PdfParser = window.ENTRENO_PDF_PARSER;
+
+  // Estado volátil en memoria de la sesión actual
+  var entrenoActivo = null;
+  var cronoSesionInterval = null;
+  var cronoDescanso = { activo: false, duracion: 90, restante: 90, intervaloId: null };
+  var keypadActivo = { exIdx: null, sIdx: null, campo: 'peso', buffer: '' };
+  var setParaCambiarTipo = { exIdx: null, sIdx: null };
+  var rutinaEnConstruccion = null;
+  var destinoPicker = { modo: 'sesion', dayIdx: 0 }; // 'builder' | 'sesion'
+  var editandoPerfilId = null;
+  var pesoDiscosRapido = 60;
+  var bloqueoPantalla = null;
+  var peticionPWA = null;
+  var videoActual = { driveId: '', youtubeId: '', fuente: 'drive' };
+
+  function $(id) {
+    return document.getElementById(id);
+  }
+
+  function escuchar(el, ev, fn) {
+    if (el) el.addEventListener(ev, fn);
+  }
+
+  function mostrarToast(msg) {
+    var t = $('appToast');
+    if (!t) return;
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._timer);
+    t._timer = setTimeout(function() {
+      t.classList.remove('show');
+    }, 2800);
+  }
+
+  function escaparHTML(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  // ===========================================================================
+  // AUDIO (WEB AUDIO API) Y VIBRACIÓN HÁPTICA
+  // ===========================================================================
+  var AudioGym = {
+    ctx: null,
+    init: function() {
+      if (!this.ctx) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) this.ctx = new AC();
+      }
+    },
+    sonar: function(freq, tipo, dur) {
+      var ajustes = Storage.obtenerDatosUsuario().ajustes;
+      if (!ajustes.sonidoActivado) return;
+      try {
+        this.init();
+        if (!this.ctx) return;
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+        var osc = this.ctx.createOscillator();
+        var gain = this.ctx.createGain();
+        osc.type = tipo || 'sine';
+        osc.frequency.setValueAtTime(freq || 880, this.ctx.currentTime);
+        gain.gain.setValueAtTime(0.2, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + (dur || 0.15));
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + (dur || 0.15));
+      } catch (e) {}
+    },
+    serieHecha: function() {
+      this.sonar(523.25, 'triangle', 0.1);
+      var self = this;
+      setTimeout(function() { self.sonar(659.25, 'triangle', 0.14); }, 100);
+    },
+    finDescanso: function() {
+      var self = this;
+      self.sonar(587.33, 'sine', 0.15);
+      setTimeout(function() { self.sonar(880, 'sine', 0.15); }, 170);
+      setTimeout(function() { self.sonar(1174.66, 'sine', 0.35); }, 340);
+    }
+  };
+
+  function vibrar(patron) {
+    var ajustes = Storage.obtenerDatosUsuario().ajustes;
+    if (ajustes.vibracionActivada && 'vibrate' in navigator) {
+      try { navigator.vibrate(patron || [50]); } catch (e) {}
+    }
+  }
+
+  // ===========================================================================
+  // NAVEGACIÓN PRINCIPAL Y REFRESCO GLOBAL DE PERFIL
+  // ===========================================================================
+  function cambiarPestana(tabId) {
+    var vistas = document.querySelectorAll('.tab-view');
+    for (var i = 0; i < vistas.length; i++) vistas[i].classList.remove('active');
+    var btns = document.querySelectorAll('.nav-btn');
+    for (var j = 0; j < btns.length; j++) {
+      btns[j].classList.toggle('active', btns[j].dataset.tab === tabId);
+    }
+    var target = $(tabId);
+    if (target) target.classList.add('active');
+
+    if (tabId === 'tab-progress') renderizarPestanaProgreso();
+    if (tabId === 'tab-exercises') renderizarCatalogo();
+    if (tabId === 'tab-profiles') renderizarPestanaPerfiles();
+    if (tabId === 'tab-tools') actualizarTodasUtilidades();
+  }
+
+  function refrescarTodaLaApp() {
+    var perfil = Storage.obtenerPerfilActivo();
+    if ($('headerProfileAvatar')) $('headerProfileAvatar').textContent = perfil.avatar || '🏋️';
+    if ($('headerProfileName')) $('headerProfileName').textContent = perfil.nombre || 'Mi Perfil';
+
+    var datos = Storage.obtenerDatosUsuario();
+    if ($('settingGymKeypad')) $('settingGymKeypad').checked = datos.ajustes.tecladoTactilGym !== false;
+    if ($('settingSound')) $('settingSound').checked = datos.ajustes.sonidoActivado !== false;
+    if ($('settingVibrate')) $('settingVibrate').checked = datos.ajustes.vibracionActivada !== false;
+    if ($('settingDefaultRest')) $('settingDefaultRest').value = datos.ajustes.descansoDefectoSegs || 90;
+    if ($('soundToggleBtn')) $('soundToggleBtn').classList.toggle('active', datos.ajustes.sonidoActivado !== false);
+
+    renderizarLobbyRutinas();
+    renderizarPestanaProgreso();
+    renderizarCatalogo();
+    renderizarPestanaPerfiles();
+  }
+
+  // ===========================================================================
+  // LOBBY DE ENTRENAMIENTO (RUTINAS PROPIAS + DÍAS)
+  // ===========================================================================
+  function renderizarLobbyRutinas() {
+    var datos = Storage.obtenerDatosUsuario();
+    var rutinas = datos.rutinas || [];
+    var cont = $('routinesListContainer');
+    var countBadge = $('routinesCountBadge');
+    var daysSection = $('activeRoutineDaysSection');
+
+    if (countBadge) countBadge.textContent = rutinas.length + (rutinas.length === 1 ? ' rutina' : ' rutinas');
+    if (!cont) return;
+
+    if (rutinas.length === 0) {
+      cont.innerHTML = '<div class="empty-routines-card">' +
+        '<div style="font-size:36px;">🏋️‍♂️</div>' +
+        '<h3>Tu espacio de entrenamiento está listo</h3>' +
+        '<p>Este perfil aún no tiene rutinas. Crea una a tu medida, importa un PDF, elige una plantilla editable o entrena libre arriba.</p>' +
+        '<div style="display:flex; justify-content:center; gap:8px; flex-wrap:wrap;">' +
+        '  <button class="btn-primary" id="btnEmptyCreate">➕ Crear Rutina</button>' +
+        '  <button class="btn-secondary" id="btnEmptyTemplates">✨ Ver Plantillas</button>' +
+        '</div>' +
+        '</div>';
+      escuchar($('btnEmptyCreate'), 'click', function() { abrirConstructorRutina(null); });
+      escuchar($('btnEmptyTemplates'), 'click', abrirModalPlantillas);
+      if (daysSection) daysSection.style.display = 'none';
+      return;
+    }
+
+    var activa = Storage.obtenerRutinaPorId(datos.rutinaActivaId) || rutinas[0];
+    if (activa && datos.rutinaActivaId !== activa.id) {
+      Storage.establecerRutinaActiva(activa.id);
+    }
+
+    var html = '';
+    for (var i = 0; i < rutinas.length; i++) {
+      var r = rutinas[i];
+      var esActiva = activa && activa.id === r.id;
+      var numDias = Array.isArray(r.dias) ? r.dias.length : 0;
+
+      html += '<div class="routine-item-card' + (esActiva ? ' selected' : '') + '">';
+      html += '  <div class="routine-card-top">';
+      html += '    <div>';
+      html += '      <div class="routine-card-title">' + escaparHTML(r.titulo) + '</div>';
+      html += '      <div class="routine-card-meta">' + numDias + (numDias === 1 ? ' día' : ' días') + (r.descripcion ? ' · ' + escaparHTML(r.descripcion) : '') + '</div>';
+      html += '    </div>';
+      if (esActiva) {
+        html += '    <span class="badge-gold">Activa</span>';
+      } else {
+        html += '    <button class="btn-primary-sm btn-select-rutina" data-id="' + r.id + '">Elegir</button>';
+      }
+      html += '  </div>';
+      html += '  <div class="routine-card-actions">';
+      html += '    <button class="btn-secondary-sm btn-edit-rutina" data-id="' + r.id + '">✏️ Editar</button>';
+      html += '    <button class="btn-secondary-sm btn-share-rutina" data-id="' + r.id + '">🔗 Compartir</button>';
+      html += '    <button class="btn-secondary-sm btn-export-rutina" data-id="' + r.id + '">📤 JSON</button>';
+      html += '    <button class="btn-secondary-sm btn-dup-rutina" data-id="' + r.id + '">📑 Duplicar</button>';
+      html += '    <button class="btn-secondary-sm btn-del-rutina" data-id="' + r.id + '" style="color:#f87171;">🗑️</button>';
+      html += '  </div>';
+      html += '</div>';
+    }
+    cont.innerHTML = html;
+
+    // Eventos de lista de rutinas
+    var btnsSelect = cont.querySelectorAll('.btn-select-rutina');
+    for (var a = 0; a < btnsSelect.length; a++) {
+      (function(b) {
+        b.addEventListener('click', function() {
+          Storage.establecerRutinaActiva(b.dataset.id);
+          renderizarLobbyRutinas();
+        });
+      })(btnsSelect[a]);
+    }
+    var btnsEdit = cont.querySelectorAll('.btn-edit-rutina');
+    for (var ed = 0; ed < btnsEdit.length; ed++) {
+      (function(b) {
+        b.addEventListener('click', function() {
+          var rut = Storage.obtenerRutinaPorId(b.dataset.id);
+          if (rut) abrirConstructorRutina(rut);
+        });
+      })(btnsEdit[ed]);
+    }
+    var btnsShare = cont.querySelectorAll('.btn-share-rutina');
+    for (var sh = 0; sh < btnsShare.length; sh++) {
+      (function(b) {
+        b.addEventListener('click', function() { abrirModalEnlaceMagico(b.dataset.id); });
+      })(btnsShare[sh]);
+    }
+    var btnsExp = cont.querySelectorAll('.btn-export-rutina');
+    for (var ex = 0; ex < btnsExp.length; ex++) {
+      (function(b) {
+        b.addEventListener('click', function() {
+          var rut = Storage.obtenerRutinaPorId(b.dataset.id);
+          if (rut) descargarArchivoJSON(rut, (rut.titulo.replace(/[^a-z0-9]/gi, '_').toLowerCase()) + '.json');
+        });
+      })(btnsExp[ex]);
+    }
+    var btnsDup = cont.querySelectorAll('.btn-dup-rutina');
+    for (var dp = 0; dp < btnsDup.length; dp++) {
+      (function(b) {
+        b.addEventListener('click', function() {
+          Storage.duplicarRutina(b.dataset.id);
+          renderizarLobbyRutinas();
+          mostrarToast('Rutina duplicada');
+        });
+      })(btnsDup[dp]);
+    }
+    var btnsDel = cont.querySelectorAll('.btn-del-rutina');
+    for (var dl = 0; dl < btnsDel.length; dl++) {
+      (function(b) {
+        b.addEventListener('click', function() {
+          if (confirm('¿Eliminar esta rutina de este perfil? Tu historial de entrenos previos se conservará.')) {
+            Storage.eliminarRutina(b.dataset.id);
+            renderizarLobbyRutinas();
+            mostrarToast('Rutina eliminada');
+          }
+        });
+      })(btnsDel[dl]);
+    }
+
+    // Renderizar Días de la Rutina Activa
+    if (activa && Array.isArray(activa.dias) && activa.dias.length > 0 && daysSection) {
+      daysSection.style.display = 'block';
+      $('activeRoutineDaysHeading').textContent = activa.titulo;
+      var idxSug = (datos.rotacionPorRutina && datos.rotacionPorRutina[activa.id]) || 0;
+      if (idxSug >= activa.dias.length) idxSug = 0;
+      var diaSug = activa.dias[idxSug];
+      $('nextSuggestedDayBadge').textContent = 'Sugerido: ' + (diaSug.titulo || 'Día ' + (idxSug + 1));
+
+      var gridHtml = '';
+      for (var d = 0; d < activa.dias.length; d++) {
+        var dia = activa.dias[d];
+        var esSug = (d === idxSug);
+        var numExs = Array.isArray(dia.ejercicios) ? dia.ejercicios.length : 0;
+        gridHtml += '<div class="direct-day-card' + (esSug ? ' suggested' : '') + '" data-day-idx="' + d + '">';
+        gridHtml += '  <span class="direct-day-badge">' + escaparHTML(dia.titulo || ('DÍA ' + (d + 1))) + (esSug ? ' · TOCA HOY' : '') + '</span>';
+        gridHtml += '  <div class="direct-day-title">' + escaparHTML(dia.nombre || ('Día ' + (d + 1))) + '</div>';
+        gridHtml += '  <div class="direct-day-sub">' + numExs + (numExs === 1 ? ' ejercicio' : ' ejercicios') + '</div>';
+        gridHtml += '</div>';
+      }
+      $('daysDirectGrid').innerHTML = gridHtml;
+
+      var cardsDia = $('daysDirectGrid').querySelectorAll('.direct-day-card');
+      for (var c = 0; c < cardsDia.length; c++) {
+        (function(card) {
+          card.addEventListener('click', function() {
+            iniciarEntrenamientoDesdeRutina(activa, parseInt(card.dataset.dayIdx, 10));
+          });
+        })(cardsDia[c]);
+      }
+    } else if (daysSection) {
+      daysSection.style.display = 'none';
+    }
+  }
+
+  // ===========================================================================
+  // INICIO Y CONTROL DE SESIÓN ACTIVA (RUTINA O ENTRENO LIBRE)
+  // ===========================================================================
+  function buscarUltimasMarcasEjercicio(dbId, exId, exNombre) {
+    var datos = Storage.obtenerDatosUsuario();
+    var historial = datos.historial || [];
+    var normNom = DB.normalizar(exNombre);
+
+    for (var i = 0; i < historial.length; i++) {
+      var ses = historial[i];
+      if (!Array.isArray(ses.ejercicios)) continue;
+      for (var e = 0; e < ses.ejercicios.length; e++) {
+        var ex = ses.ejercicios[e];
+        var coincide = (dbId && ex.dbId === dbId) ||
+          (exId && ex.id === exId) ||
+          (normNom && DB.normalizar(ex.nombre) === normNom);
+        if (coincide && Array.isArray(ex.series) && ex.series.length > 0) {
+          return ex.series;
+        }
+      }
+    }
+    return null;
+  }
+
+  function prepararEjercicioParaSesion(ejPlantilla, idx) {
+    var dbMatch = DB.buscar(ejPlantilla.dbId || ejPlantilla.id || ejPlantilla.nombre);
+    var dbIdFinal = ejPlantilla.dbId || (dbMatch ? dbMatch.id : null);
+    var prevSeries = buscarUltimasMarcasEjercicio(dbIdFinal, ejPlantilla.id, ejPlantilla.nombre);
+    var seriesPlantilla = Array.isArray(ejPlantilla.series) && ejPlantilla.series.length > 0
+      ? ejPlantilla.series
+      : [{ tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 10 }, { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 10 }, { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 10 }];
+
+    var seriesPreparadas = seriesPlantilla.map(function(s, sIdx) {
+      var prev = (prevSeries && prevSeries[sIdx]) ? prevSeries[sIdx] : null;
+      return {
+        numero: sIdx + 1,
+        tipo: s.tipo || 'normal',
+        insignia: s.insignia || 'SERIE',
+        repeticionesObjetivo: s.repeticionesObjetivo || 10,
+        pesoAnterior: (prev && prev.peso) ? prev.peso : null,
+        repeticionesAnteriores: (prev && prev.repeticiones) ? prev.repeticiones : null,
+        peso: '',
+        repeticiones: '',
+        completada: false
+      };
+    });
+
+    return {
+      id: ejPlantilla.id || ('ses_ex_' + idx + '_' + Date.now()),
+      dbId: dbIdFinal,
+      nombre: ejPlantilla.nombre,
+      indicaciones: ejPlantilla.indicaciones || '',
+      descansoSegs: ejPlantilla.descansoSegs || Storage.obtenerDatosUsuario().ajustes.descansoDefectoSegs || 90,
+      tieneDescarga: seriesPreparadas.some(function(s) { return s.tipo === 'descarga'; }),
+      series: seriesPreparadas
+    };
+  }
+
+  function iniciarEntrenamientoDesdeRutina(rutina, diaIdx) {
+    var dia = rutina.dias[diaIdx];
+    if (!dia) return;
+
+    entrenoActivo = {
+      rutinaId: rutina.id,
+      rutinaTitulo: rutina.titulo,
+      diaIdx: diaIdx,
+      diaTitulo: (dia.titulo || ('DÍA ' + (diaIdx + 1))) + (dia.nombre ? ' · ' + dia.nombre : ''),
+      inicio: Date.now(),
+      esLibre: false,
+      ejercicios: (dia.ejercicios || []).map(function(ex, i) {
+        return prepararEjercicioParaSesion(ex, i);
+      })
+    };
+
+    abrirVistaEntrenoActivo();
+  }
+
+  function iniciarEntrenamientoLibre() {
+    entrenoActivo = {
+      rutinaId: null,
+      rutinaTitulo: 'Entrenamiento Libre',
+      diaIdx: 0,
+      diaTitulo: 'Sesión Libre',
+      inicio: Date.now(),
+      esLibre: true,
+      ejercicios: []
+    };
+    abrirVistaEntrenoActivo();
+    abrirBuscadorEjercicios('sesion', 0);
+  }
+
+  function abrirVistaEntrenoActivo() {
+    $('workoutLobbyView').style.display = 'none';
+    $('activeWorkoutView').style.display = 'block';
+    $('activeWorkoutTitle').textContent = entrenoActivo.diaTitulo;
+
+    iniciarCronoSesion();
+    dibujarEjerciciosActivos();
+    vibrar([40]);
+  }
+
+  function iniciarCronoSesion() {
+    if (cronoSesionInterval) clearInterval(cronoSesionInterval);
+    var actualizar = function() {
+      if (!entrenoActivo) return;
+      var segs = Math.floor((Date.now() - entrenoActivo.inicio) / 1000);
+      var m = Math.floor(segs / 60);
+      var s = segs % 60;
+      if ($('activeWorkoutTimer')) {
+        $('activeWorkoutTimer').textContent = '⏱ ' + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+      }
+    };
+    actualizar();
+    cronoSesionInterval = setInterval(actualizar, 1000);
+  }
+
+  function cerrarVistaEntrenoActivo() {
+    if (cronoSesionInterval) { clearInterval(cronoSesionInterval); cronoSesionInterval = null; }
+    detenerCronometroDescanso();
+    if ($('restTimerBar')) $('restTimerBar').classList.remove('visible');
+    cerrarTecladoGym();
+    entrenoActivo = null;
+    $('activeWorkoutView').style.display = 'none';
+    $('workoutLobbyView').style.display = 'block';
+  }
+
+  function dibujarEjerciciosActivos() {
+    var cont = $('exercisesContainer');
+    if (!cont || !entrenoActivo) return;
+
+    var exs = entrenoActivo.ejercicios;
+    if (exs.length === 0) {
+      cont.innerHTML = '<div class="empty-routines-card">' +
+        '<h3>Sesión Libre Iniciada</h3>' +
+        '<p>Pulsa el botón inferior "+ Añadir Ejercicio" para empezar a registrar tus series.</p>' +
+        '</div>';
+      return;
+    }
+
+    var datos = Storage.obtenerDatosUsuario();
+    var usarKeypad = datos.ajustes.tecladoTactilGym !== false;
+    var html = '';
+
+    for (var exIdx = 0; exIdx < exs.length; exIdx++) {
+      var ex = exs[exIdx];
+      var todosCompletos = ex.series.length > 0 && ex.series.every(function(s) { return s.completada; });
+      var notaMaquina = datos.notasEjercicios[ex.dbId || ex.id] || '';
+
+      html += '<div class="exercise-card' + (todosCompletos ? ' completed' : '') + '" data-ex-idx="' + exIdx + '">';
+      html += '  <div class="exercise-header">';
+      html += '    <div>';
+      html += '      <span class="exercise-number">EJERCICIO ' + (exIdx + 1) + ' DE ' + exs.length + ' · Descanso ' + ex.descansoSegs + 's</span>';
+      html += '      <h3 class="exercise-name">' + escaparHTML(ex.nombre) + '</h3>';
+      html += '    </div>';
+      html += '    <div class="exercise-tools-btns">';
+      html += '      <button class="btn-video-trigger" data-ex-idx="' + exIdx + '" title="Ver técnica en vídeo">🎬 Vídeo</button>';
+      html += '      <button class="icon-btn btn-ex-history" data-ex-idx="' + exIdx + '" title="Marcas anteriores">📋</button>';
+      html += '      <button class="icon-btn btn-ex-plates" data-ex-idx="' + exIdx + '" title="Calcular discos">⚖️</button>';
+      html += '    </div>';
+      html += '  </div>';
+
+      if (ex.indicaciones) {
+        html += '  <div class="exercise-notes-banner">💡 ' + escaparHTML(ex.indicaciones) + '</div>';
+      }
+
+      html += '  <div class="exercise-custom-note-row">';
+      html += '    <input type="text" class="custom-note-input" data-ex-idx="' + exIdx + '" placeholder="📌 Ajuste de máquina o nota personal..." value="' + escaparHTML(notaMaquina) + '">';
+      html += '  </div>';
+
+      html += '  <div class="sets-table">';
+      html += '    <div class="set-row-header"><span>#</span><span style="text-align:left">TIPO / ANTERIOR</span><span>KG</span><span>REPS</span><span>OK</span></div>';
+
+      for (var sIdx = 0; sIdx < ex.series.length; sIdx++) {
+        var s = ex.series[sIdx];
+        var textoAnt = (s.pesoAnterior !== null && s.repeticionesAnteriores !== null) ? (s.pesoAnterior + 'kg × ' + s.repeticionesAnteriores) : '—';
+        var esCopiable = (s.pesoAnterior !== null && s.repeticionesAnteriores !== null);
+        var inputAttr = usarKeypad ? ' readonly inputmode="none"' : ' type="number" step="0.5"';
+        var repsAttr = usarKeypad ? ' readonly inputmode="none"' : ' type="number" step="1"';
+        var focoPeso = (keypadActivo.exIdx === exIdx && keypadActivo.sIdx === sIdx && keypadActivo.campo === 'peso');
+        var focoReps = (keypadActivo.exIdx === exIdx && keypadActivo.sIdx === sIdx && keypadActivo.campo === 'reps');
+
+        html += '  <div class="set-row' + (s.completada ? ' done' : '') + '" data-ex-idx="' + exIdx + '" data-set-idx="' + sIdx + '">';
+        html += '    <div class="set-index">' + s.numero + '</div>';
+        html += '    <div class="set-badge-col">';
+        html += '      <span class="set-tag ' + s.tipo + '" data-ex-idx="' + exIdx + '" data-set-idx="' + sIdx + '" title="Cambiar categoría de serie">' + escaparHTML(s.insignia) + '</span>';
+        html += '      <span class="previous-hint' + (esCopiable ? ' copyable' : '') + '" data-ex-idx="' + exIdx + '" data-set-idx="' + sIdx + '">Ant: ' + textoAnt + (esCopiable ? ' 📋' : '') + '</span>';
+        html += '    </div>';
+        html += '    <input type="text" class="set-input weight-input' + (focoPeso ? ' active-gym-focus' : '') + '"' + inputAttr + ' placeholder="' + (s.pesoAnterior || '0') + '" value="' + escaparHTML(s.peso) + '" data-ex-idx="' + exIdx + '" data-set-idx="' + sIdx + '">';
+        html += '    <input type="text" class="set-input reps-input' + (focoReps ? ' active-gym-focus' : '') + '"' + repsAttr + ' placeholder="' + (s.repeticionesObjetivo || '10') + '" value="' + escaparHTML(s.repeticiones) + '" data-ex-idx="' + exIdx + '" data-set-idx="' + sIdx + '">';
+        html += '    <div style="display:flex;justify-content:center;"><button class="check-btn toggle-set-btn" data-ex-idx="' + exIdx + '" data-set-idx="' + sIdx + '">' + (s.completada ? '✓' : '○') + '</button></div>';
+        html += '  </div>';
+      }
+      html += '  </div>';
+
+      html += '  <div class="exercise-card-footer">';
+      html += '    <button class="btn-ghost-sm btn-add-set" data-ex-idx="' + exIdx + '">+ Añadir Serie</button>';
+      html += '    <button class="btn-ghost-sm btn-remove-ex-session" data-ex-idx="' + exIdx + '" style="color:#f87171;">Quitar ejercicio</button>';
+      html += '  </div>';
+      html += '</div>';
+    }
+
+    cont.innerHTML = html;
+    asignarEventosEjerciciosActivos();
+  }
+
+  function asignarEventosEjerciciosActivos() {
+    var cont = $('exercisesContainer');
+    if (!cont) return;
+
+    var usarKeypad = Storage.obtenerDatosUsuario().ajustes.tecladoTactilGym !== false;
+
+    // Inputs KG y REPS
+    var wInputs = cont.querySelectorAll('.weight-input');
+    for (var i = 0; i < wInputs.length; i++) {
+      (function(inp) {
+        if (usarKeypad) {
+          inp.addEventListener('click', function() {
+            abrirTecladoGym(parseInt(inp.dataset.exIdx, 10), parseInt(inp.dataset.setIdx, 10), 'peso');
+          });
+        } else {
+          inp.addEventListener('input', function() {
+            entrenoActivo.ejercicios[inp.dataset.exIdx].series[inp.dataset.setIdx].peso = inp.value;
+          });
+        }
+      })(wInputs[i]);
+    }
+
+    var rInputs = cont.querySelectorAll('.reps-input');
+    for (var j = 0; j < rInputs.length; j++) {
+      (function(inp) {
+        if (usarKeypad) {
+          inp.addEventListener('click', function() {
+            abrirTecladoGym(parseInt(inp.dataset.exIdx, 10), parseInt(inp.dataset.setIdx, 10), 'reps');
+          });
+        } else {
+          inp.addEventListener('input', function() {
+            entrenoActivo.ejercicios[inp.dataset.exIdx].series[inp.dataset.setIdx].repeticiones = inp.value;
+          });
+        }
+      })(rInputs[j]);
+    }
+
+    // Check de serie completada
+    var checks = cont.querySelectorAll('.toggle-set-btn');
+    for (var c = 0; c < checks.length; c++) {
+      (function(btn) {
+        btn.addEventListener('click', function() {
+          alternarSerieCompletada(parseInt(btn.dataset.exIdx, 10), parseInt(btn.dataset.setIdx, 10));
+        });
+      })(checks[c]);
+    }
+
+    // Copiar marca anterior con 1 toque
+    var prevs = cont.querySelectorAll('.previous-hint.copyable');
+    for (var p = 0; p < prevs.length; p++) {
+      (function(el) {
+        el.addEventListener('click', function() {
+          copiarMarcaAnterior(parseInt(el.dataset.exIdx, 10), parseInt(el.dataset.setIdx, 10));
+        });
+      })(prevs[p]);
+    }
+
+    // Cambiar tipo de serie
+    var tags = cont.querySelectorAll('.set-tag');
+    for (var t = 0; t < tags.length; t++) {
+      (function(tag) {
+        tag.addEventListener('click', function() {
+          setParaCambiarTipo = { exIdx: parseInt(tag.dataset.exIdx, 10), sIdx: parseInt(tag.dataset.setIdx, 10) };
+          $('setTypePickerTitle').textContent = 'Serie ' + (setParaCambiarTipo.sIdx + 1) + ' · Categoría';
+          $('setTypePickerModal').classList.add('open');
+        });
+      })(tags[t]);
+    }
+
+    // Notas de ajuste de máquina
+    var notas = cont.querySelectorAll('.custom-note-input');
+    for (var n = 0; n < notas.length; n++) {
+      (function(inp) {
+        inp.addEventListener('change', function() {
+          var ex = entrenoActivo.ejercicios[parseInt(inp.dataset.exIdx, 10)];
+          var datos = Storage.obtenerDatosUsuario();
+          datos.notasEjercicios[ex.dbId || ex.id] = inp.value.trim();
+          Storage.guardarDatosUsuario(datos);
+          mostrarToast('Ajuste guardado en tu perfil');
+        });
+      })(notas[n]);
+    }
+
+    // Botones de herramientas de tarjeta
+    var btnsVid = cont.querySelectorAll('.btn-video-trigger');
+    for (var v = 0; v < btnsVid.length; v++) {
+      (function(b) {
+        b.addEventListener('click', function() {
+          var ex = entrenoActivo.ejercicios[parseInt(b.dataset.exIdx, 10)];
+          if (ex) abrirModalVideo(ex.dbId || ex.id, ex.nombre);
+        });
+      })(btnsVid[v]);
+    }
+
+    var btnsHist = cont.querySelectorAll('.btn-ex-history');
+    for (var h = 0; h < btnsHist.length; h++) {
+      (function(b) {
+        b.addEventListener('click', function() {
+          var ex = entrenoActivo.ejercicios[parseInt(b.dataset.exIdx, 10)];
+          if (ex) abrirModalHistorialEjercicio(ex.dbId || ex.id, ex.nombre);
+        });
+      })(btnsHist[h]);
+    }
+
+    var btnsPlat = cont.querySelectorAll('.btn-ex-plates');
+    for (var pl = 0; pl < btnsPlat.length; pl++) {
+      (function(b) {
+        b.addEventListener('click', function() {
+          var ex = entrenoActivo.ejercicios[parseInt(b.dataset.exIdx, 10)];
+          var w = (ex && ex.series[0] && ex.series[0].peso) ? parseFloat(ex.series[0].peso) : 60;
+          abrirCalculadoraDiscosRapida(w || 60);
+        });
+      })(btnsPlat[pl]);
+    }
+
+    var btnsAddSet = cont.querySelectorAll('.btn-add-set');
+    for (var as = 0; as < btnsAddSet.length; as++) {
+      (function(b) {
+        b.addEventListener('click', function() {
+          var ex = entrenoActivo.ejercicios[parseInt(b.dataset.exIdx, 10)];
+          if (!ex) return;
+          var ult = ex.series[ex.series.length - 1];
+          ex.series.push({
+            numero: ex.series.length + 1,
+            tipo: 'normal',
+            insignia: 'SERIE',
+            repeticionesObjetivo: ult ? ult.repeticionesObjetivo : 10,
+            pesoAnterior: ult ? ult.pesoAnterior : null,
+            repeticionesAnteriores: ult ? ult.repeticionesAnteriores : null,
+            peso: ult ? ult.peso : '',
+            repeticiones: '',
+            completada: false
+          });
+          dibujarEjerciciosActivos();
+        });
+      })(btnsAddSet[as]);
+    }
+
+    var btnsRemEx = cont.querySelectorAll('.btn-remove-ex-session');
+    for (var re = 0; re < btnsRemEx.length; re++) {
+      (function(b) {
+        b.addEventListener('click', function() {
+          if (confirm('¿Quitar este ejercicio de la sesión actual?')) {
+            entrenoActivo.ejercicios.splice(parseInt(b.dataset.exIdx, 10), 1);
+            dibujarEjerciciosActivos();
+          }
+        });
+      })(btnsRemEx[re]);
+    }
+  }
+
+  function alternarSerieCompletada(exIdx, sIdx) {
+    if (!entrenoActivo) return;
+    var ex = entrenoActivo.ejercicios[exIdx];
+    var s = ex ? ex.series[sIdx] : null;
+    if (!s) return;
+
+    s.completada = !s.completada;
+    if (s.completada) {
+      // Si el usuario no tecleó nada pero hay placeholder anterior o objetivo, ayudar rellenando si está vacío
+      if (!s.peso && s.pesoAnterior !== null) s.peso = String(s.pesoAnterior);
+      if (!s.repeticiones && s.repeticionesObjetivo && !isNaN(parseInt(s.repeticionesObjetivo, 10))) {
+        s.repeticiones = String(s.repeticionesObjetivo);
+      }
+      AudioGym.serieHecha();
+      vibrar([45]);
+      iniciarCronometroDescanso(ex.descansoSegs || 90);
+    }
+    dibujarEjerciciosActivos();
+  }
+
+  function copiarMarcaAnterior(exIdx, sIdx) {
+    if (!entrenoActivo) return;
+    var s = entrenoActivo.ejercicios[exIdx].series[sIdx];
+    if (!s || s.pesoAnterior === null) return;
+    s.peso = String(s.pesoAnterior);
+    if (s.repeticionesAnteriores !== null) s.repeticiones = String(s.repeticionesAnteriores);
+    vibrar([35]);
+    dibujarEjerciciosActivos();
+    if (keypadActivo.exIdx === exIdx && keypadActivo.sIdx === sIdx) {
+      actualizarPantallaKeypad();
+    }
+  }
+
+  function finalizarEntrenamiento() {
+    if (!entrenoActivo) return;
+    var durSegs = Math.max(60, Math.floor((Date.now() - entrenoActivo.inicio) / 1000));
+    var durMins = Math.round(durSegs / 60);
+
+    var datos = Storage.obtenerDatosUsuario();
+    var volumenTotal = 0;
+    var seriesHechas = 0;
+    var nuevosPRs = [];
+
+    for (var i = 0; i < entrenoActivo.ejercicios.length; i++) {
+      var ex = entrenoActivo.ejercicios[i];
+      var clavePR = ex.dbId || DB.normalizar(ex.nombre) || ex.id;
+      for (var j = 0; j < ex.series.length; j++) {
+        var s = ex.series[j];
+        if (s.completada) {
+          seriesHechas++;
+          var w = parseFloat(s.peso);
+          var r = parseInt(s.repeticiones, 10);
+          if (!isNaN(w) && !isNaN(r) && w > 0 && r > 0) {
+            if (s.tipo !== 'calentamiento') {
+              volumenTotal += w * r;
+            }
+            var prActual = datos.records[clavePR] || 0;
+            if (w > prActual) {
+              datos.records[clavePR] = w;
+              nuevosPRs.push(ex.nombre + ' (' + w + ' kg)');
+            }
+          }
+        }
+      }
+    }
+
+    if (seriesHechas === 0) {
+      if (!confirm('No has marcado ninguna serie completada. ¿Quieres guardar la sesión igualmente?')) return;
+    }
+
+    datos.historial.unshift({
+      id: Storage.generarId('ses'),
+      fecha: new Date().toISOString(),
+      duracionMinutos: durMins,
+      rutinaId: entrenoActivo.rutinaId,
+      rutinaTitulo: entrenoActivo.rutinaTitulo,
+      diaTitulo: entrenoActivo.diaTitulo,
+      volumenKg: Math.round(volumenTotal),
+      seriesCompletadas: seriesHechas,
+      ejercicios: entrenoActivo.ejercicios
+    });
+
+    // Avanzar rotación de día si venía de una rutina guardada
+    if (entrenoActivo.rutinaId) {
+      var rut = Storage.obtenerRutinaPorId(entrenoActivo.rutinaId);
+      if (rut && rut.dias.length > 0) {
+        datos.rotacionPorRutina[entrenoActivo.rutinaId] = (entrenoActivo.diaIdx + 1) % rut.dias.length;
+      }
+    }
+
+    Storage.guardarDatosUsuario(datos);
+    cerrarVistaEntrenoActivo();
+    refrescarTodaLaApp();
+    lanzarConfeti();
+
+    var msg = '¡Entrenamiento guardado! ' + seriesHechas + ' series · ' + Math.round(volumenTotal) + ' kg';
+    if (nuevosPRs.length > 0) msg += ' · 🏆 ¡' + nuevosPRs.length + ' Récord(s) nuevo(s)!';
+    mostrarToast(msg);
+  }
+
+  // ===========================================================================
+  // CRONÓMETRO DE DESCANSO CON AVISO 3-2-1 Y CAMPANA
+  // ===========================================================================
+  function iniciarCronometroDescanso(segundos) {
+    detenerCronometroDescanso();
+    cronoDescanso.duracion = segundos || 90;
+    cronoDescanso.restante = cronoDescanso.duracion;
+    cronoDescanso.activo = true;
+
+    if ($('restTimerBar')) $('restTimerBar').classList.add('visible');
+    actualizarPantallaDescanso();
+
+    var inicio = Date.now();
+    var objMs = cronoDescanso.duracion * 1000;
+
+    cronoDescanso.intervaloId = setInterval(function() {
+      var restMs = objMs - (Date.now() - inicio);
+      var restSegs = Math.ceil(restMs / 1000);
+      if (restSegs <= 0) {
+        detenerCronometroDescanso();
+        if ($('restTimerSeconds')) $('restTimerSeconds').textContent = '00:00';
+        AudioGym.finDescanso();
+        vibrar([200, 100, 200, 100, 350]);
+        setTimeout(function() {
+          if ($('restTimerBar') && !cronoDescanso.activo) $('restTimerBar').classList.remove('visible');
+        }, 3000);
+      } else {
+        if (restSegs !== cronoDescanso.restante && restSegs <= 3 && restSegs >= 1) {
+          AudioGym.sonar(760, 'sine', 0.08);
+          vibrar([35]);
+        }
+        cronoDescanso.restante = restSegs;
+        actualizarPantallaDescanso();
+      }
+    }, 250);
+  }
+
+  function detenerCronometroDescanso() {
+    if (cronoDescanso.intervaloId) { clearInterval(cronoDescanso.intervaloId); cronoDescanso.intervaloId = null; }
+    cronoDescanso.activo = false;
+  }
+
+  function actualizarPantallaDescanso() {
+    var m = Math.floor(cronoDescanso.restante / 60);
+    var s = cronoDescanso.restante % 60;
+    if ($('restTimerSeconds')) $('restTimerSeconds').textContent = (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+    var circ = $('timerProgressCircle');
+    if (circ) {
+      var fr = Math.max(0, Math.min(1, cronoDescanso.restante / Math.max(1, cronoDescanso.duracion)));
+      circ.style.strokeDashoffset = 113.1 * (1 - fr);
+    }
+  }
+
+  // ===========================================================================
+  // SMART GYM KEYPAD
+  // ===========================================================================
+  function abrirTecladoGym(exIdx, sIdx, campo) {
+    if (!entrenoActivo || !entrenoActivo.ejercicios[exIdx] || !entrenoActivo.ejercicios[exIdx].series[sIdx]) return;
+    keypadActivo = { exIdx: exIdx, sIdx: sIdx, campo: campo || 'peso', buffer: '' };
+
+    var ex = entrenoActivo.ejercicios[exIdx];
+    var s = ex.series[sIdx];
+    $('keypadExName').textContent = ex.nombre;
+    $('keypadSetBadge').textContent = 'Serie ' + s.numero + ' (' + s.insignia + ')';
+    $('keypadPrevHint').textContent = (s.pesoAnterior !== null) ? (s.pesoAnterior + 'k×' + s.repeticionesAnteriores) : 'Anterior';
+
+    seleccionarCampoKeypad(campo || 'peso');
+    $('gymKeypadSheet').classList.add('open');
+    dibujarEjerciciosActivos();
+  }
+
+  function cerrarTecladoGym() {
+    keypadActivo = { exIdx: null, sIdx: null, campo: 'peso', buffer: '' };
+    if ($('gymKeypadSheet')) $('gymKeypadSheet').classList.remove('open');
+    if (entrenoActivo) dibujarEjerciciosActivos();
+  }
+
+  function seleccionarCampoKeypad(campo) {
+    keypadActivo.campo = campo;
+    keypadActivo.buffer = '';
+    $('keypadTabWeight').classList.toggle('active', campo === 'peso');
+    $('keypadTabReps').classList.toggle('active', campo === 'reps');
+    $('keypadWeightSteppers').style.display = (campo === 'peso') ? 'flex' : 'none';
+    $('keypadRepsSteppers').style.display = (campo === 'reps') ? 'flex' : 'none';
+    actualizarPantallaKeypad();
+  }
+
+  function actualizarPantallaKeypad() {
+    if (keypadActivo.exIdx === null) return;
+    var s = entrenoActivo.ejercicios[keypadActivo.exIdx].series[keypadActivo.sIdx];
+    $('keypadDisplayWeight').textContent = (keypadActivo.campo === 'peso' && keypadActivo.buffer !== '') ? keypadActivo.buffer : (s.peso || '0');
+    $('keypadDisplayReps').textContent = (keypadActivo.campo === 'reps' && keypadActivo.buffer !== '') ? keypadActivo.buffer : (s.repeticiones || '0');
+  }
+
+  function presionarTeclaKeypad(k) {
+    if (keypadActivo.exIdx === null) return;
+    var s = entrenoActivo.ejercicios[keypadActivo.exIdx].series[keypadActivo.sIdx];
+    if (k === 'backspace') {
+      keypadActivo.buffer = keypadActivo.buffer.slice(0, -1);
+    } else if (k === '.') {
+      if (keypadActivo.campo === 'peso' && keypadActivo.buffer.indexOf('.') === -1) {
+        keypadActivo.buffer = (keypadActivo.buffer === '' ? '0' : keypadActivo.buffer) + '.';
+      }
+    } else {
+      if (keypadActivo.buffer.length < 6) keypadActivo.buffer += k;
+    }
+
+    if (keypadActivo.campo === 'peso') s.peso = keypadActivo.buffer;
+    else s.repeticiones = keypadActivo.buffer;
+    vibrar([15]);
+    actualizarPantallaKeypad();
+    dibujarEjerciciosActivos();
+  }
+
+  function aplicarDeltaPesoKeypad(delta) {
+    if (keypadActivo.exIdx === null) return;
+    var s = entrenoActivo.ejercicios[keypadActivo.exIdx].series[keypadActivo.sIdx];
+    var actual = parseFloat(s.peso || s.pesoAnterior || 0) || 0;
+    var nuevo = Math.max(0, Math.round((actual + delta) * 10) / 10);
+    s.peso = String(nuevo);
+    keypadActivo.buffer = '';
+    vibrar([20]);
+    actualizarPantallaKeypad();
+    dibujarEjerciciosActivos();
+  }
+
+  function aplicarRepsKeypad(valorExacto, delta) {
+    if (keypadActivo.exIdx === null) return;
+    var s = entrenoActivo.ejercicios[keypadActivo.exIdx].series[keypadActivo.sIdx];
+    var nuevo = valorExacto !== null ? valorExacto : Math.max(0, (parseInt(s.repeticiones || s.repeticionesObjetivo || 0, 10) || 0) + delta);
+    s.repeticiones = String(nuevo);
+    keypadActivo.buffer = '';
+    vibrar([20]);
+    actualizarPantallaKeypad();
+    dibujarEjerciciosActivos();
+  }
+
+  // ===========================================================================
+  // CONSTRUCTOR VISUAL DE RUTINAS (CREAR / EDITAR / REVISIÓN DE PDF)
+  // ===========================================================================
+  function abrirConstructorRutina(rutinaBase) {
+    if (rutinaBase) {
+      rutinaEnConstruccion = JSON.parse(JSON.stringify(rutinaBase));
+      $('builderModalTitle').textContent = rutinaBase.id ? 'Editar Rutina' : 'Revisar y Guardar Rutina';
+    } else {
+      rutinaEnConstruccion = {
+        id: null,
+        titulo: '',
+        descripcion: '',
+        dias: [{ id: 'D1', numero: 1, titulo: 'DÍA 1', nombre: 'Día 1', ejercicios: [] }]
+      };
+      $('builderModalTitle').textContent = 'Crear Nueva Rutina';
+    }
+
+    $('builderRoutineTitle').value = rutinaEnConstruccion.titulo || '';
+    $('builderRoutineDesc').value = rutinaEnConstruccion.descripcion || '';
+    renderizarDiasConstructor();
+    $('routineBuilderModal').classList.add('open');
+  }
+
+  function cerrarConstructorRutina() {
+    $('routineBuilderModal').classList.remove('open');
+    rutinaEnConstruccion = null;
+  }
+
+  function renderizarDiasConstructor() {
+    var cont = $('builderDaysContainer');
+    if (!cont || !rutinaEnConstruccion) return;
+
+    var html = '';
+    for (var d = 0; d < rutinaEnConstruccion.dias.length; d++) {
+      var dia = rutinaEnConstruccion.dias[d];
+      html += '<div class="builder-day-card" data-day-idx="' + d + '">';
+      html += '  <div class="builder-day-header">';
+      html += '    <span class="badge-gold">DÍA ' + (d + 1) + '</span>';
+      html += '    <input type="text" class="form-input builder-day-name" data-day-idx="' + d + '" value="' + escaparHTML(dia.nombre || '') + '" placeholder="Nombre del día (ej. Torso, Pierna...)">';
+      html += '    <button class="btn-danger-ghost btn-builder-del-day" data-day-idx="' + d + '" title="Eliminar día">🗑️</button>';
+      html += '  </div>';
+
+      for (var e = 0; e < dia.ejercicios.length; e++) {
+        var ex = dia.ejercicios[e];
+        var numSeries = Array.isArray(ex.series) ? ex.series.length : 3;
+        var repsObj = (ex.series && ex.series[0]) ? ex.series[0].repeticionesObjetivo : 10;
+        var dbMatch = DB.buscar(ex.dbId || ex.nombre);
+        var tieneVideo = !!(dbMatch && ((dbMatch.driveId && dbMatch.estado === 'disponible') || dbMatch.youtubeId));
+
+        html += '  <div class="builder-ex-row">';
+        html += '    <div class="builder-ex-top">';
+        html += '      <div><strong>' + (e + 1) + '. ' + escaparHTML(ex.nombre) + '</strong> ' + (tieneVideo ? '<span style="font-size:10px;color:#4ade80;">🎬 Vídeo OK</span>' : '<span style="font-size:10px;color:#94a3b8;">⚪ Sin vídeo</span>') + '</div>';
+        html += '      <div style="display:flex; gap:4px;">';
+        if (e > 0) html += '<button class="btn-secondary-sm btn-b-up" data-d="' + d + '" data-e="' + e + '">▲</button>';
+        if (e < dia.ejercicios.length - 1) html += '<button class="btn-secondary-sm btn-b-down" data-d="' + d + '" data-e="' + e + '">▼</button>';
+        html += '        <button class="btn-secondary-sm btn-b-del" data-d="' + d + '" data-e="' + e + '" style="color:#f87171;">✕</button>';
+        html += '      </div>';
+        html += '    </div>';
+        html += '    <div class="builder-ex-controls">';
+        html += '      <div><label class="input-label">Series</label><input type="number" min="1" max="15" class="form-input b-series-count" data-d="' + d + '" data-e="' + e + '" value="' + numSeries + '"></div>';
+        html += '      <div><label class="input-label">Reps Obj.</label><input type="text" class="form-input b-reps-target" data-d="' + d + '" data-e="' + e + '" value="' + escaparHTML(repsObj) + '"></div>';
+        html += '      <div><label class="input-label">Descanso (s)</label><input type="number" step="15" min="15" class="form-input b-rest-secs" data-d="' + d + '" data-e="' + e + '" value="' + (ex.descansoSegs || 90) + '"></div>';
+        html += '    </div>';
+        html += '  </div>';
+      }
+
+      html += '  <button class="btn-secondary-sm btn-builder-add-ex" data-day-idx="' + d + '" style="width:100%; padding:8px;">+ Añadir Ejercicio al Día ' + (d + 1) + '</button>';
+      html += '</div>';
+    }
+    cont.innerHTML = html;
+
+    // Eventos dentro del constructor
+    var dayNames = cont.querySelectorAll('.builder-day-name');
+    for (var dn = 0; dn < dayNames.length; dn++) {
+      (function(inp) {
+        inp.addEventListener('input', function() {
+          rutinaEnConstruccion.dias[inp.dataset.dayIdx].nombre = inp.value;
+        });
+      })(dayNames[dn]);
+    }
+    var delDays = cont.querySelectorAll('.btn-builder-del-day');
+    for (var dd = 0; dd < delDays.length; dd++) {
+      (function(b) {
+        b.addEventListener('click', function() {
+          if (rutinaEnConstruccion.dias.length <= 1) return mostrarToast('La rutina debe tener al menos 1 día');
+          rutinaEnConstruccion.dias.splice(parseInt(b.dataset.dayIdx, 10), 1);
+          renderizarDiasConstructor();
+        });
+      })(delDays[dd]);
+    }
+    var addExs = cont.querySelectorAll('.btn-builder-add-ex');
+    for (var ae = 0; ae < addExs.length; ae++) {
+      (function(b) {
+        b.addEventListener('click', function() {
+          abrirBuscadorEjercicios('builder', parseInt(b.dataset.dayIdx, 10));
+        });
+      })(addExs[ae]);
+    }
+    var bUps = cont.querySelectorAll('.btn-b-up');
+    for (var u = 0; u < bUps.length; u++) {
+      (function(b) {
+        b.addEventListener('click', function() {
+          var arr = rutinaEnConstruccion.dias[b.dataset.d].ejercicios;
+          var idx = parseInt(b.dataset.e, 10);
+          var tmp = arr[idx - 1]; arr[idx - 1] = arr[idx]; arr[idx] = tmp;
+          renderizarDiasConstructor();
+        });
+      })(bUps[u]);
+    }
+    var bDowns = cont.querySelectorAll('.btn-b-down');
+    for (var dw = 0; dw < bDowns.length; dw++) {
+      (function(b) {
+        b.addEventListener('click', function() {
+          var arr = rutinaEnConstruccion.dias[b.dataset.d].ejercicios;
+          var idx = parseInt(b.dataset.e, 10);
+          var tmp = arr[idx + 1]; arr[idx + 1] = arr[idx]; arr[idx] = tmp;
+          renderizarDiasConstructor();
+        });
+      })(bDowns[dw]);
+    }
+    var bDels = cont.querySelectorAll('.btn-b-del');
+    for (var de = 0; de < bDels.length; de++) {
+      (function(b) {
+        b.addEventListener('click', function() {
+          rutinaEnConstruccion.dias[b.dataset.d].ejercicios.splice(parseInt(b.dataset.e, 10), 1);
+          renderizarDiasConstructor();
+        });
+      })(bDels[de]);
+    }
+    var sCounts = cont.querySelectorAll('.b-series-count');
+    for (var sc = 0; sc < sCounts.length; sc++) {
+      (function(inp) {
+        inp.addEventListener('change', function() {
+          var ex = rutinaEnConstruccion.dias[inp.dataset.d].ejercicios[inp.dataset.e];
+          var cant = Math.min(15, Math.max(1, parseInt(inp.value, 10) || 3));
+          var repObj = (ex.series[0] ? ex.series[0].repeticionesObjetivo : 10);
+          while (ex.series.length < cant) ex.series.push({ tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: repObj });
+          if (ex.series.length > cant) ex.series.length = cant;
+        });
+      })(sCounts[sc]);
+    }
+    var rTargets = cont.querySelectorAll('.b-reps-target');
+    for (var rt = 0; rt < rTargets.length; rt++) {
+      (function(inp) {
+        inp.addEventListener('input', function() {
+          var ex = rutinaEnConstruccion.dias[inp.dataset.d].ejercicios[inp.dataset.e];
+          for (var s = 0; s < ex.series.length; s++) ex.series[s].repeticionesObjetivo = inp.value;
+        });
+      })(rTargets[rt]);
+    }
+    var rSecs = cont.querySelectorAll('.b-rest-secs');
+    for (var rs = 0; rs < rSecs.length; rs++) {
+      (function(inp) {
+        inp.addEventListener('change', function() {
+          var ex = rutinaEnConstruccion.dias[inp.dataset.d].ejercicios[inp.dataset.e];
+          ex.descansoSegs = Math.max(15, parseInt(inp.value, 10) || 90);
+        });
+      })(rSecs[rs]);
+    }
+  }
+
+  function guardarRutinaDesdeConstructor() {
+    if (!rutinaEnConstruccion) return;
+    rutinaEnConstruccion.titulo = ($('builderRoutineTitle').value || '').trim() || 'Mi Rutina Personalizada';
+    rutinaEnConstruccion.descripcion = ($('builderRoutineDesc').value || '').trim();
+
+    var guardada = Storage.guardarRutina(rutinaEnConstruccion);
+    Storage.establecerRutinaActiva(guardada.id);
+    cerrarConstructorRutina();
+    renderizarLobbyRutinas();
+    mostrarToast('Rutina "' + guardada.titulo + '" guardada correctamente');
+  }
+
+  // ===========================================================================
+  // BUSCADOR DE EJERCICIOS (PARA CONSTRUCTOR, SESIÓN ACTIVA Y CATÁLOGO)
+  // ===========================================================================
+  function poblarGruposEnSelect(selectEl) {
+    if (!selectEl) return;
+    var grupos = DB.grupos();
+    var html = '<option value="">Todos los músculos</option>';
+    for (var i = 0; i < grupos.length; i++) {
+      html += '<option value="' + escaparHTML(grupos[i]) + '">' + escaparHTML(grupos[i]) + '</option>';
+    }
+    selectEl.innerHTML = html;
+  }
+
+  function abrirBuscadorEjercicios(modo, dayIdx) {
+    destinoPicker = { modo: modo, dayIdx: dayIdx || 0 };
+    poblarGruposEnSelect($('pickerGroupSelect'));
+    $('pickerSearchInput').value = '';
+    renderizarResultadosPicker();
+    $('exercisePickerModal').classList.add('open');
+  }
+
+  function renderizarResultadosPicker() {
+    var cont = $('pickerResultsContainer');
+    if (!cont) return;
+    var txt = DB.normalizar($('pickerSearchInput').value || '');
+    var grp = $('pickerGroupSelect').value || '';
+    var lista = DB.obtenerLista().filter(function(ex) {
+      if (grp && (ex.grupo || '').indexOf(grp) === -1) return false;
+      if (txt && DB.normalizar(ex.nombre).indexOf(txt) === -1) return false;
+      return true;
+    });
+
+    if (lista.length === 0) {
+      cont.innerHTML = '<div style="text-align:center; padding:20px; color:var(--text-dim);">No se encontraron ejercicios. Usa "+ Crear Ejercicio Nuevo" abajo.</div>';
+      return;
+    }
+
+    var html = '';
+    for (var i = 0; i < lista.length; i++) {
+      var ex = lista[i];
+      var tieneVid = (ex.driveId && ex.estado === 'disponible') || ex.youtubeId;
+      html += '<div class="catalog-ex-item" style="margin-bottom:6px; cursor:pointer;" data-db-id="' + escaparHTML(ex.id) + '">';
+      html += '  <div><strong>' + escaparHTML(ex.nombre) + '</strong><div style="font-size:11px; color:var(--text-dim);">' + escaparHTML(ex.grupo) + (tieneVid ? ' · 🎬 Vídeo' : '') + '</div></div>';
+      html += '  <button class="btn-primary-sm">+ Añadir</button>';
+      html += '</div>';
+    }
+    cont.innerHTML = html;
+
+    var items = cont.querySelectorAll('.catalog-ex-item');
+    for (var k = 0; k < items.length; k++) {
+      (function(row) {
+        row.addEventListener('click', function() {
+          var ej = DB.buscar(row.dataset.dbId);
+          if (!ej) return;
+          if (destinoPicker.modo === 'builder' && rutinaEnConstruccion) {
+            var dia = rutinaEnConstruccion.dias[destinoPicker.dayIdx];
+            if (dia) {
+              dia.ejercicios.push({
+                id: 'ex_' + Date.now() + '_' + dia.ejercicios.length,
+                dbId: ej.id,
+                nombre: ej.nombre,
+                indicaciones: '',
+                descansoSegs: Storage.obtenerDatosUsuario().ajustes.descansoDefectoSegs || 90,
+                series: [
+                  { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 10 },
+                  { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 10 },
+                  { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 10 }
+                ]
+              });
+              renderizarDiasConstructor();
+            }
+          } else if (destinoPicker.modo === 'sesion' && entrenoActivo) {
+            var nuevoEx = prepararEjercicioParaSesion({ dbId: ej.id, nombre: ej.nombre }, entrenoActivo.ejercicios.length);
+            entrenoActivo.ejercicios.push(nuevoEx);
+            dibujarEjerciciosActivos();
+          }
+          $('exercisePickerModal').classList.remove('open');
+        });
+      })(items[k]);
+    }
+  }
+
+  function renderizarCatalogo() {
+    var cont = $('catalogListContainer');
+    if (!cont) return;
+    var selectGrp = $('catalogGroupSelect');
+    if (selectGrp && selectGrp.options.length <= 1) poblarGruposEnSelect(selectGrp);
+
+    var txt = DB.normalizar($('catalogSearchInput') ? $('catalogSearchInput').value : '');
+    var grp = selectGrp ? selectGrp.value : '';
+    var lista = DB.obtenerLista().filter(function(ex) {
+      if (grp && (ex.grupo || '').indexOf(grp) === -1) return false;
+      if (txt && DB.normalizar(ex.nombre).indexOf(txt) === -1) return false;
+      return true;
+    });
+
+    var html = '';
+    for (var i = 0; i < lista.length; i++) {
+      var ex = lista[i];
+      var disp = (ex.driveId && ex.estado === 'disponible') || ex.youtubeId;
+      html += '<div class="catalog-ex-item">';
+      html += '  <div style="min-width:0;">';
+      html += '    <strong style="font-size:13px; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">' + escaparHTML(ex.nombre) + '</strong>';
+      html += '    <small style="font-size:11px; color:var(--text-dim);">' + escaparHTML(ex.grupo) + (ex.esPropio ? ' · ⭐ Propio' : '') + '</small>';
+      html += '  </div>';
+      if (disp) {
+        html += '  <button class="btn-video-trigger btn-cat-vid" data-id="' + escaparHTML(ex.id) + '" data-nombre="' + escaparHTML(ex.nombre) + '">🎬</button>';
+      }
+      html += '</div>';
+    }
+    cont.innerHTML = html;
+
+    var btns = cont.querySelectorAll('.btn-cat-vid');
+    for (var b = 0; b < btns.length; b++) {
+      (function(btn) {
+        btn.addEventListener('click', function() {
+          abrirModalVideo(btn.dataset.id, btn.dataset.nombre);
+        });
+      })(btns[b]);
+    }
+  }
+
+  // ===========================================================================
+  // PESTAÑA DE PROGRESO, VOLUMEN MUSCULAR, PESO CORPORAL E HISTORIAL
+  // ===========================================================================
+  function renderizarPestanaProgreso() {
+    var datos = Storage.obtenerDatosUsuario();
+    var hist = datos.historial || [];
+
+    var volTotal = 0;
+    var hace7d = Date.now() - (7 * 24 * 60 * 60 * 1000);
+    var sesSemana = 0;
+    for (var i = 0; i < hist.length; i++) {
+      volTotal += hist[i].volumenKg || 0;
+      if (hist[i].fecha && new Date(hist[i].fecha).getTime() >= hace7d) sesSemana++;
+    }
+
+    if ($('statTotalSessions')) $('statTotalSessions').textContent = hist.length;
+    if ($('statTotalVolume')) $('statTotalVolume').textContent = volTotal >= 1000 ? (Math.round(volTotal / 100) / 10 + ' t') : (volTotal + ' kg');
+    if ($('statWeeklySessions')) $('statWeeklySessions').textContent = sesSemana;
+
+    var ultPeso = (datos.pesoCorporal && datos.pesoCorporal.length > 0) ? datos.pesoCorporal[datos.pesoCorporal.length - 1].pesoKg + ' kg' : '-- kg';
+    if ($('statCurrentBodyWeight')) $('statCurrentBodyWeight').textContent = ultPeso;
+
+    Charts.renderizarVolumenMuscular('muscleVolumeContainer', hist);
+    Charts.renderizarGraficaPesoCorporal('bodyWeightChartContainer', datos.pesoCorporal);
+
+    // Poblar selector de ejercicio para gráfica 1RM con ejercicios que tengan marcas o de la BD
+    var selEx = $('progressExerciseSelect');
+    if (selEx) {
+      var usados = {};
+      for (var h = 0; h < hist.length; h++) {
+        var exs = hist[h].ejercicios || [];
+        for (var e = 0; e < exs.length; e++) {
+          var key = exs[e].dbId || exs[e].nombre;
+          if (!usados[key]) usados[key] = exs[e].nombre;
+        }
+      }
+      var selPrev = selEx.value;
+      var keys = Object.keys(usados);
+      if (keys.length === 0) {
+        var base = DB.obtenerLista().slice(0, 15);
+        for (var b = 0; b < base.length; b++) usados[base[b].id] = base[b].nombre;
+        keys = Object.keys(usados);
+      }
+      var optHtml = '';
+      for (var k = 0; k < keys.length; k++) {
+        optHtml += '<option value="' + escaparHTML(keys[k]) + '">' + escaparHTML(usados[keys[k]]) + '</option>';
+      }
+      selEx.innerHTML = optHtml;
+      if (selPrev && usados[selPrev]) selEx.value = selPrev;
+      Charts.renderizarGraficaProgresionEjercicio('exerciseChartContainer', selEx.value, hist);
+    }
+
+    // Récords Personales
+    var recCont = $('recordsListContainer');
+    if (recCont) {
+      var prKeys = Object.keys(datos.records || {});
+      if (prKeys.length === 0) {
+        recCont.innerHTML = '<p class="helper-text" style="margin:0;">Completa series con peso para registrar tus récords personales automáticamente.</p>';
+      } else {
+        var rHtml = '<div class="catalog-grid">';
+        for (var p = 0; p < prKeys.length; p++) {
+          var kId = prKeys[p];
+          var ejBD = DB.buscar(kId);
+          var nomPr = ejBD ? ejBD.nombre : kId;
+          rHtml += '<div class="catalog-ex-item"><span>' + escaparHTML(nomPr) + '</span><strong style="color:var(--accent-light);">🏆 ' + datos.records[kId] + ' kg</strong></div>';
+        }
+        rHtml += '</div>';
+        recCont.innerHTML = rHtml;
+      }
+    }
+
+    // Historial de sesiones
+    var hCont = $('historyListContainer');
+    if ($('historyCountBadge')) $('historyCountBadge').textContent = hist.length + ' sesiones';
+    if (hCont) {
+      if (hist.length === 0) {
+        hCont.innerHTML = '<p class="helper-text" style="margin:0;">Todavía no hay sesiones registradas en este perfil.</p>';
+      } else {
+        var hHtml = '';
+        for (var s = 0; s < hist.length; s++) {
+          var item = hist[s];
+          var fechaStr = new Date(item.fecha).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+          hHtml += '<div class="history-item-card">';
+          hHtml += '  <div class="history-item-top">';
+          hHtml += '    <strong>' + escaparHTML(item.diaTitulo || item.rutinaTitulo || 'Entrenamiento') + '</strong>';
+          hHtml += '    <button class="btn-secondary-sm btn-del-ses" data-ses-id="' + item.id + '" style="color:#f87171;">✕</button>';
+          hHtml += '  </div>';
+          hHtml += '  <div style="font-size:11px; color:var(--text-dim);">📅 ' + fechaStr + ' · ⏱ ' + (item.duracionMinutos || 0) + ' min · 📦 ' + (item.volumenKg || 0) + ' kg · ✓ ' + (item.seriesCompletadas || 0) + ' series</div>';
+          hHtml += '</div>';
+        }
+        hCont.innerHTML = hHtml;
+
+        var dels = hCont.querySelectorAll('.btn-del-ses');
+        for (var ds = 0; ds < dels.length; ds++) {
+          (function(btn) {
+            btn.addEventListener('click', function() {
+              if (confirm('¿Eliminar esta sesión del historial?')) {
+                var dActual = Storage.obtenerDatosUsuario();
+                dActual.historial = dActual.historial.filter(function(x) { return x.id !== btn.dataset.sesId; });
+                Storage.guardarDatosUsuario(dActual);
+                renderizarPestanaProgreso();
+              }
+            });
+          })(dels[ds]);
+        }
+      }
+    }
+  }
+
+  // ===========================================================================
+  // PESTAÑA Y MODALES DE PERFILES MULTI-USUARIO
+  // ===========================================================================
+  function renderizarPestanaPerfiles() {
+    var cont = $('profilesListContainer');
+    if (!cont) return;
+    var perfiles = Storage.obtenerPerfiles();
+    var activo = Storage.obtenerPerfilActivo();
+
+    var html = '';
+    for (var i = 0; i < perfiles.length; i++) {
+      var p = perfiles[i];
+      var esActivo = p.id === activo.id;
+      var datosP = Storage.obtenerDatosUsuario(p.id);
+      var nRutinas = datosP.rutinas.length;
+      var nSesiones = datosP.historial.length;
+
+      html += '<div class="profile-row-card' + (esActivo ? ' active' : '') + '">';
+      html += '  <div style="display:flex; align-items:center; gap:10px;">';
+      html += '    <span style="font-size:26px;">' + (p.avatar || '🏋️') + '</span>';
+      html += '    <div>';
+      html += '      <strong>' + escaparHTML(p.nombre) + '</strong> ' + (esActivo ? '<span class="badge-gold">Activo</span>' : '');
+      html += '      <div style="font-size:11px; color:var(--text-dim);">' + nRutinas + ' rutinas · ' + nSesiones + ' sesiones' + (p.objetivo ? ' · ' + escaparHTML(p.objetivo) : '') + '</div>';
+      html += '    </div>';
+      html += '  </div>';
+      html += '  <div style="display:flex; gap:6px;">';
+      if (!esActivo) html += '<button class="btn-primary-sm btn-use-profile" data-id="' + p.id + '">Usar</button>';
+      html += '    <button class="btn-secondary-sm btn-edit-profile" data-id="' + p.id + '">✏️</button>';
+      if (perfiles.length > 1) html += '<button class="btn-secondary-sm btn-del-profile" data-id="' + p.id + '" style="color:#f87171;">🗑️</button>';
+      html += '  </div>';
+      html += '</div>';
+    }
+    cont.innerHTML = html;
+
+    var uses = cont.querySelectorAll('.btn-use-profile');
+    for (var u = 0; u < uses.length; u++) {
+      (function(b) {
+        b.addEventListener('click', function() {
+          Storage.cambiarPerfilActivo(b.dataset.id);
+          refrescarTodaLaApp();
+          mostrarToast('Cambiado a perfil: ' + Storage.obtenerPerfilActivo().nombre);
+        });
+      })(uses[u]);
+    }
+    var edits = cont.querySelectorAll('.btn-edit-profile');
+    for (var e = 0; e < edits.length; e++) {
+      (function(b) {
+        b.addEventListener('click', function() { abrirModalPerfil(b.dataset.id); });
+      })(edits[e]);
+    }
+    var dels = cont.querySelectorAll('.btn-del-profile');
+    for (var d = 0; d < dels.length; d++) {
+      (function(b) {
+        b.addEventListener('click', function() {
+          if (confirm('¿Seguro que deseas eliminar este perfil y todos sus entrenamientos?')) {
+            Storage.eliminarPerfil(b.dataset.id);
+            refrescarTodaLaApp();
+            mostrarToast('Perfil eliminado');
+          }
+        });
+      })(dels[d]);
+    }
+  }
+
+  function abrirModalPerfil(perfilId) {
+    editandoPerfilId = perfilId || null;
+    var avOpts = document.querySelectorAll('#profileAvatarPicker .avatar-opt');
+    var avatarActual = '🏋️';
+
+    if (editandoPerfilId) {
+      var perfiles = Storage.obtenerPerfiles();
+      var p = perfiles.filter(function(x) { return x.id === editandoPerfilId; })[0];
+      $('profileModalTitle').textContent = 'Editar Perfil';
+      $('profileNameInput').value = p ? p.nombre : '';
+      $('profileGoalInput').value = p ? (p.objetivo || '') : '';
+      $('profileInitialWeightWrap').style.display = 'none';
+      avatarActual = (p && p.avatar) ? p.avatar : '🏋️';
+    } else {
+      $('profileModalTitle').textContent = 'Nuevo Usuario / Atleta';
+      $('profileNameInput').value = '';
+      $('profileGoalInput').value = '';
+      $('profileWeightInput').value = '';
+      $('profileInitialWeightWrap').style.display = 'block';
+    }
+
+    for (var i = 0; i < avOpts.length; i++) {
+      avOpts[i].classList.toggle('active', avOpts[i].dataset.avatar === avatarActual);
+    }
+    $('profileModal').classList.add('open');
+  }
+
+  function abrirSelectorRapidoPerfil() {
+    var cont = $('quickProfileSwitcherList');
+    var perfiles = Storage.obtenerPerfiles();
+    var activo = Storage.obtenerPerfilActivo();
+    var html = '';
+
+    for (var i = 0; i < perfiles.length; i++) {
+      var p = perfiles[i];
+      var esAct = p.id === activo.id;
+      html += '<div class="profile-row-card' + (esAct ? ' active' : '') + '" style="margin-bottom:8px; cursor:pointer;" data-id="' + p.id + '">';
+      html += '  <div style="display:flex; align-items:center; gap:10px;"><span style="font-size:22px;">' + (p.avatar || '🏋️') + '</span><strong>' + escaparHTML(p.nombre) + '</strong></div>';
+      html += esAct ? '<span class="badge-gold">Actual</span>' : '<span style="font-size:12px; color:var(--accent-light);">Cambiar ➔</span>';
+      html += '</div>';
+    }
+    cont.innerHTML = html;
+
+    var rows = cont.querySelectorAll('.profile-row-card');
+    for (var r = 0; r < rows.length; r++) {
+      (function(row) {
+        row.addEventListener('click', function() {
+          if (entrenoActivo && !confirm('Tienes un entrenamiento en curso. ¿Cambiar de perfil y pausar/salir de la sesión actual?')) return;
+          if (entrenoActivo) cerrarVistaEntrenoActivo();
+          Storage.cambiarPerfilActivo(row.dataset.id);
+          $('quickProfileSwitcherModal').classList.remove('open');
+          refrescarTodaLaApp();
+          mostrarToast('Perfil activo: ' + Storage.obtenerPerfilActivo().nombre);
+        });
+      })(rows[r]);
+    }
+    $('quickProfileSwitcherModal').classList.add('open');
+  }
+
+  // ===========================================================================
+  // MODALES DE VÍDEO MINIMALISTA, HISTORIAL RÁPIDO, DISCOS, PDF Y PLANTILLAS
+  // ===========================================================================
+  function abrirModalVideo(exIdOrDbId, exNombre) {
+    var match = DB.buscar(exIdOrDbId || exNombre);
+    $('videoModalTitle').textContent = exNombre || (match ? match.nombre : 'Técnica del Ejercicio');
+
+    var driveId = (match && match.estado !== 'rehacer' && match.driveId) ? match.driveId : '';
+    var ytId = (match && match.youtubeId) ? match.youtubeId : 'eGo4IYlbE5g';
+    videoActual = { driveId: driveId, youtubeId: ytId, fuente: driveId ? 'drive' : 'youtube' };
+
+    var btnSwitch = $('btnVideoSwitchSource');
+    var btnExt = $('btnVideoExternalLink');
+    if (btnSwitch) btnSwitch.style.display = driveId ? 'inline-block' : 'none';
+    if (btnExt && match && match.driveUrl) {
+      btnExt.href = match.driveUrl;
+      btnExt.style.display = 'inline-block';
+    } else if (btnExt) {
+      btnExt.style.display = 'none';
+    }
+
+    cargarFuenteVideo(videoActual.fuente);
+    $('videoModal').classList.add('open');
+  }
+
+  function cargarFuenteVideo(fuente) {
+    var vid = $('videoNativePlayer');
+    var ifr = $('videoIframe');
+    if (fuente === 'drive' && videoActual.driveId) {
+      vid.style.display = 'block';
+      ifr.style.display = 'none';
+      ifr.src = '';
+      vid.src = 'https://drive.usercontent.google.com/download?id=' + videoActual.driveId + '&export=download';
+      vid.onerror = function() { cargarFuenteVideo('youtube'); };
+      try { vid.play().catch(function() {}); } catch (e) {}
+      if ($('btnVideoSwitchSource')) $('btnVideoSwitchSource').textContent = 'Ver en YouTube';
+    } else {
+      vid.pause(); vid.src = ''; vid.style.display = 'none';
+      ifr.style.display = 'block';
+      ifr.src = 'https://www.youtube-nocookie.com/embed/' + (videoActual.youtubeId || 'eGo4IYlbE5g') + '?autoplay=1&controls=0&rel=0&playsinline=1&loop=1&playlist=' + (videoActual.youtubeId || 'eGo4IYlbE5g');
+      if ($('btnVideoSwitchSource')) $('btnVideoSwitchSource').textContent = 'Ver vídeo original';
+    }
+    videoActual.fuente = fuente;
+  }
+
+  function cerrarModalVideo() {
+    var vid = $('videoNativePlayer');
+    var ifr = $('videoIframe');
+    if (vid) { vid.pause(); vid.src = ''; }
+    if (ifr) ifr.src = '';
+    $('videoModal').classList.remove('open');
+  }
+
+  function abrirModalHistorialEjercicio(exId, exNombre) {
+    $('exHistoryTitle').textContent = exNombre;
+    var body = $('exHistoryBody');
+    var datos = Storage.obtenerDatosUsuario();
+    var hist = datos.historial || [];
+    var normNom = DB.normalizar(exNombre);
+    var html = '';
+    var encontrados = 0;
+
+    for (var i = 0; i < hist.length; i++) {
+      var ses = hist[i];
+      var exs = ses.ejercicios || [];
+      for (var e = 0; e < exs.length; e++) {
+        var ex = exs[e];
+        if (ex.dbId === exId || ex.id === exId || DB.normalizar(ex.nombre) === normNom) {
+          var validas = (ex.series || []).filter(function(s) { return s.completada && s.peso && s.repeticiones; });
+          if (validas.length > 0) {
+            encontrados++;
+            var fStr = new Date(ses.fecha).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
+            html += '<div class="history-item-card">';
+            html += '  <div style="font-size:12px; font-weight:800; color:var(--accent-light); margin-bottom:6px;">📅 ' + fStr + ' · ' + escaparHTML(ses.diaTitulo || '') + '</div>';
+            for (var s = 0; s < validas.length; s++) {
+              var sr = validas[s];
+              var est1rm = Math.round(parseFloat(sr.peso) * (1 + parseInt(sr.repeticiones, 10) / 30) * 10) / 10;
+              html += '<div style="display:flex; justify-content:space-between; font-size:12px; padding:3px 0;"><span>Serie ' + (s + 1) + ': <strong>' + sr.peso + ' kg × ' + sr.repeticiones + '</strong></span><span style="color:var(--text-dim);">1RM: ' + est1rm + ' kg</span></div>';
+            }
+            html += '</div>';
+            break;
+          }
+        }
+      }
+      if (encontrados >= 6) break;
+    }
+
+    body.innerHTML = encontrados > 0 ? html : '<p class="helper-text" style="text-align:center; padding:20px;">Este perfil todavía no tiene marcas guardadas para este ejercicio.</p>';
+    $('exHistoryModal').classList.add('open');
+  }
+
+  function calcularDesgloseDiscos(pesoTotal, pesoBarra) {
+    var porLado = Math.max(0, (pesoTotal - pesoBarra) / 2);
+    var discos = [25, 20, 15, 10, 5, 2.5, 1.25];
+    var rest = porLado;
+    var res = [];
+    for (var i = 0; i < discos.length; i++) {
+      if (rest >= discos[i]) {
+        var cant = Math.floor(rest / discos[i]);
+        res.push({ peso: discos[i], cant: cant });
+        rest = Math.round((rest - cant * discos[i]) * 100) / 100;
+      }
+    }
+    return { porLado: porLado, discos: res };
+  }
+
+  function abrirCalculadoraDiscosRapida(peso) {
+    pesoDiscosRapido = Math.max(20, Math.round((parseFloat(peso) || 60) / 2.5) * 2.5);
+    actualizarModalDiscosRapida();
+    $('quickPlateModal').classList.add('open');
+  }
+
+  function actualizarModalDiscosRapida() {
+    $('quickPlateWeightDisplay').textContent = pesoDiscosRapido;
+    var info = calcularDesgloseDiscos(pesoDiscosRapido, 20);
+    $('quickPlateSideInfo').textContent = 'Barra olímpica de 20 kg · ' + info.porLado + ' kg por cada lado';
+    if (info.discos.length === 0) {
+      $('quickPlateChipsContainer').innerHTML = '<span style="font-size:12px; color:var(--text-dim);">Solo la barra vacía (20 kg)</span>';
+    } else {
+      $('quickPlateChipsContainer').innerHTML = info.discos.map(function(d) {
+        return '<span class="quick-plate-chip">' + d.cant + ' × ' + d.peso + ' kg</span>';
+      }).join('');
+    }
+  }
+
+  function actualizarTodasUtilidades() {
+    // 1. Discos
+    var wTot = parseFloat($('calcTargetWeight').value) || 0;
+    var wBar = parseFloat($('calcBarWeight').value) || 0;
+    var info = calcularDesgloseDiscos(wTot, wBar);
+    $('calcPlatesResult').innerHTML = '<div style="font-size:13px; margin-bottom:8px;">Carga por cada lado: <strong style="color:var(--accent-light);">' + info.porLado + ' kg</strong></div>' +
+      '<div style="display:flex; flex-wrap:wrap; gap:6px;">' +
+      (info.discos.length > 0 ? info.discos.map(function(d) { return '<span class="quick-plate-chip">' + d.cant + ' × ' + d.peso + ' kg</span>'; }).join('') : '<span style="font-size:12px; color:var(--text-dim);">Sin discos adicionales</span>') +
+      '</div>';
+
+    // 2. 1RM
+    var w1 = parseFloat($('onermWeightInput').value) || 0;
+    var r1 = parseInt($('onermRepsInput').value, 10) || 1;
+    var rm = r1 === 1 ? w1 : Math.round(w1 * (1 + r1 / 30) * 10) / 10;
+    var pcts = [95, 90, 85, 80, 75, 70];
+    $('onermResultBox').innerHTML = '<div style="font-size:14px; margin-bottom:8px;">1RM Estimado: <strong style="font-size:20px; color:var(--accent-light);">' + rm + ' kg</strong></div>' +
+      '<div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; font-size:12px;">' +
+      pcts.map(function(p) { return '<div style="background:rgba(255,255,255,0.03); padding:6px; border-radius:6px; text-align:center;"><strong>' + p + '%</strong><br>' + (Math.round((rm * p / 100) / 2.5) * 2.5) + ' kg</div>'; }).join('') +
+      '</div>';
+
+    // 3. Descarga -20%
+    var top = parseFloat($('topSetInput').value) || 0;
+    var desc = Math.round((top * 0.8) / 2.5) * 2.5;
+    $('backOffResultBox').innerHTML = '<div style="font-size:13px;">Peso recomendado serie descarga (−20 %): <strong style="font-size:18px; color:var(--accent-light);">' + desc + ' kg</strong></div>';
+  }
+
+  function abrirModalPlantillas() {
+    var cont = $('templatesListContainer');
+    var tpls = DB.plantillas || [];
+    var html = '';
+    for (var i = 0; i < tpls.length; i++) {
+      var t = tpls[i];
+      html += '<div class="routine-item-card" style="margin-bottom:10px;">';
+      html += '  <div class="routine-card-title">' + escaparHTML(t.nombre) + '</div>';
+      html += '  <div class="routine-card-meta" style="margin:4px 0 8px;">' + escaparHTML(t.nivel) + ' · ' + escaparHTML(t.descripcion) + '</div>';
+      html += '  <button class="btn-primary-sm btn-use-tpl" data-idx="' + i + '">Usar esta Plantilla</button>';
+      html += '</div>';
+    }
+    cont.innerHTML = html;
+
+    var btns = cont.querySelectorAll('.btn-use-tpl');
+    for (var b = 0; b < btns.length; b++) {
+      (function(btn) {
+        btn.addEventListener('click', function() {
+          var tpl = JSON.parse(JSON.stringify(tpls[parseInt(btn.dataset.idx, 10)]));
+          $('templatesModal').classList.remove('open');
+          abrirConstructorRutina({ id: null, titulo: tpl.nombre, descripcion: tpl.descripcion, dias: tpl.dias });
+        });
+      })(btns[b]);
+    }
+    $('templatesModal').classList.add('open');
+  }
+
+  async function procesarArchivoPDF(archivo) {
+    if (!archivo || !archivo.name.toLowerCase().endsWith('.pdf')) {
+      return alert('Selecciona un archivo PDF válido.');
+    }
+    $('pdfStatusBox').style.display = 'block';
+    $('pdfStatusText').textContent = 'Analizando PDF en tu navegador...';
+    try {
+      var rutina = await PdfParser.parsear(archivo);
+      $('pdfUploadModal').classList.remove('open');
+      $('pdfStatusBox').style.display = 'none';
+      abrirConstructorRutina(rutina);
+      mostrarToast('PDF procesado: revisa los días y guarda tu rutina');
+    } catch (err) {
+      $('pdfStatusText').textContent = 'Error: ' + err.message;
+    }
+  }
+
+  async function abrirModalEnlaceMagico(rutinaId) {
+    try {
+      var url = await Storage.generarEnlaceMagico(rutinaId);
+      var r = Storage.obtenerRutinaPorId(rutinaId);
+      var msg = '¡Hola! Te comparto la rutina "' + r.titulo + '" para EntrenoPro. Toca este enlace desde tu móvil para cargarla en tu perfil:\n\n' + url;
+      $('magicLinkPreviewText').value = msg;
+      $('btnShareWhatsApp').href = 'https://wa.me/?text=' + encodeURIComponent(msg);
+      $('magicLinkModal').classList.add('open');
+    } catch (err) {
+      alert('No se pudo generar el enlace: ' + err.message);
+    }
+  }
+
+  function descargarArchivoJSON(obj, nombreArchivo) {
+    var blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = nombreArchivo;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function lanzarConfeti() {
+    var canvas = $('confettiCanvas');
+    if (!canvas) return;
+    var ctx = canvas.getContext('2d');
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    var pzas = [];
+    var cols = ['#f59e0b', '#fbbf24', '#22c55e', '#38bdf8', '#ffffff'];
+    for (var i = 0; i < 65; i++) {
+      pzas.push({
+        x: Math.random() * canvas.width,
+        y: -20 - Math.random() * 120,
+        vx: (Math.random() - 0.5) * 5,
+        vy: 3 + Math.random() * 5,
+        size: 5 + Math.random() * 5,
+        color: cols[i % cols.length]
+      });
+    }
+    var frames = 0;
+    function step() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (var i = 0; i < pzas.length; i++) {
+        var p = pzas[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x, p.y, p.size, p.size * 0.6);
+      }
+      frames++;
+      if (frames < 95) requestAnimationFrame(step);
+      else ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+    requestAnimationFrame(step);
+  }
+
+  // ===========================================================================
+  // INICIALIZACIÓN DE EVENTOS
+  // ===========================================================================
+  async function iniciarAplicacion() {
+    // Verificar si llegó una rutina por Enlace Mágico (#r=...)
+    var importada = await Storage.procesarEnlaceMagicoEnHash();
+    if (importada) {
+      mostrarToast('¡Rutina "' + importada.titulo + '" cargada en tu perfil!');
+    }
+
+    refrescarTodaLaApp();
+    actualizarTodasUtilidades();
+
+    // Navegación inferior
+    var navBtns = document.querySelectorAll('.nav-btn');
+    for (var n = 0; n < navBtns.length; n++) {
+      (function(btn) {
+        btn.addEventListener('click', function() { cambiarPestana(btn.dataset.tab); });
+      })(navBtns[n]);
+    }
+
+    // Cabecera
+    escuchar($('headerProfileSwitchBtn'), 'click', abrirSelectorRapidoPerfil);
+    escuchar($('plateCalcQuickBtn'), 'click', function() { abrirCalculadoraDiscosRapida(60); });
+    escuchar($('soundToggleBtn'), 'click', function() {
+      var d = Storage.obtenerDatosUsuario();
+      d.ajustes.sonidoActivado = !d.ajustes.sonidoActivado;
+      Storage.guardarDatosUsuario(d);
+      refrescarTodaLaApp();
+      mostrarToast(d.ajustes.sonidoActivado ? 'Sonido activado' : 'Sonido silenciado');
+    });
+    escuchar($('wakeLockBtn'), 'click', function() {
+      if (!('wakeLock' in navigator)) return mostrarToast('Tu navegador no soporta bloqueo de pantalla');
+      if (bloqueoPantalla) {
+        bloqueoPantalla.release(); bloqueoPantalla = null; $('wakeLockBtn').classList.remove('active');
+        mostrarToast('Bloqueo de pantalla desactivado');
+      } else {
+        navigator.wakeLock.request('screen').then(function(s) {
+          bloqueoPantalla = s; $('wakeLockBtn').classList.add('active');
+          mostrarToast('Pantalla siempre encendida activada');
+        }).catch(function() {});
+      }
+    });
+
+    // Lobby Entrenar
+    escuchar($('btnStartEmptyWorkout'), 'click', iniciarEntrenamientoLibre);
+    escuchar($('btnNewRoutineBuilder'), 'click', function() { abrirConstructorRutina(null); });
+    escuchar($('btnImportPdfRoutine'), 'click', function() { $('pdfUploadModal').classList.add('open'); });
+    escuchar($('btnOpenTemplates'), 'click', abrirModalPlantillas);
+    escuchar($('btnImportJsonRoutine'), 'click', function() { $('importRoutineJsonInput').click(); });
+    escuchar($('importRoutineJsonInput'), 'change', function(e) {
+      var f = e.target.files[0]; if (!f) return;
+      var rd = new FileReader();
+      rd.onload = function(ev) {
+        try {
+          var obj = JSON.parse(ev.target.result);
+          if (!obj || !Array.isArray(obj.dias)) throw new Error('Formato de rutina inválido');
+          obj.id = null; // crear como nueva copia en este perfil
+          var g = Storage.guardarRutina(obj);
+          Storage.establecerRutinaActiva(g.id);
+          renderizarLobbyRutinas();
+          mostrarToast('Rutina importada: ' + g.titulo);
+        } catch (err) { alert('Archivo no válido: ' + err.message); }
+      };
+      rd.readAsText(f);
+      e.target.value = '';
+    });
+
+    // Sesión Activa
+    escuchar($('btnCancelActiveWorkout'), 'click', function() {
+      if (confirm('¿Cancelar y descartar este entrenamiento?')) cerrarVistaEntrenoActivo();
+    });
+    escuchar($('btnFinishActiveWorkout'), 'click', finalizarEntrenamiento);
+    escuchar($('btnAddExerciseInSession'), 'click', function() { abrirBuscadorEjercicios('sesion', 0); });
+
+    // Cronómetro Descanso
+    escuchar($('timerSub15Btn'), 'click', function() {
+      if (!cronoDescanso.activo) return;
+      cronoDescanso.restante = Math.max(1, cronoDescanso.restante - 15);
+      iniciarCronometroDescanso(cronoDescanso.restante);
+    });
+    escuchar($('timerAdd15Btn'), 'click', function() {
+      if (!cronoDescanso.activo) return;
+      iniciarCronometroDescanso(cronoDescanso.restante + 15);
+    });
+    escuchar($('timerSkipBtn'), 'click', function() {
+      detenerCronometroDescanso();
+      if ($('restTimerBar')) $('restTimerBar').classList.remove('visible');
+    });
+
+    // Smart Gym Keypad
+    escuchar($('closeKeypadBtn'), 'click', cerrarTecladoGym);
+    escuchar($('gymKeypadBackdrop'), 'click', cerrarTecladoGym);
+    escuchar($('keypadTabWeight'), 'click', function() { seleccionarCampoKeypad('peso'); });
+    escuchar($('keypadTabReps'), 'click', function() { seleccionarCampoKeypad('reps'); });
+    escuchar($('keypadCopyPrevBtn'), 'click', function() {
+      if (keypadActivo.exIdx !== null) copiarMarcaAnterior(keypadActivo.exIdx, keypadActivo.sIdx);
+    });
+    escuchar($('keypadNextFieldBtn'), 'click', function() {
+      if (keypadActivo.campo === 'peso') seleccionarCampoKeypad('reps');
+      else cerrarTecladoGym();
+    });
+    escuchar($('keypadDoneSetBtn'), 'click', function() {
+      if (keypadActivo.exIdx !== null) {
+        var exIdx = keypadActivo.exIdx, sIdx = keypadActivo.sIdx;
+        if (!entrenoActivo.ejercicios[exIdx].series[sIdx].completada) alternarSerieCompletada(exIdx, sIdx);
+        cerrarTecladoGym();
+      }
+    });
+    escuchar($('keypadQuickPlateBtn'), 'click', function() {
+      var s = keypadActivo.exIdx !== null ? entrenoActivo.ejercicios[keypadActivo.exIdx].series[keypadActivo.sIdx] : null;
+      abrirCalculadoraDiscosRapida(s && s.peso ? parseFloat(s.peso) : 60);
+    });
+
+    var numKeys = document.querySelectorAll('.numpad-key');
+    for (var nk = 0; nk < numKeys.length; nk++) {
+      (function(b) { b.addEventListener('click', function() { presionarTeclaKeypad(b.dataset.key); }); })(numKeys[nk]);
+    }
+    var wSteps = document.querySelectorAll('#keypadWeightSteppers .keypad-step-btn');
+    for (var ws = 0; ws < wSteps.length; ws++) {
+      (function(b) { b.addEventListener('click', function() { aplicarDeltaPesoKeypad(parseFloat(b.dataset.delta)); }); })(wSteps[ws]);
+    }
+    var rSteps = document.querySelectorAll('#keypadRepsSteppers .keypad-step-btn');
+    for (var rs = 0; rs < rSteps.length; rs++) {
+      (function(b) { b.addEventListener('click', function() { aplicarRepsKeypad(null, parseInt(b.dataset.repDelta, 10)); }); })(rSteps[rs]);
+    }
+    var rPresets = document.querySelectorAll('#keypadRepsSteppers .keypad-preset-rep');
+    for (var rp = 0; rp < rPresets.length; rp++) {
+      (function(b) { b.addEventListener('click', function() { aplicarRepsKeypad(parseInt(b.dataset.repSet, 10), 0); }); })(rPresets[rp]);
+    }
+
+    // Constructor Visual
+    escuchar($('closeBuilderModalBtn'), 'click', cerrarConstructorRutina);
+    escuchar($('btnCancelBuilder'), 'click', cerrarConstructorRutina);
+    escuchar($('btnSaveBuilder'), 'click', guardarRutinaDesdeConstructor);
+    escuchar($('btnBuilderAddDay'), 'click', function() {
+      if (!rutinaEnConstruccion) return;
+      var n = rutinaEnConstruccion.dias.length + 1;
+      rutinaEnConstruccion.dias.push({ id: 'D' + n, numero: n, titulo: 'DÍA ' + n, nombre: 'Día ' + n, ejercicios: [] });
+      renderizarDiasConstructor();
+    });
+
+    // Picker de Ejercicios
+    escuchar($('closeExercisePickerBtn'), 'click', function() { $('exercisePickerModal').classList.remove('open'); });
+    escuchar($('btnPickerCloseFooter'), 'click', function() { $('exercisePickerModal').classList.remove('open'); });
+    escuchar($('pickerSearchInput'), 'input', renderizarResultadosPicker);
+    escuchar($('pickerGroupSelect'), 'change', renderizarResultadosPicker);
+    escuchar($('btnPickerCreateCustom'), 'click', function() {
+      $('customExNameInput').value = '';
+      $('customExVideoInput').value = '';
+      $('customExerciseModal').classList.add('open');
+    });
+
+    // Crear Ejercicio Personalizado
+    escuchar($('btnOpenNewCustomExercise'), 'click', function() {
+      $('customExNameInput').value = '';
+      $('customExVideoInput').value = '';
+      $('customExerciseModal').classList.add('open');
+    });
+    escuchar($('closeCustomExerciseBtn'), 'click', function() { $('customExerciseModal').classList.remove('open'); });
+    escuchar($('btnCancelCustomEx'), 'click', function() { $('customExerciseModal').classList.remove('open'); });
+    escuchar($('btnSaveCustomEx'), 'click', function() {
+      var nom = ($('customExNameInput').value || '').trim();
+      if (!nom) return alert('Escribe un nombre para el ejercicio.');
+      Storage.agregarEjercicioPropio({
+        nombre: nom,
+        grupo: $('customExGroupSelect').value,
+        videoUrl: $('customExVideoInput').value.trim()
+      });
+      $('customExerciseModal').classList.remove('open');
+      renderizarCatalogo();
+      if ($('exercisePickerModal').classList.contains('open')) renderizarResultadosPicker();
+      mostrarToast('Ejercicio añadido a tu biblioteca');
+    });
+
+    // PDF Upload
+    escuchar($('closePdfUploadBtn'), 'click', function() { $('pdfUploadModal').classList.remove('open'); });
+    escuchar($('pdfDropZone'), 'click', function() { $('pdfFileInput').click(); });
+    escuchar($('pdfDropZone'), 'dragover', function(e) { e.preventDefault(); $('pdfDropZone').classList.add('dragover'); });
+    escuchar($('pdfDropZone'), 'dragleave', function() { $('pdfDropZone').classList.remove('dragover'); });
+    escuchar($('pdfDropZone'), 'drop', function(e) {
+      e.preventDefault(); $('pdfDropZone').classList.remove('dragover');
+      if (e.dataTransfer.files[0]) procesarArchivoPDF(e.dataTransfer.files[0]);
+    });
+    escuchar($('pdfFileInput'), 'change', function(e) { if (e.target.files[0]) procesarArchivoPDF(e.target.files[0]); e.target.value = ''; });
+
+    // Plantillas y Enlace Mágico
+    escuchar($('closeTemplatesBtn'), 'click', function() { $('templatesModal').classList.remove('open'); });
+    escuchar($('closeMagicLinkBtn'), 'click', function() { $('magicLinkModal').classList.remove('open'); });
+    escuchar($('btnCopyMagicLink'), 'click', function() {
+      navigator.clipboard.writeText($('magicLinkPreviewText').value).then(function() {
+        mostrarToast('Enlace copiado al portapapeles');
+      }).catch(function() {});
+    });
+
+    // Vídeo, Historial, Discos rápidos, Tipo Serie
+    escuchar($('closeVideoModalBtn'), 'click', cerrarModalVideo);
+    escuchar($('btnVideoSwitchSource'), 'click', function() {
+      cargarFuenteVideo(videoActual.fuente === 'drive' ? 'youtube' : 'drive');
+    });
+    escuchar($('closeExHistoryBtn'), 'click', function() { $('exHistoryModal').classList.remove('open'); });
+    escuchar($('closeQuickPlateBtn'), 'click', function() { $('quickPlateModal').classList.remove('open'); });
+    escuchar($('btnCloseQuickPlateFooter'), 'click', function() { $('quickPlateModal').classList.remove('open'); });
+    escuchar($('btnQPMinus5'), 'click', function() { pesoDiscosRapido = Math.max(20, pesoDiscosRapido - 5); actualizarModalDiscosRapida(); });
+    escuchar($('btnQPMinus25'), 'click', function() { pesoDiscosRapido = Math.max(20, pesoDiscosRapido - 2.5); actualizarModalDiscosRapida(); });
+    escuchar($('btnQPPlus25'), 'click', function() { pesoDiscosRapido += 2.5; actualizarModalDiscosRapida(); });
+    escuchar($('btnQPPlus5'), 'click', function() { pesoDiscosRapido += 5; actualizarModalDiscosRapida(); });
+
+    escuchar($('closeSetTypePickerBtn'), 'click', function() { $('setTypePickerModal').classList.remove('open'); });
+    var tipoOpts = document.querySelectorAll('.btn-set-type-opt');
+    for (var to = 0; to < tipoOpts.length; to++) {
+      (function(b) {
+        b.addEventListener('click', function() {
+          if (setParaCambiarTipo.exIdx !== null && entrenoActivo) {
+            var sr = entrenoActivo.ejercicios[setParaCambiarTipo.exIdx].series[setParaCambiarTipo.sIdx];
+            sr.tipo = b.dataset.type;
+            sr.insignia = b.dataset.badge;
+            dibujarEjerciciosActivos();
+          }
+          $('setTypePickerModal').classList.remove('open');
+        });
+      })(tipoOpts[to]);
+    }
+
+    // Progreso, Catálogo, Utilidades
+    escuchar($('progressExerciseSelect'), 'change', function(e) {
+      Charts.renderizarGraficaProgresionEjercicio('exerciseChartContainer', e.target.value, Storage.obtenerDatosUsuario().historial);
+    });
+    escuchar($('btnAddBodyWeight'), 'click', function() {
+      var val = parseFloat($('bodyWeightInput').value);
+      if (isNaN(val) || val <= 20 || val > 350) return alert('Introduce un peso corporal válido en kg.');
+      var datos = Storage.obtenerDatosUsuario();
+      datos.pesoCorporal.push({ fecha: new Date().toISOString(), pesoKg: val });
+      Storage.guardarDatosUsuario(datos);
+      $('bodyWeightInput').value = '';
+      renderizarPestanaProgreso();
+      mostrarToast('Peso corporal guardado: ' + val + ' kg');
+    });
+    escuchar($('catalogSearchInput'), 'input', renderizarCatalogo);
+    escuchar($('catalogGroupSelect'), 'change', renderizarCatalogo);
+    escuchar($('calcTargetWeight'), 'input', actualizarTodasUtilidades);
+    escuchar($('calcBarWeight'), 'change', actualizarTodasUtilidades);
+    escuchar($('onermWeightInput'), 'input', actualizarTodasUtilidades);
+    escuchar($('onermRepsInput'), 'input', actualizarTodasUtilidades);
+    escuchar($('topSetInput'), 'input', actualizarTodasUtilidades);
+
+    // Perfiles y Copias de Seguridad
+    escuchar($('closeQuickProfileSwitcherBtn'), 'click', function() { $('quickProfileSwitcherModal').classList.remove('open'); });
+    escuchar($('btnQuickNewProfile'), 'click', function() {
+      $('quickProfileSwitcherModal').classList.remove('open');
+      abrirModalPerfil(null);
+    });
+    escuchar($('btnOpenCreateProfile'), 'click', function() { abrirModalPerfil(null); });
+    escuchar($('closeProfileModalBtn'), 'click', function() { $('profileModal').classList.remove('open'); });
+    escuchar($('btnCancelProfileModal'), 'click', function() { $('profileModal').classList.remove('open'); });
+    var avBtns = document.querySelectorAll('#profileAvatarPicker .avatar-opt');
+    for (var av = 0; av < avBtns.length; av++) {
+      (function(b) {
+        b.addEventListener('click', function() {
+          for (var k = 0; k < avBtns.length; k++) avBtns[k].classList.remove('active');
+          b.classList.add('active');
+        });
+      })(avBtns[av]);
+    }
+    escuchar($('btnSaveProfileModal'), 'click', function() {
+      var nom = ($('profileNameInput').value || '').trim();
+      if (!nom) return alert('Introduce un nombre para el perfil.');
+      var avAct = document.querySelector('#profileAvatarPicker .avatar-opt.active');
+      var avatar = avAct ? avAct.dataset.avatar : '🏋️';
+      var obj = ($('profileGoalInput').value || '').trim();
+
+      if (editandoPerfilId) {
+        Storage.actualizarPerfil(editandoPerfilId, { nombre: nom, avatar: avatar, objetivo: obj });
+        mostrarToast('Perfil actualizado');
+      } else {
+        Storage.crearPerfil({ nombre: nom, avatar: avatar, objetivo: obj, pesoInicialKg: $('profileWeightInput').value });
+        mostrarToast('Perfil "' + nom + '" creado y activado');
+      }
+      $('profileModal').classList.remove('open');
+      refrescarTodaLaApp();
+    });
+
+    // Ajustes
+    escuchar($('settingGymKeypad'), 'change', function(e) {
+      var d = Storage.obtenerDatosUsuario(); d.ajustes.tecladoTactilGym = e.target.checked; Storage.guardarDatosUsuario(d);
+    });
+    escuchar($('settingSound'), 'change', function(e) {
+      var d = Storage.obtenerDatosUsuario(); d.ajustes.sonidoActivado = e.target.checked; Storage.guardarDatosUsuario(d); refrescarTodaLaApp();
+    });
+    escuchar($('settingVibrate'), 'change', function(e) {
+      var d = Storage.obtenerDatosUsuario(); d.ajustes.vibracionActivada = e.target.checked; Storage.guardarDatosUsuario(d);
+    });
+    escuchar($('settingDefaultRest'), 'change', function(e) {
+      var d = Storage.obtenerDatosUsuario(); d.ajustes.descansoDefectoSegs = Math.max(15, parseInt(e.target.value, 10) || 90); Storage.guardarDatosUsuario(d);
+    });
+
+    // Exportar / Importar Perfiles y Global
+    escuchar($('btnExportActiveProfile'), 'click', function() {
+      var paq = Storage.exportarPerfilActual();
+      var nom = paq.perfil.nombre.replace(/[^a-z0-9]/gi, '_').toLowerCase();
+      descargarArchivoJSON(paq, 'entrenopro_perfil_' + nom + '.json');
+    });
+    escuchar($('btnImportProfileFile'), 'click', function() { $('importProfileFileInput').click(); });
+    escuchar($('importProfileFileInput'), 'change', function(e) {
+      var f = e.target.files[0]; if (!f) return;
+      var rd = new FileReader();
+      rd.onload = function(ev) {
+        try {
+          var paq = JSON.parse(ev.target.result);
+          var nuevo = Storage.importarPerfilComoNuevoOActualizar(paq, false);
+          refrescarTodaLaApp();
+          mostrarToast('Perfil importado: ' + nuevo.nombre);
+        } catch (err) { alert('Error importando perfil: ' + err.message); }
+      };
+      rd.readAsText(f);
+      e.target.value = '';
+    });
+    escuchar($('btnExportGlobalBackup'), 'click', function() {
+      descargarArchivoJSON(Storage.exportarTodoElSistema(), 'entrenopro_copia_global_' + new Date().toISOString().split('T')[0] + '.json');
+    });
+    escuchar($('btnImportGlobalBackup'), 'click', function() { $('importGlobalBackupInput').click(); });
+    escuchar($('importGlobalBackupInput'), 'change', function(e) {
+      var f = e.target.files[0]; if (!f) return;
+      var rd = new FileReader();
+      rd.onload = function(ev) {
+        try {
+          Storage.importarTodoElSistema(JSON.parse(ev.target.result));
+          refrescarTodaLaApp();
+          mostrarToast('Copia global restaurada correctamente');
+        } catch (err) { alert('Archivo global no válido: ' + err.message); }
+      };
+      rd.readAsText(f);
+      e.target.value = '';
+    });
+
+    // Registrar Service Worker PWA
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js?v=1').catch(function() {});
+    }
+    window.addEventListener('beforeinstallprompt', function(e) {
+      e.preventDefault(); peticionPWA = e;
+      if ($('pwaBanner')) $('pwaBanner').classList.add('show');
+    });
+    escuchar($('pwaInstallBtn'), 'click', function() {
+      if (peticionPWA) {
+        peticionPWA.prompt();
+        peticionPWA.userChoice.then(function() { peticionPWA = null; $('pwaBanner').classList.remove('show'); });
+      }
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', iniciarAplicacion);
+  } else {
+    iniciarAplicacion();
+  }
+
+})();

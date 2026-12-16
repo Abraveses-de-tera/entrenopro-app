@@ -1,0 +1,220 @@
+// =============================================================================
+// ENTRENOPRO · MOTOR DE ANALÍTICAS Y GRÁFICAS SVG (v1.0)
+// Inspirado en openGym / Hevy: Volumen por Grupo Muscular, Progresión 1RM y Peso
+// 100% nativo sin librerías pesadas externas
+// =============================================================================
+
+(function(global) {
+  'use strict';
+
+  var GRUPOS_PRINCIPALES = ['Pecho', 'Espalda', 'Pierna', 'Hombro', 'Bíceps', 'Tríceps', 'Abdomen'];
+
+  // Calcular series efectivas de los últimos 7 días por grupo muscular
+  function calcularVolumenSemanalPorGrupo(historial) {
+    var conteo = {};
+    for (var g = 0; g < GRUPOS_PRINCIPALES.length; g++) {
+      conteo[GRUPOS_PRINCIPALES[g]] = 0;
+    }
+
+    var hace7Dias = Date.now() - (7 * 24 * 60 * 60 * 1000);
+    if (!Array.isArray(historial)) return conteo;
+
+    for (var i = 0; i < historial.length; i++) {
+      var ses = historial[i];
+      if (!ses.fecha || new Date(ses.fecha).getTime() < hace7Dias) continue;
+      if (!Array.isArray(ses.ejercicios)) continue;
+
+      for (var e = 0; e < ses.ejercicios.length; e++) {
+        var ex = ses.ejercicios[e];
+        var infoBD = global.ENTRENO_DB ? global.ENTRENO_DB.buscar(ex.dbId || ex.id || ex.nombre) : null;
+        var grupoBruto = (infoBD && infoBD.grupo) ? infoBD.grupo : (ex.grupo || 'Otro');
+        var grupoBase = grupoBruto.split(' ')[0];
+
+        // Normalizar subgrupos menores
+        if (grupoBase === 'Trapecio') grupoBase = 'Espalda';
+        if (grupoBase === 'Antebrazo') grupoBase = 'Bíceps';
+
+        var seriesValidas = 0;
+        if (Array.isArray(ex.series)) {
+          for (var s = 0; s < ex.series.length; s++) {
+            var sr = ex.series[s];
+            if (sr.completada && sr.tipo !== 'calentamiento' && sr.tipo !== 'warmup') {
+              seriesValidas++;
+            }
+          }
+        }
+
+        if (conteo[grupoBase] !== undefined) {
+          conteo[grupoBase] += seriesValidas;
+        }
+      }
+    }
+
+    return conteo;
+  }
+
+  function renderizarVolumenMuscular(contenedorId, historial) {
+    var cont = document.getElementById(contenedorId);
+    if (!cont) return;
+
+    var datos = calcularVolumenSemanalPorGrupo(historial);
+    var maxSeries = 12;
+    var keys = Object.keys(datos);
+    for (var k = 0; k < keys.length; k++) {
+      if (datos[keys[k]] > maxSeries) maxSeries = datos[keys[k]];
+    }
+
+    var html = '<div class="muscle-volume-grid">';
+    for (var i = 0; i < keys.length; i++) {
+      var grp = keys[i];
+      var val = datos[grp];
+      var pct = Math.min(100, Math.round((val / maxSeries) * 100));
+      var estadoColor = val >= 10 ? '#22c55e' : (val >= 4 ? '#f59e0b' : '#64748b');
+
+      html += '<div class="muscle-bar-row">';
+      html += '  <div class="muscle-bar-label"><span>' + grp + '</span><strong>' + val + ' series</strong></div>';
+      html += '  <div class="muscle-bar-track"><div class="muscle-bar-fill" style="width:' + pct + '%; background:' + estadoColor + ';"></div></div>';
+      html += '</div>';
+    }
+    html += '</div>';
+    cont.innerHTML = html;
+  }
+
+  // Extraer serie temporal de 1RM estimado y peso máximo para un ejercicio
+  function renderizarGraficaProgresionEjercicio(contenedorId, exIdOrName, historial) {
+    var cont = document.getElementById(contenedorId);
+    if (!cont) return;
+
+    if (!exIdOrName || !Array.isArray(historial) || historial.length === 0) {
+      cont.innerHTML = '<div class="chart-empty-state">Registra sesiones con este ejercicio para ver tu gráfica de progresión de fuerza (1RM).</div>';
+      return;
+    }
+
+    var puntos = [];
+    var normTarget = global.ENTRENO_DB ? global.ENTRENO_DB.normalizar(exIdOrName) : exIdOrName.toLowerCase();
+
+    for (var i = historial.length - 1; i >= 0; i--) {
+      var ses = historial[i];
+      if (!Array.isArray(ses.ejercicios)) continue;
+
+      for (var e = 0; e < ses.ejercicios.length; e++) {
+        var ex = ses.ejercicios[e];
+        var coincide = (ex.dbId === exIdOrName) || (ex.id === exIdOrName) ||
+          (global.ENTRENO_DB && global.ENTRENO_DB.normalizar(ex.nombre) === normTarget);
+
+        if (coincide && Array.isArray(ex.series)) {
+          var max1rm = 0;
+          var maxPeso = 0;
+          for (var s = 0; s < ex.series.length; s++) {
+            var sr = ex.series[s];
+            if (sr.completada && sr.peso && sr.repeticiones) {
+              var w = parseFloat(sr.peso);
+              var r = parseInt(sr.repeticiones, 10);
+              if (!isNaN(w) && !isNaN(r) && w > 0 && r > 0) {
+                var est = Math.round(w * (1 + r / 30) * 10) / 10;
+                if (est > max1rm) max1rm = est;
+                if (w > maxPeso) maxPeso = w;
+              }
+            }
+          }
+          if (max1rm > 0) {
+            var f = new Date(ses.fecha);
+            puntos.push({
+              fechaStr: f.toLocaleDateString('es-ES', { day: '2-digit', month: 'short' }),
+              onerm: max1rm,
+              peso: maxPeso
+            });
+          }
+          break;
+        }
+      }
+    }
+
+    if (puntos.length === 0) {
+      cont.innerHTML = '<div class="chart-empty-state">Aún no hay marcas registradas para este ejercicio.</div>';
+      return;
+    }
+
+    cont.innerHTML = construirSvgLinea(puntos, 'onerm', '1RM est. (kg)', '#f59e0b');
+  }
+
+  function renderizarGraficaPesoCorporal(contenedorId, registros) {
+    var cont = document.getElementById(contenedorId);
+    if (!cont) return;
+
+    if (!Array.isArray(registros) || registros.length === 0) {
+      cont.innerHTML = '<div class="chart-empty-state">Añade tu peso corporal para visualizar tu tendencia.</div>';
+      return;
+    }
+
+    var puntos = registros.slice(-15).map(function(item) {
+      var f = new Date(item.fecha);
+      return {
+        fechaStr: f.toLocaleDateString('es-ES', { day: '2-digit', month: 'short' }),
+        peso: parseFloat(item.pesoKg)
+      };
+    });
+
+    cont.innerHTML = construirSvgLinea(puntos, 'peso', 'Peso (kg)', '#38bdf8');
+  }
+
+  function construirSvgLinea(puntos, campo, etiqueta, color) {
+    if (puntos.length === 1) {
+      return '<div class="chart-single-point">' +
+        '<span>Primera marca registrada (' + puntos[0].fechaStr + '):</span>' +
+        '<strong style="color:' + color + '; font-size:20px;">' + puntos[0][campo] + ' kg</strong>' +
+        '</div>';
+    }
+
+    var w = 340, h = 140, padX = 28, padY = 20;
+    var vals = puntos.map(function(p) { return p[campo]; });
+    var minV = Math.min.apply(null, vals);
+    var maxV = Math.max.apply(null, vals);
+    if (minV === maxV) { minV = Math.max(0, minV - 5); maxV = maxV + 5; }
+    var rango = maxV - minV;
+
+    var coords = [];
+    for (var i = 0; i < puntos.length; i++) {
+      var x = padX + (i / (puntos.length - 1)) * (w - padX * 2);
+      var y = (h - padY) - ((puntos[i][campo] - minV) / rango) * (h - padY * 2);
+      coords.push({ x: Math.round(x), y: Math.round(y), val: puntos[i][campo], fecha: puntos[i].fechaStr });
+    }
+
+    var pathD = coords.map(function(c, idx) { return (idx === 0 ? 'M' : 'L') + c.x + ',' + c.y; }).join(' ');
+    var areaD = pathD + ' L' + coords[coords.length - 1].x + ',' + (h - padY) + ' L' + coords[0].x + ',' + (h - padY) + ' Z';
+
+    var primero = puntos[0][campo];
+    var ultimo = puntos[puntos.length - 1][campo];
+    var diff = Math.round((ultimo - primero) * 10) / 10;
+    var signo = diff > 0 ? '+' + diff : '' + diff;
+
+    var svg = '<div class="svg-chart-summary">';
+    svg += '  <span>' + etiqueta + ': <strong>' + ultimo + ' kg</strong></span>';
+    svg += '  <span style="color:' + (diff >= 0 ? '#4ade80' : '#f87171') + '; font-weight:700;">' + signo + ' kg</span>';
+    svg += '</div>';
+
+    svg += '<svg viewBox="0 0 ' + w + ' ' + h + '" class="entreno-svg-chart">';
+    svg += '  <path d="' + areaD + '" fill="' + color + '" fill-opacity="0.12"></path>';
+    svg += '  <path d="' + pathD + '" fill="none" stroke="' + color + '" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>';
+
+    for (var j = 0; j < coords.length; j++) {
+      var c = coords[j];
+      svg += '  <circle cx="' + c.x + '" cy="' + c.y + '" r="3.5" fill="#0f172a" stroke="' + color + '" stroke-width="2"></circle>';
+      if (j === 0 || j === coords.length - 1 || coords.length <= 6) {
+        svg += '  <text x="' + c.x + '" y="' + (c.y - 8) + '" text-anchor="middle" fill="#e2e8f0" font-size="9" font-weight="700">' + c.val + '</text>';
+      }
+    }
+    svg += '  <text x="' + padX + '" y="' + (h - 4) + '" text-anchor="start" fill="#94a3b8" font-size="9">' + coords[0].fecha + '</text>';
+    svg += '  <text x="' + (w - padX) + '" y="' + (h - 4) + '" text-anchor="end" fill="#94a3b8" font-size="9">' + coords[coords.length - 1].fecha + '</text>';
+    svg += '</svg>';
+
+    return svg;
+  }
+
+  global.ENTRENO_CHARTS = {
+    renderizarVolumenMuscular: renderizarVolumenMuscular,
+    renderizarGraficaProgresionEjercicio: renderizarGraficaProgresionEjercicio,
+    renderizarGraficaPesoCorporal: renderizarGraficaPesoCorporal
+  };
+
+})(typeof window !== 'undefined' ? window : this);

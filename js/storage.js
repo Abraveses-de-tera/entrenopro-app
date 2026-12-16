@@ -1,0 +1,520 @@
+// =============================================================================
+// ENTRENOPRO · MOTOR DE ALMACENAMIENTO MULTI-USUARIO (v1.0)
+// Inspirado en openGym / Hevy / wger: aislamiento total por perfil de atleta
+// Cada usuario tiene sus propias rutinas, historial, PRs, medidas y ajustes
+// =============================================================================
+
+(function(global) {
+  'use strict';
+
+  var CLAVE_INDICE_PERFILES = 'entrenopro_perfiles_v1';
+  var CLAVE_PERFIL_ACTIVO = 'entrenopro_perfil_activo_v1';
+  var PREFIJO_DATOS = 'entrenopro_datos_';
+
+  var AJUSTES_POR_DEFECTO = {
+    tecladoTactilGym: true,
+    sonidoActivado: true,
+    vibracionActivada: true,
+    descansoDefectoSegs: 90,
+    pesoBarraDefectoKg: 20
+  };
+
+  function leerJSON(clave, defecto) {
+    try {
+      var raw = localStorage.getItem(clave);
+      if (!raw) return defecto;
+      return JSON.parse(raw);
+    } catch (e) {
+      return defecto;
+    }
+  }
+
+  function guardarJSON(clave, valor) {
+    try {
+      localStorage.setItem(clave, JSON.stringify(valor));
+      return true;
+    } catch (e) {
+      console.error('Error guardando en localStorage:', e);
+      return false;
+    }
+  }
+
+  function generarId(prefijo) {
+    return (prefijo || 'id') + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+  }
+
+  function crearEstructuraDatosVacia(pesoInicial) {
+    var historialPeso = [];
+    if (pesoInicial && !isNaN(parseFloat(pesoInicial))) {
+      historialPeso.push({
+        fecha: new Date().toISOString(),
+        pesoKg: parseFloat(pesoInicial),
+        nota: 'Peso inicial'
+      });
+    }
+    return {
+      rutinas: [],
+      rutinaActivaId: null,
+      rotacionPorRutina: {},
+      historial: [],
+      records: {},
+      notasEjercicios: {},
+      pesoCorporal: historialPeso,
+      ejerciciosPropios: [],
+      ajustes: Object.assign({}, AJUSTES_POR_DEFECTO)
+    };
+  }
+
+  // Inicializar si no existen perfiles todavía
+  function asegurarInicializacion() {
+    var perfiles = leerJSON(CLAVE_INDICE_PERFILES, []);
+    if (!Array.isArray(perfiles) || perfiles.length === 0) {
+      var perfilInicial = {
+        id: 'usr_principal',
+        nombre: 'Mi Perfil',
+        avatar: '🏋️',
+        color: '#f59e0b',
+        objetivo: 'Hipertrofia y Fuerza',
+        fechaCreacion: new Date().toISOString()
+      };
+      perfiles = [perfilInicial];
+      guardarJSON(CLAVE_INDICE_PERFILES, perfiles);
+      localStorage.setItem(CLAVE_PERFIL_ACTIVO, perfilInicial.id);
+      if (!localStorage.getItem(PREFIJO_DATOS + perfilInicial.id)) {
+        guardarJSON(PREFIJO_DATOS + perfilInicial.id, crearEstructuraDatosVacia());
+      }
+    }
+    var activoId = localStorage.getItem(CLAVE_PERFIL_ACTIVO);
+    var existe = perfiles.some(function(p) { return p.id === activoId; });
+    if (!existe) {
+      localStorage.setItem(CLAVE_PERFIL_ACTIVO, perfiles[0].id);
+    }
+  }
+
+  function obtenerPerfiles() {
+    asegurarInicializacion();
+    return leerJSON(CLAVE_INDICE_PERFILES, []);
+  }
+
+  function obtenerPerfilActivo() {
+    var perfiles = obtenerPerfiles();
+    var activoId = localStorage.getItem(CLAVE_PERFIL_ACTIVO);
+    for (var i = 0; i < perfiles.length; i++) {
+      if (perfiles[i].id === activoId) return perfiles[i];
+    }
+    return perfiles[0];
+  }
+
+  function cambiarPerfilActivo(perfilId) {
+    var perfiles = obtenerPerfiles();
+    var encontrado = perfiles.some(function(p) { return p.id === perfilId; });
+    if (!encontrado) return false;
+    localStorage.setItem(CLAVE_PERFIL_ACTIVO, perfilId);
+    return true;
+  }
+
+  function crearPerfil(opciones) {
+    var perfiles = obtenerPerfiles();
+    var nombre = (opciones && opciones.nombre ? opciones.nombre.trim() : '') || ('Atleta ' + (perfiles.length + 1));
+    var nuevo = {
+      id: generarId('usr'),
+      nombre: nombre,
+      avatar: (opciones && opciones.avatar) || '💪',
+      color: (opciones && opciones.color) || '#f59e0b',
+      objetivo: (opciones && opciones.objetivo) || 'Entrenamiento general',
+      fechaCreacion: new Date().toISOString()
+    };
+    perfiles.push(nuevo);
+    guardarJSON(CLAVE_INDICE_PERFILES, perfiles);
+    guardarJSON(PREFIJO_DATOS + nuevo.id, crearEstructuraDatosVacia(opciones ? opciones.pesoInicialKg : null));
+    localStorage.setItem(CLAVE_PERFIL_ACTIVO, nuevo.id);
+    return nuevo;
+  }
+
+  function actualizarPerfil(perfilId, cambios) {
+    var perfiles = obtenerPerfiles();
+    for (var i = 0; i < perfiles.length; i++) {
+      if (perfiles[i].id === perfilId) {
+        if (cambios.nombre) perfiles[i].nombre = cambios.nombre.trim();
+        if (cambios.avatar) perfiles[i].avatar = cambios.avatar;
+        if (cambios.color) perfiles[i].color = cambios.color;
+        if (cambios.objetivo !== undefined) perfiles[i].objetivo = cambios.objetivo;
+        guardarJSON(CLAVE_INDICE_PERFILES, perfiles);
+        return perfiles[i];
+      }
+    }
+    return null;
+  }
+
+  function eliminarPerfil(perfilId) {
+    var perfiles = obtenerPerfiles();
+    if (perfiles.length <= 1) {
+      throw new Error('Debe existir al menos un perfil activo en la aplicación.');
+    }
+    var filtrados = perfiles.filter(function(p) { return p.id !== perfilId; });
+    guardarJSON(CLAVE_INDICE_PERFILES, filtrados);
+    try { localStorage.removeItem(PREFIJO_DATOS + perfilId); } catch (e) {}
+    if (localStorage.getItem(CLAVE_PERFIL_ACTIVO) === perfilId) {
+      localStorage.setItem(CLAVE_PERFIL_ACTIVO, filtrados[0].id);
+    }
+    return true;
+  }
+
+  function obtenerDatosUsuario(perfilId) {
+    var id = perfilId || obtenerPerfilActivo().id;
+    var datos = leerJSON(PREFIJO_DATOS + id, null);
+    if (!datos) {
+      datos = crearEstructuraDatosVacia();
+      guardarJSON(PREFIJO_DATOS + id, datos);
+    }
+    if (!Array.isArray(datos.rutinas)) datos.rutinas = [];
+    if (!datos.rotacionPorRutina) datos.rotacionPorRutina = {};
+    if (!Array.isArray(datos.historial)) datos.historial = [];
+    if (!datos.records) datos.records = {};
+    if (!datos.notasEjercicios) datos.notasEjercicios = {};
+    if (!Array.isArray(datos.pesoCorporal)) datos.pesoCorporal = [];
+    if (!Array.isArray(datos.ejerciciosPropios)) datos.ejerciciosPropios = [];
+    datos.ajustes = Object.assign({}, AJUSTES_POR_DEFECTO, datos.ajustes || {});
+    return datos;
+  }
+
+  function guardarDatosUsuario(datos, perfilId) {
+    var id = perfilId || obtenerPerfilActivo().id;
+    return guardarJSON(PREFIJO_DATOS + id, datos);
+  }
+
+  // ===========================================================================
+  // GESTIÓN DE RUTINAS DEL USUARIO ACTIVO
+  // ===========================================================================
+  function guardarRutina(rutina) {
+    var datos = obtenerDatosUsuario();
+    var r = JSON.parse(JSON.stringify(rutina));
+    if (!r.id) r.id = generarId('rut');
+    r.fechaActualizacion = new Date().toISOString();
+    if (!r.fechaCreacion) r.fechaCreacion = r.fechaActualizacion;
+
+    // Normalizar días y ejercicios
+    r.dias = Array.isArray(r.dias) ? r.dias : [];
+    for (var d = 0; d < r.dias.length; d++) {
+      var dia = r.dias[d];
+      dia.numero = d + 1;
+      if (!dia.id) dia.id = 'D' + (d + 1);
+      if (!dia.titulo) dia.titulo = 'DÍA ' + (d + 1);
+      dia.ejercicios = Array.isArray(dia.ejercicios) ? dia.ejercicios : [];
+      for (var e = 0; e < dia.ejercicios.length; e++) {
+        var ex = dia.ejercicios[e];
+        if (!ex.id) ex.id = (ex.dbId || ('ex_' + d + '_' + e));
+        if (!Array.isArray(ex.series) || ex.series.length === 0) {
+          ex.series = [
+            { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 10 },
+            { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 10 },
+            { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 10 }
+          ];
+        }
+      }
+    }
+
+    var idx = -1;
+    for (var i = 0; i < datos.rutinas.length; i++) {
+      if (datos.rutinas[i].id === r.id) { idx = i; break; }
+    }
+    if (idx >= 0) {
+      datos.rutinas[idx] = r;
+    } else {
+      datos.rutinas.unshift(r);
+    }
+
+    if (!datos.rutinaActivaId) {
+      datos.rutinaActivaId = r.id;
+    }
+    guardarDatosUsuario(datos);
+    return r;
+  }
+
+  function obtenerRutinaPorId(rutinaId) {
+    var datos = obtenerDatosUsuario();
+    for (var i = 0; i < datos.rutinas.length; i++) {
+      if (datos.rutinas[i].id === rutinaId) return datos.rutinas[i];
+    }
+    return null;
+  }
+
+  function eliminarRutina(rutinaId) {
+    var datos = obtenerDatosUsuario();
+    datos.rutinas = datos.rutinas.filter(function(r) { return r.id !== rutinaId; });
+    if (datos.rutinaActivaId === rutinaId) {
+      datos.rutinaActivaId = datos.rutinas.length > 0 ? datos.rutinas[0].id : null;
+    }
+    guardarDatosUsuario(datos);
+    return true;
+  }
+
+  function duplicarRutina(rutinaId) {
+    var orig = obtenerRutinaPorId(rutinaId);
+    if (!orig) return null;
+    var copia = JSON.parse(JSON.stringify(orig));
+    copia.id = generarId('rut');
+    copia.titulo = orig.titulo + ' (Copia)';
+    copia.fechaCreacion = new Date().toISOString();
+    return guardarRutina(copia);
+  }
+
+  function establecerRutinaActiva(rutinaId) {
+    var datos = obtenerDatosUsuario();
+    datos.rutinaActivaId = rutinaId;
+    guardarDatosUsuario(datos);
+  }
+
+  // ===========================================================================
+  // EJERCICIOS PERSONALIZADOS DEL USUARIO
+  // ===========================================================================
+  function obtenerEjerciciosPropios() {
+    var datos = obtenerDatosUsuario();
+    return datos.ejerciciosPropios || [];
+  }
+
+  function agregarEjercicioPropio(ej) {
+    var datos = obtenerDatosUsuario();
+    var nuevo = {
+      id: generarId('custom_ex'),
+      nombre: (ej.nombre || 'Ejercicio personalizado').trim(),
+      grupo: ej.grupo || 'Otro',
+      estado: ej.youtubeId || ej.driveId ? 'disponible' : 'personalizado',
+      youtubeId: extraerYoutubeId(ej.videoUrl || ej.youtubeId || ''),
+      driveId: extraerDriveId(ej.videoUrl || ej.driveId || ''),
+      driveUrl: ej.videoUrl && ej.videoUrl.indexOf('drive.google') !== -1 ? ej.videoUrl : '',
+      esPropio: true
+    };
+    datos.ejerciciosPropios.unshift(nuevo);
+    guardarDatosUsuario(datos);
+    return nuevo;
+  }
+
+  function extraerYoutubeId(url) {
+    if (!url) return '';
+    var match = url.match(/(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/i);
+    return match ? match[1] : (/^[a-zA-Z0-9_-]{11}$/.test(url.trim()) ? url.trim() : '');
+  }
+
+  function extraerDriveId(url) {
+    if (!url) return '';
+    var match = url.match(/(?:\/d\/|[?&]id=)([a-zA-Z0-9_-]{15,})/);
+    return match ? match[1] : '';
+  }
+
+  // ===========================================================================
+  // ENLACE MÁGICO (COMPARTIR RUTINA LIMPIA ENTRE USUARIOS / WHATSAPP)
+  // ===========================================================================
+  async function generarEnlaceMagico(rutinaId) {
+    var r = obtenerRutinaPorId(rutinaId);
+    if (!r) throw new Error('Rutina no encontrada');
+
+    // Empaquetar solo estructura limpia (sin progreso personal)
+    var paquete = {
+      v: 1,
+      t: r.titulo,
+      d: r.descripcion || '',
+      dias: (r.dias || []).map(function(dia) {
+        return {
+          t: dia.titulo,
+          n: dia.nombre,
+          e: (dia.ejercicios || []).map(function(ex) {
+            return {
+              id: ex.dbId || ex.id,
+              n: ex.nombre,
+              i: ex.indicaciones || '',
+              des: ex.descansoSegs || 90,
+              s: (ex.series || []).map(function(sr) {
+                return [sr.tipo || 'normal', sr.insignia || 'SERIE', sr.repeticionesObjetivo || 10];
+              })
+            };
+          })
+        };
+      })
+    };
+
+    var jsonStr = JSON.stringify(paquete);
+    var b64;
+    if (typeof CompressionStream !== 'undefined') {
+      var stream = new Blob([jsonStr]).stream().pipeThrough(new CompressionStream('gzip'));
+      var buffer = await new Response(stream).arrayBuffer();
+      var bytes = new Uint8Array(buffer);
+      var bin = '';
+      for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      b64 = 'gz_' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    } else {
+      b64 = 'raw_' + btoa(unescape(encodeURIComponent(jsonStr))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    var base = global.location.href.split('#')[0].split('?')[0];
+    return base + '#r=' + b64;
+  }
+
+  async function procesarEnlaceMagicoEnHash() {
+    var hash = global.location.hash || '';
+    if (hash.indexOf('#r=') !== 0) return null;
+
+    try {
+      var payload = hash.slice(3);
+      var jsonStr = '';
+
+      if (payload.indexOf('gz_') === 0 && typeof DecompressionStream !== 'undefined') {
+        var b64 = payload.slice(3).replace(/-/g, '+').replace(/_/g, '/');
+        while (b64.length % 4) b64 += '=';
+        var bin = atob(b64);
+        var bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+        jsonStr = await new Response(stream).text();
+      } else {
+        var b64Raw = (payload.indexOf('raw_') === 0 ? payload.slice(4) : payload).replace(/-/g, '+').replace(/_/g, '/');
+        while (b64Raw.length % 4) b64Raw += '=';
+        jsonStr = decodeURIComponent(escape(atob(b64Raw)));
+      }
+
+      var paq = JSON.parse(jsonStr);
+      if (!paq || !Array.isArray(paq.dias)) return null;
+
+      var nuevaRutina = {
+        titulo: paq.t || 'Rutina Compartida',
+        descripcion: paq.d || 'Importada mediante Enlace Mágico',
+        dias: paq.dias.map(function(dia, idxD) {
+          return {
+            id: 'D' + (idxD + 1),
+            numero: idxD + 1,
+            titulo: dia.t || ('DÍA ' + (idxD + 1)),
+            nombre: dia.n || ('Día ' + (idxD + 1)),
+            ejercicios: (dia.e || []).map(function(ex, idxE) {
+              return {
+                id: ex.id || ('d' + (idxD + 1) + '_e' + (idxE + 1)),
+                dbId: ex.id || null,
+                nombre: ex.n || 'Ejercicio',
+                indicaciones: ex.i || '',
+                descansoSegs: ex.des || 90,
+                series: (ex.s || []).map(function(sr) {
+                  return { tipo: sr[0], insignia: sr[1], repeticionesObjetivo: sr[2] };
+                })
+              };
+            })
+          };
+        })
+      };
+
+      var guardada = guardarRutina(nuevaRutina);
+      establecerRutinaActiva(guardada.id);
+
+      // Limpiar hash para no reimportar al refrescar
+      try {
+        history.replaceState(null, '', global.location.href.split('#')[0]);
+      } catch (e) {
+        global.location.hash = '';
+      }
+
+      return guardada;
+    } catch (err) {
+      console.error('Error procesando enlace mágico:', err);
+      return null;
+    }
+  }
+
+  // ===========================================================================
+  // EXPORTACIÓN / IMPORTACIÓN (PERFIL INDIVIDUAL O COPIA GLOBAL)
+  // ===========================================================================
+  function exportarPerfilActual() {
+    var perfil = obtenerPerfilActivo();
+    var datos = obtenerDatosUsuario(perfil.id);
+    return {
+      tipo: 'entrenopro_perfil_v1',
+      fechaExportacion: new Date().toISOString(),
+      perfil: perfil,
+      datos: datos
+    };
+  }
+
+  function importarPerfilComoNuevoOActualizar(paquete, sobrescribirActual) {
+    if (!paquete || !paquete.datos) {
+      throw new Error('El archivo no contiene datos de perfil válidos.');
+    }
+    if (sobrescribirActual) {
+      var actual = obtenerPerfilActivo();
+      if (paquete.perfil && paquete.perfil.nombre) {
+        actualizarPerfil(actual.id, {
+          nombre: paquete.perfil.nombre,
+          avatar: paquete.perfil.avatar,
+          objetivo: paquete.perfil.objetivo
+        });
+      }
+      guardarDatosUsuario(paquete.datos, actual.id);
+      return actual;
+    } else {
+      var nombreNuevo = (paquete.perfil && paquete.perfil.nombre) ? paquete.perfil.nombre : 'Perfil Importado';
+      var nuevo = crearPerfil({
+        nombre: nombreNuevo,
+        avatar: paquete.perfil ? paquete.perfil.avatar : '💪',
+        color: paquete.perfil ? paquete.perfil.color : '#f59e0b',
+        objetivo: paquete.perfil ? paquete.perfil.objetivo : ''
+      });
+      guardarDatosUsuario(paquete.datos, nuevo.id);
+      return nuevo;
+    }
+  }
+
+  function exportarTodoElSistema() {
+    var perfiles = obtenerPerfiles();
+    var mapaDatos = {};
+    for (var i = 0; i < perfiles.length; i++) {
+      mapaDatos[perfiles[i].id] = obtenerDatosUsuario(perfiles[i].id);
+    }
+    return {
+      tipo: 'entrenopro_backup_global_v1',
+      fechaExportacion: new Date().toISOString(),
+      perfiles: perfiles,
+      perfilActivoId: obtenerPerfilActivo().id,
+      datosPorPerfil: mapaDatos
+    };
+  }
+
+  function importarTodoElSistema(paquete) {
+    if (!paquete || !Array.isArray(paquete.perfiles) || !paquete.datosPorPerfil) {
+      throw new Error('Copia de seguridad global no válida.');
+    }
+    guardarJSON(CLAVE_INDICE_PERFILES, paquete.perfiles);
+    for (var i = 0; i < paquete.perfiles.length; i++) {
+      var id = paquete.perfiles[i].id;
+      if (paquete.datosPorPerfil[id]) {
+        guardarJSON(PREFIJO_DATOS + id, paquete.datosPorPerfil[id]);
+      }
+    }
+    if (paquete.perfilActivoId) {
+      localStorage.setItem(CLAVE_PERFIL_ACTIVO, paquete.perfilActivoId);
+    }
+    asegurarInicializacion();
+    return true;
+  }
+
+  global.ENTRENO_STORAGE = {
+    obtenerPerfiles: obtenerPerfiles,
+    obtenerPerfilActivo: obtenerPerfilActivo,
+    cambiarPerfilActivo: cambiarPerfilActivo,
+    crearPerfil: crearPerfil,
+    actualizarPerfil: actualizarPerfil,
+    eliminarPerfil: eliminarPerfil,
+    obtenerDatosUsuario: obtenerDatosUsuario,
+    guardarDatosUsuario: guardarDatosUsuario,
+    guardarRutina: guardarRutina,
+    obtenerRutinaPorId: obtenerRutinaPorId,
+    eliminarRutina: eliminarRutina,
+    duplicarRutina: duplicarRutina,
+    establecerRutinaActiva: establecerRutinaActiva,
+    obtenerEjerciciosPropios: obtenerEjerciciosPropios,
+    agregarEjercicioPropio: agregarEjercicioPropio,
+    generarEnlaceMagico: generarEnlaceMagico,
+    procesarEnlaceMagicoEnHash: procesarEnlaceMagicoEnHash,
+    exportarPerfilActual: exportarPerfilActual,
+    importarPerfilComoNuevoOActualizar: importarPerfilComoNuevoOActualizar,
+    exportarTodoElSistema: exportarTodoElSistema,
+    importarTodoElSistema: importarTodoElSistema,
+    generarId: generarId
+  };
+
+})(typeof window !== 'undefined' ? window : this);
