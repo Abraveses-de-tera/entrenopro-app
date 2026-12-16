@@ -2717,7 +2717,7 @@
 
     // Registrar Service Worker PWA y detectar actualizaciones
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js?v=12').then(function(reg) {
+      navigator.serviceWorker.register('./sw.js?v=13').then(function(reg) {
         reg.addEventListener('updatefound', function() {
           var nuevoSw = reg.installing;
           if (!nuevoSw) return;
@@ -2757,6 +2757,38 @@
     });
   }
 
+  async function procesarEnlaceEnHashActual() {
+    var hash = window.location.hash || '';
+    if (!hash) return;
+
+    await esperarModuloNubeSiHayHash();
+
+    var importadaNube = null;
+    if (Cloud() && (window.location.hash || '').indexOf('#id=') === 0) {
+      try {
+        Storage.cerrarSesionAdmin();
+        importadaNube = await Cloud().procesarEnlaceNubeEnHash();
+      } catch (err) {
+        alert('No se pudo abrir el enlace de entrenamiento: ' + (err.message || err));
+      }
+    }
+
+    var importada = null;
+    try {
+      importada = await Storage.procesarEnlaceMagicoEnHash();
+    } catch (errHash) {
+      console.error('Error procesando hash:', errHash);
+    }
+
+    if (importadaNube && importadaNube.rutina) {
+      aplicarPlanDesdeNubeLocal(importadaNube, true);
+    } else if (importada) {
+      ultimoEstadoAdminRefresco = esAdminActivo();
+      refrescarTodaLaApp();
+      mostrarBienvenidaCliente(importada);
+    }
+  }
+
   async function iniciarAplicacion() {
     // 1. Registrar SIEMPRE todos los botones y navegación al instante antes de cualquier operación asíncrona
     try {
@@ -2773,33 +2805,9 @@
       console.error('Error en pintado inicial:', errInit);
     }
 
-    // 2. Si llegó un enlace corto de cliente Firebase (#id=...&k=...), esperar brevemente al SDK modular
-    await esperarModuloNubeSiHayHash();
-
-    var importadaNube = null;
-    if (Cloud() && window.location.hash.indexOf('#id=') === 0) {
-      try {
-        Storage.cerrarSesionAdmin();
-        importadaNube = await Cloud().procesarEnlaceNubeEnHash();
-      } catch (err) {
-        alert('No se pudo abrir el enlace de entrenamiento: ' + (err.message || err));
-      }
-    }
-
-    // 3. Verificar si llegó un plan por Enlace Mágico clásico (#c=... o #r=...)
-    var importada = null;
-    try {
-      importada = await Storage.procesarEnlaceMagicoEnHash();
-    } catch (errHash) {
-      console.error('Error procesando hash:', errHash);
-    }
-
-    if (importadaNube && importadaNube.rutina) {
-      aplicarPlanDesdeNubeLocal(importadaNube, true);
-    } else if (importada) {
-      refrescarTodaLaApp();
-      mostrarBienvenidaCliente(importada);
-    }
+    // 2. Procesar enlace personalizado si viene en la URL inicial o si cambia el hash en una pestaña abierta
+    await procesarEnlaceEnHashActual();
+    window.addEventListener('hashchange', procesarEnlaceEnHashActual);
 
     // 4. Conectar actualizaciones automáticas desde la nube sin provocar bucles de redibujo
     var conectarEscuchaNube = function() {
