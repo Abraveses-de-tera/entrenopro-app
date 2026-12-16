@@ -14,7 +14,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" href="icon.png">
   <link rel="apple-touch-icon" href="icon.png">
-  <link rel="stylesheet" href="styles.css?v=7">
+  <link rel="stylesheet" href="styles.css?v=8">
 </head>
 <body>
 
@@ -53,14 +53,21 @@
     </div>
   </header>
 
-  <!-- Banner PWA -->
+  <!-- Banner PWA y Aviso de Nueva Versión -->
   <div class="main-container">
+    <div id="swUpdateBanner" class="pwa-banner" style="border-color: var(--accent);">
+      <div class="pwa-banner-text">
+        <strong>Nueva actualización disponible</strong>
+        <span>Pulsa para cargar las últimas mejoras de CGM Performance</span>
+      </div>
+      <button id="btnReloadNewVersion" type="button" class="pwa-install-btn">Actualizar</button>
+    </div>
     <div id="pwaBanner" class="pwa-banner">
       <div class="pwa-banner-text">
-        <strong>Instalar CGM Performance en tu móvil</strong>
-        <span>Úsala en el gimnasio a pantalla completa y sin internet</span>
+        <strong id="pwaBannerTitle">Instalar CGM Performance en tu móvil</strong>
+        <span id="pwaBannerSub">Úsala en el gimnasio a pantalla completa y sin internet</span>
       </div>
-      <button id="pwaInstallBtn" class="pwa-install-btn">Instalar</button>
+      <button id="pwaInstallBtn" type="button" class="pwa-install-btn">Instalar</button>
     </div>
   </div>
 
@@ -354,6 +361,7 @@
         <p class="helper-text" id="clientOwnInfoText">
           Tu plan personalizado está configurado y guardado de forma privada en este móvil.
         </p>
+        <button id="btnOpenInstallGuide" type="button" class="btn-secondary" style="width:100%; margin-top:4px;">Cómo poner el icono en mi móvil</button>
       </div>
 
       <div class="card-block">
@@ -795,6 +803,73 @@
     </div>
   </div>
 
+  <!-- Modal Resumen Fin de Entreno y Envío por WhatsApp -->
+  <div id="workoutCompleteModal" class="modal-overlay">
+    <div class="modal-content" style="max-width:440px;">
+      <div class="modal-header">
+        <div>
+          <span class="badge-gold">Sesión Guardada</span>
+          <h3 id="wcTitle" style="margin-top:4px;">¡Buen entrenamiento!</h3>
+        </div>
+        <button id="closeWorkoutCompleteBtn" type="button" class="modal-close-btn">✕</button>
+      </div>
+      <div class="modal-body-scroll">
+        <div id="wcStatsBox" class="wc-stats-box"></div>
+        <div id="wcPrBox" class="wc-pr-box" style="display:none;"></div>
+        <div style="margin: 12px 0;">
+          <label class="input-label">¿Cómo te has sentido hoy?</label>
+          <div id="wcEffortPills" class="effort-pills-grid">
+            <button type="button" class="effort-pill-btn" data-effort="Fácil">Fácil · Me sobró</button>
+            <button type="button" class="effort-pill-btn" data-effort="Bien">Bien · En su punto</button>
+            <button type="button" class="effort-pill-btn" data-effort="Muy duro">Muy duro · Al límite</button>
+          </div>
+        </div>
+        <p class="helper-text" style="margin-bottom:8px;">Si quieres, puedes mandar tu entrenamiento de hoy por WhatsApp a Carlos Graña con un solo toque:</p>
+      </div>
+      <div class="modal-footer" style="flex-direction:column; gap:8px;">
+        <a id="btnSendWorkoutWhatsApp" href="#" target="_blank" rel="noopener noreferrer" class="btn-whatsapp" style="width:100%;">
+          Enviar resumen a Carlos por WhatsApp
+        </a>
+        <div style="display:flex; gap:8px; width:100%;">
+          <button id="btnCopyWorkoutSummary" type="button" class="btn-secondary" style="flex:1;">Copiar texto</button>
+          <button id="btnCloseWorkoutComplete" type="button" class="btn-primary" style="flex:1;">Listo</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Guía de Instalación en iPhone y Android -->
+  <div id="installGuideModal" class="modal-overlay">
+    <div class="modal-content" style="max-width:430px;">
+      <div class="modal-header">
+        <h3>Poner el icono en tu móvil</h3>
+        <button id="closeInstallGuideBtn" type="button" class="modal-close-btn">✕</button>
+      </div>
+      <div class="modal-body-scroll">
+        <p class="helper-text">Así tendrás CGM Performance como una aplicación más en la pantalla de tu teléfono, sin buscar enlaces cada día:</p>
+        <div class="install-step-card">
+          <strong>En iPhone (Safari)</strong>
+          <ol>
+            <li>Abre esta página en <strong>Safari</strong>.</li>
+            <li>Toca el botón <strong>Compartir</strong> abajo (el cuadrado con una flecha hacia arriba).</li>
+            <li>Baja y toca <strong>Añadir a pantalla de inicio</strong> y pulsa <strong>Añadir</strong>.</li>
+          </ol>
+        </div>
+        <div class="install-step-card">
+          <strong>En Android (Google Chrome)</strong>
+          <ol>
+            <li>Toca los <strong>3 puntos (⋮)</strong> arriba a la derecha en Chrome.</li>
+            <li>Pulsa <strong>Instalar aplicación</strong> o <strong>Añadir a pantalla de inicio</strong>.</li>
+            <li>Acepta y aparecerá el icono de CGM Performance en tu móvil.</li>
+          </ol>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btnCloseInstallGuideFooter" type="button" class="btn-primary" style="width:100%;">Entendido</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal de Vídeo Minimalista para Móvil (Sin barra de progreso ni pausa molesta) -->
   <div id="videoModal" class="modal-overlay">
     <div class="modal-content video-modal-content">
@@ -891,10 +966,10 @@
   <!-- Scripts Modulares -->
   <script src="lib/pdf.min.js"></script>
   <script src="lib/pdf.worker.min.js"></script>
-  <script src="js/storage.js?v=7"></script>
-  <script src="js/ejercicios-db.js?v=7"></script>
-  <script src="js/pdf-parser.js?v=7"></script>
-  <script src="js/charts.js?v=7"></script>
-  <script src="js/app.js?v=7"></script>
+  <script src="js/storage.js?v=8"></script>
+  <script src="js/ejercicios-db.js?v=8"></script>
+  <script src="js/pdf-parser.js?v=8"></script>
+  <script src="js/charts.js?v=8"></script>
+  <script src="js/app.js?v=8"></script>
 </body>
 </html>

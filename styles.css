@@ -1433,6 +1433,106 @@ html, body {
   gap: 6px;
 }
 
+.builder-ex-notes-row {
+  margin-top: 8px;
+}
+
+.wc-stats-box {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.wc-stat-pill {
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 10px 6px;
+  text-align: center;
+}
+
+.wc-stat-pill strong {
+  display: block;
+  font-size: 16px;
+  color: var(--accent-light);
+}
+
+.wc-stat-pill small {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.wc-pr-box {
+  background: rgba(34, 197, 94, 0.12);
+  border: 1px solid rgba(34, 197, 94, 0.4);
+  color: #86efac;
+  border-radius: var(--radius-sm);
+  padding: 9px 11px;
+  font-size: 12px;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+
+.effort-pills-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.effort-pill-btn {
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-main);
+  padding: 10px 6px;
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: center;
+}
+
+.effort-pill-btn.active {
+  border-color: var(--accent);
+  background: var(--accent-glow);
+  color: var(--accent-light);
+}
+
+.install-step-card {
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+  margin-bottom: 10px;
+  font-size: 12px;
+}
+
+.install-step-card strong {
+  color: var(--accent-light);
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+}
+
+.install-step-card ol {
+  padding-left: 18px;
+  color: var(--text-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.history-effort-tag {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--accent-glow);
+  color: var(--accent-light);
+  font-size: 10px;
+  font-weight: 800;
+}
+
 /* Dropzone PDF */
 .pdf-drop-zone {
   border: 2px dashed var(--border-accent);

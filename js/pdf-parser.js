@@ -80,6 +80,16 @@
     var base = global.ENTRENO_DB.obtenerLista();
     var normOriginal = normalizar(nombreOriginal);
 
+    // 0. Comprobar sinónimos aprendidos por el entrenador en sesiones previas
+    if (global.ENTRENO_STORAGE && typeof global.ENTRENO_STORAGE.obtenerSinonimosPdf === 'function') {
+      var aprendidos = global.ENTRENO_STORAGE.obtenerSinonimosPdf();
+      var dbIdAprendido = aprendidos[normOriginal];
+      if (dbIdAprendido) {
+        var halladoAprendido = global.ENTRENO_DB.buscar(dbIdAprendido);
+        if (halladoAprendido) return { match: halladoAprendido, confianza: 'alta' };
+      }
+    }
+
     if (SINONIMOS_PDF[normOriginal]) {
       var target = normalizar(SINONIMOS_PDF[normOriginal]);
       for (var i = 0; i < base.length; i++) {
@@ -299,7 +309,8 @@
         ejercicioActual = {
           id: diaActual.id.toLowerCase() + '_e' + (diaActual.ejercicios.length + 1),
           dbId: matchBD.match ? matchBD.match.id : null,
-          nombre: nombreEx,
+          nombre: matchBD.match ? matchBD.match.nombre : nombreEx,
+          nombreOriginalPdf: nombreEx,
           indicaciones: '',
           descansoSegs: 90,
           series: series,

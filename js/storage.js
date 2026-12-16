@@ -12,9 +12,30 @@
   var PREFIJO_DATOS = 'entrenopro_datos_';
   var CLAVE_ADMIN_HASH = 'cgm_perf_admin_hash_v1';
   var CLAVE_ADMIN_SESION = 'cgm_perf_admin_sesion';
+  var CLAVE_SINONIMOS_PDF = 'cgm_perf_sinonimos_pdf_v1';
 
   // Hash SHA-256 predeterminado para acceso de Administración (sin clave en texto plano)
   var HASH_ADMIN_PREDETERMINADO = '83bfdadda0d6802f112ee6cdd0b51500dc6f7ca31da7904041dc031141fd9869';
+
+  function normalizarClaveSinonimo(txt) {
+    return String(txt || '').toLowerCase()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function obtenerSinonimosPdf() {
+    return leerJSON(CLAVE_SINONIMOS_PDF, {});
+  }
+
+  function guardarSinonimoPdf(nombrePdf, dbId) {
+    var clave = normalizarClaveSinonimo(nombrePdf);
+    if (!clave || !dbId) return false;
+    var mapa = obtenerSinonimosPdf();
+    mapa[clave] = dbId;
+    return guardarJSON(CLAVE_SINONIMOS_PDF, mapa);
+  }
 
   async function calcularHashSHA256(cadena) {
     if (!global.crypto || !global.crypto.subtle) {
@@ -357,15 +378,64 @@
   }
 
   // ===========================================================================
-  // ENLACE PERSONALIZADO PARA CLIENTE (WHATSAPP)
+  // ENLACE PERSONALIZADO PARA CLIENTE (WHATSAPP) - FORMATO COMPACTO v3
   // ===========================================================================
+  function compactarSeriesParaEnlace(series) {
+    var lista = Array.isArray(series) ? series : [];
+    var out = [];
+    for (var i = 0; i < lista.length; i++) {
+      var sr = lista[i] || {};
+      var tipo = sr.tipo || 'normal';
+      var ins = sr.insignia || 'SERIE';
+      var reps = sr.repeticionesObjetivo !== undefined && sr.repeticionesObjetivo !== '' ? sr.repeticionesObjetivo : 10;
+      var esEstandar = (tipo === 'normal' && ins === 'SERIE');
+      var ult = out.length > 0 ? out[out.length - 1] : null;
+      if (esEstandar && ult && ult.length === 2 && String(ult[1]) === String(reps)) {
+        ult[0] += 1;
+      } else if (!esEstandar && ult && ult.length === 4 && ult[1] === tipo && ult[2] === ins && String(ult[3]) === String(reps)) {
+        ult[0] += 1;
+      } else if (esEstandar) {
+        out.push([1, reps]);
+      } else {
+        out.push([1, tipo, ins, reps]);
+      }
+    }
+    return out;
+  }
+
+  function expandirSeriesDesdeEnlace(seriesRaw) {
+    var res = [];
+    var lista = Array.isArray(seriesRaw) ? seriesRaw : [];
+    for (var i = 0; i < lista.length; i++) {
+      var item = lista[i];
+      if (!Array.isArray(item)) continue;
+      if (typeof item[0] === 'number') {
+        var cant = Math.min(20, Math.max(1, item[0]));
+        var tipo = item.length === 2 ? 'normal' : (item[1] || 'normal');
+        var ins = item.length === 2 ? 'SERIE' : (item[2] || 'SERIE');
+        var reps = item.length === 2 ? item[1] : item[3];
+        for (var k = 0; k < cant; k++) {
+          res.push({ tipo: tipo, insignia: ins, repeticionesObjetivo: reps });
+        }
+      } else {
+        res.push({
+          tipo: item[0] || 'normal',
+          insignia: item[1] || 'SERIE',
+          repeticionesObjetivo: item[2] !== undefined ? item[2] : 10
+        });
+      }
+    }
+    return res.length > 0 ? res : [{ tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 10 }];
+  }
+
   async function generarEnlaceMagico(rutinaId, nombreCliente, notaBienvenida) {
     var r = obtenerRutinaPorId(rutinaId);
     if (!r) throw new Error('Rutina no encontrada');
 
-    // Empaquetar solo nombre del cliente y estructura limpia (sin pesos previos)
+    var db = global.ENTRENO_DB;
+    // Empaquetar de forma compacta omitiendo campos por defecto y nombres duplicados de la BD
     var paquete = {
-      v: 2,
+      v: 3,
       c: (nombreCliente || '').trim(),
       m: (notaBienvenida || '').trim(),
       t: r.titulo,
@@ -375,15 +445,16 @@
           t: dia.titulo,
           n: dia.nombre,
           e: (dia.ejercicios || []).map(function(ex) {
-            return {
-              id: ex.dbId || ex.id,
-              n: ex.nombre,
-              i: ex.indicaciones || '',
-              des: ex.descansoSegs || 90,
-              s: (ex.series || []).map(function(sr) {
-                return [sr.tipo || 'normal', sr.insignia || 'SERIE', sr.repeticionesObjetivo || 10];
-              })
-            };
+            var idRef = ex.dbId || ex.id;
+            var matchBD = (db && ex.dbId) ? db.buscar(ex.dbId) : null;
+            var obj = { id: idRef };
+            if (!matchBD || matchBD.nombre !== ex.nombre) {
+              obj.n = ex.nombre;
+            }
+            if (ex.indicaciones) obj.i = ex.indicaciones;
+            if (ex.descansoSegs && ex.descansoSegs !== 90) obj.des = ex.descansoSegs;
+            obj.s = compactarSeriesParaEnlace(ex.series);
+            return obj;
           })
         };
       })
@@ -474,15 +545,14 @@
             titulo: dia.t || ('DÍA ' + (idxD + 1)),
             nombre: dia.n || ('Día ' + (idxD + 1)),
             ejercicios: (dia.e || []).map(function(ex, idxE) {
+              var matchBD = (global.ENTRENO_DB && ex.id) ? global.ENTRENO_DB.buscar(ex.id) : null;
               return {
                 id: ex.id || ('d' + (idxD + 1) + '_e' + (idxE + 1)),
                 dbId: ex.id || null,
-                nombre: ex.n || 'Ejercicio',
+                nombre: ex.n || (matchBD ? matchBD.nombre : 'Ejercicio'),
                 indicaciones: ex.i || '',
                 descansoSegs: ex.des || 90,
-                series: (ex.s || []).map(function(sr) {
-                  return { tipo: sr[0], insignia: sr[1], repeticionesObjetivo: sr[2] };
-                })
+                series: expandirSeriesDesdeEnlace(ex.s)
               };
             })
           };
@@ -590,6 +660,8 @@
     autenticarAdmin: autenticarAdmin,
     cerrarSesionAdmin: cerrarSesionAdmin,
     cambiarPasswordAdmin: cambiarPasswordAdmin,
+    obtenerSinonimosPdf: obtenerSinonimosPdf,
+    guardarSinonimoPdf: guardarSinonimoPdf,
     obtenerPerfiles: obtenerPerfiles,
     obtenerPerfilActivo: obtenerPerfilActivo,
     cambiarPerfilActivo: cambiarPerfilActivo,
