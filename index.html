@@ -6,33 +6,36 @@
   <meta name="theme-color" content="#090d16">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="EntrenoPro">
-  <meta name="description" content="Tracker universal de entrenamiento de fuerza multi-usuario con rutinas a medida, PDF, Enlace Mágico, 1RM y vídeos.">
+  <meta name="apple-mobile-web-app-title" content="CGM Entreno">
+  <meta name="description" content="CGM Rendimiento · Aplicación multi-usuario de entrenamiento de fuerza con la videoteca oficial de Carlos Graña, rutinas a medida, PDF y 1RM.">
 
-  <title>EntrenoPro · Tracker Universal de Gimnasio</title>
+  <title>CGM Rendimiento · Carlos Graña · EntrenoPro</title>
 
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" type="image/svg+xml" href="icon.svg">
-  <link rel="apple-touch-icon" href="icon.svg">
-  <link rel="stylesheet" href="styles.css?v=1">
+  <link rel="icon" type="image/png" href="icon.png">
+  <link rel="apple-touch-icon" href="icon.png">
+  <link rel="stylesheet" href="styles.css?v=2">
 </head>
 <body>
 
   <!-- Confeti para celebrar el fin de entrenamiento -->
   <canvas id="confettiCanvas"></canvas>
 
-  <!-- Cabecera Superior con Selector Rápido de Perfil -->
+  <!-- Cabecera Superior con Logo CGM y Selector Rápido de Perfil -->
   <header class="app-header">
     <div class="header-container">
       <div class="brand-wrapper">
-        <img src="icon.svg" alt="Logo EntrenoPro" class="brand-logo-img">
+        <img src="icon.png" alt="Logo CGM Rendimiento - Carlos Graña" class="brand-logo-img">
         <div class="brand-info">
-          <h1>ENTRENOPRO</h1>
-          <button id="headerProfileSwitchBtn" class="header-profile-pill" title="Cambiar o crear usuario">
-            <span id="headerProfileAvatar">🏋️</span>
-            <span id="headerProfileName">Mi Perfil</span>
-            <span class="caret">▾</span>
-          </button>
+          <h1>CGM RENDIMIENTO</h1>
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+            <span style="font-size:10px; color:var(--text-dim); font-weight:700;">Carlos Graña ·</span>
+            <button id="headerProfileSwitchBtn" class="header-profile-pill" title="Cambiar o crear usuario">
+              <span id="headerProfileAvatar">🏋️</span>
+              <span id="headerProfileName">Mi Perfil</span>
+              <span class="caret">▾</span>
+            </button>
+          </div>
         </div>
       </div>
       <div class="header-actions">
@@ -47,7 +50,7 @@
   <div class="main-container">
     <div id="pwaBanner" class="pwa-banner">
       <div class="pwa-banner-text">
-        <strong>📱 Instalar EntrenoPro en tu móvil</strong>
+        <strong>📱 Instalar CGM Rendimiento en tu móvil</strong>
         <span>Úsala en el gimnasio a pantalla completa y sin internet</span>
       </div>
       <button id="pwaInstallBtn" class="pwa-install-btn">Instalar</button>
@@ -213,12 +216,15 @@
     </section>
 
     <!-- ===================================================================
-         PESTAÑA 3: BIBLIOTECA DE EJERCICIOS Y VÍDEOS
+         PESTAÑA 3: BIBLIOTECA DE EJERCICIOS Y VÍDEOS (CARLOS GRAÑA)
          =================================================================== -->
     <section id="tab-exercises" class="tab-view">
       <div class="card-block">
         <div class="card-header-row">
-          <h2 class="card-title">🎬 Biblioteca de Ejercicios</h2>
+          <div>
+            <h2 class="card-title">🎬 Videoteca Oficial · Carlos Graña</h2>
+            <small style="font-size:11px; color:var(--text-dim);">103 ejercicios con demostración + tus ejercicios propios</small>
+          </div>
           <button id="btnOpenNewCustomExercise" class="btn-primary-sm">+ Crear Ejercicio</button>
         </div>
         <div class="catalog-filters">
@@ -278,6 +284,20 @@
         <label class="input-label">Peso de tu Serie Pesada (Top Set)</label>
         <input type="number" step="2.5" id="topSetInput" class="form-input" value="100">
         <div id="backOffResultBox" class="backoff-result-box"></div>
+      </div>
+
+      <!-- Metodología CGM Rendimiento · Carlos Graña -->
+      <div class="card-block">
+        <div class="card-header-row">
+          <h2 class="card-title">📋 Metodología CGM · Carlos Graña</h2>
+          <span class="badge-gold">Frecuencia 1,5</span>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:8px; font-size:12px; color:var(--text-muted);">
+          <div><strong style="color:#f87171;">🔥 Serie Pesada (Top Set):</strong> Máximo peso con técnica estricta para el rango de repeticiones objetivo.</div>
+          <div><strong style="color:#fbbf24;">📉 Descarga (−20 %):</strong> Un 20 % menos de peso que la serie pesada, buscando sacar las mismas repeticiones o alguna más.</div>
+          <div><strong style="color:#c084fc;">⚡ Serie Descendente:</strong> Al llegar al límite, baja peso sin descanso y continúa sacando repeticiones.</div>
+          <div><strong style="color:#fb7185;">💀 Al Fallo:</strong> Tantas repeticiones con buena técnica como puedas hasta no completar una más.</div>
+        </div>
       </div>
     </section>
 
@@ -758,10 +778,10 @@
   <!-- Scripts Modulares -->
   <script src="lib/pdf.min.js"></script>
   <script src="lib/pdf.worker.min.js"></script>
-  <script src="js/storage.js?v=1"></script>
-  <script src="js/ejercicios-db.js?v=1"></script>
-  <script src="js/pdf-parser.js?v=1"></script>
-  <script src="js/charts.js?v=1"></script>
-  <script src="js/app.js?v=1"></script>
+  <script src="js/storage.js?v=2"></script>
+  <script src="js/ejercicios-db.js?v=2"></script>
+  <script src="js/pdf-parser.js?v=2"></script>
+  <script src="js/charts.js?v=2"></script>
+  <script src="js/app.js?v=2"></script>
 </body>
 </html>

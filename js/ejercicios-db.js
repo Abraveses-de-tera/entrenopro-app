@@ -1,6 +1,6 @@
 // =============================================================================
-// ENTRENOPRO · BASE DE DATOS MAESTRA DE EJERCICIOS Y PLANTILLAS (v1.0)
-// Catálogo de 103 ejercicios con guías en vídeo + ejercicios propios del usuario
+// CGM RENDIMIENTO · BASE DE DATOS MAESTRA DE EJERCICIOS Y PLANTILLAS (v1.0)
+// Catálogo oficial de 103 ejercicios y vídeos de Carlos Graña + propios
 // 100% compatible sin conexión (PWA)
 // =============================================================================
 
@@ -204,8 +204,62 @@
     return Object.keys(mapa).sort();
   }
 
-  // Plantillas modulares opcionales (para usuarios nuevos que quieran partir de una base editable)
+  // Plantillas modulares opcionales (incluyendo el Plan Oficial de Carlos Graña CGM)
   var PLANTILLAS_BASE = [
+    {
+      id: 'tpl_cgm_oficial_4d',
+      nombre: '⭐ Plan Oficial CGM · Frecuencia 1,5 (Carlos Graña)',
+      nivel: 'Carlos Graña · 4 Días Rotativos',
+      descripcion: 'Sistema oficial de 4 días de Carlos Graña (Espalda, Pecho/Hombro, Pierna y Brazos) con Top Set + Descarga −20 %, Descendentes y vídeos oficiales.',
+      dias: [
+        {
+          id: 'D1', numero: 1, titulo: 'DÍA 1', nombre: 'Espalda y Deltoides Posterior',
+          ejercicios: [
+            { id: 'd1_e1', dbId: 'pullover', nombre: 'Pull over en polea', descansoSegs: 90, indicaciones: '3 series de 12 repeticiones. Movimiento controlado, estiramiento completo arriba sin doblar muñecas.', series: [{ tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 12 }, { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 12 }, { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 12 }] },
+            { id: 'd1_e2', dbId: 'dominadas', nombre: 'Dominadas', descansoSegs: 120, indicaciones: '1 serie con peso añadido (lastre) a 8 repeticiones + 1 serie sin peso al fallo muscular.', series: [{ tipo: 'lastre', insignia: 'CON LASTRE', repeticionesObjetivo: 8 }, { tipo: 'fallo', insignia: 'AL FALLO', repeticionesObjetivo: 'Al fallo' }] },
+            { id: 'd1_e3', dbId: 'remo_con_barra', nombre: 'Remo con barra', descansoSegs: 150, indicaciones: 'Serie pesada + serie de descarga (−20 %) + 3.ª serie con el peso de la descarga y descendente.', series: [{ tipo: 'pesada', insignia: 'SERIE PESADA', repeticionesObjetivo: 6 }, { tipo: 'descarga', insignia: 'DESCARGA -20%', repeticionesObjetivo: 8 }, { tipo: 'descendente', insignia: 'DESCENDENTE', repeticionesObjetivo: 8 }] },
+            { id: 'd1_e4', dbId: 'jalon_agarre_cerrado', nombre: 'Jalón agarre cerrado', descansoSegs: 90, indicaciones: '3 series de 12 repeticiones. En la última serie, baja de peso al terminar y continúa (descendente).', series: [{ tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 12 }, { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 12 }, { tipo: 'descendente', insignia: 'DESCENDENTE', repeticionesObjetivo: 12 }] },
+            { id: 'd1_e5', dbId: 'remo_con_barra', nombre: 'Remo Dorian', descansoSegs: 90, indicaciones: '3 series de 12 repeticiones. Agarre con palmas hacia arriba (supino), torso a 45 grados, tirando hacia la cadera.', series: [{ tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 12 }, { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 12 }, { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 12 }] },
+            { id: 'd1_e6', dbId: 'pajaros_en_maquina', nombre: 'Posterior en máquina', descansoSegs: 75, indicaciones: '3 series de 15 repeticiones. Pájaros en máquina. Codos alineados con los hombros.', series: [{ tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 15 }, { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 15 }, { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 15 }] },
+            { id: 'd1_e7', dbId: 'facepull', nombre: 'Remo al mentón en polea', descansoSegs: 75, indicaciones: '3 series de 15 repeticiones. Agarre medio en polea baja, subiendo hacia el pecho/mentón.', series: [{ tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 15 }, { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 15 }, { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 15 }] }
+          ]
+        },
+        {
+          id: 'D2', numero: 2, titulo: 'DÍA 2', nombre: 'Pecho y Hombro',
+          ejercicios: [
+            { id: 'd2_e1', dbId: 'press_inclinado_en_maquina', nombre: 'Press inclinado', descansoSegs: 150, indicaciones: 'Serie pesada + serie de descarga (−20 %). Banco inclinado a 30-45 grados. Saca pecho y junta escápulas.', series: [{ tipo: 'pesada', insignia: 'SERIE PESADA', repeticionesObjetivo: 6 }, { tipo: 'descarga', insignia: 'DESCARGA -20%', repeticionesObjetivo: 8 }] },
+            { id: 'd2_e2', dbId: 'aperturas_con_mancuerna', nombre: 'Aperturas', descansoSegs: 90, indicaciones: '3 series de 12 repeticiones. Con mancuernas o en polea. Siente el estiramiento en el pecho al bajar.', series: [{ tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 12 }, { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 12 }, { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 12 }] },
+            { id: 'd2_e3', dbId: 'press_declinado', nombre: 'Press declinado', descansoSegs: 150, indicaciones: 'Serie pesada + serie de descarga (−20 %). Gran trabajo para la zona baja y media del pectoral.', series: [{ tipo: 'pesada', insignia: 'SERIE PESADA', repeticionesObjetivo: 6 }, { tipo: 'descarga', insignia: 'DESCARGA -20%', repeticionesObjetivo: 8 }] },
+            { id: 'd2_e4', dbId: 'cruces_en_polea_desde_abajo', nombre: 'Cruce de poleas', descansoSegs: 90, indicaciones: '2 series de 12 repeticiones. Aguanta 1 segundo apretando fuerte en el centro.', series: [{ tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 12 }, { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 12 }] },
+            { id: 'd2_e5', dbId: 'elevaciones_laterales', nombre: 'Elevaciones laterales', descansoSegs: 75, indicaciones: '4 series de 12 repeticiones. En la 4.ª serie, baja de peso inmediatamente al terminar y sigue sacando repeticiones.', series: [{ tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 12 }, { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 12 }, { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 12 }, { tipo: 'descendente', insignia: 'DESCENDENTE', repeticionesObjetivo: 12 }] },
+            { id: 'd2_e6', dbId: 'press_militar_con_mancuerna', nombre: 'Press militar', descansoSegs: 120, indicaciones: '2 series de 8 repeticiones. Con barra o mancuernas. Abdomen y glúteos firmes.', series: [{ tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 8 }, { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 8 }] },
+            { id: 'd2_e7', dbId: 'elevaciones_frontales', nombre: 'Elevaciones frontales', descansoSegs: 75, indicaciones: '2 series de 12 repeticiones. Con mancuernas o polea. Subida controlada hasta la altura de los ojos.', series: [{ tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 12 }, { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 12 }] }
+          ]
+        },
+        {
+          id: 'D3', numero: 3, titulo: 'DÍA 3', nombre: 'Pierna Completa',
+          ejercicios: [
+            { id: 'd3_e1', dbId: 'femoral_tumbado', nombre: 'Femoral tumbado', descansoSegs: 90, indicaciones: '3 series de 12 repeticiones. Mantén la cadera bien pegada al banco.', series: [{ tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 12 }, { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 12 }, { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 12 }] },
+            { id: 'd3_e2', dbId: 'extension_de_cuadriceps', nombre: 'Extensiones de cuádriceps', descansoSegs: 90, indicaciones: '3 series de 15 repeticiones. Haz una pausa de 1 segundo arriba para apretar el músculo.', series: [{ tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 15 }, { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 15 }, { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 15 }] },
+            { id: 'd3_e3', dbId: 'sentadilla_hack', nombre: 'Sentadilla pendular', descansoSegs: 120, indicaciones: '3 series de 12 repeticiones. Si en tu gimnasio no hay péndulo, usa sentadilla Hack o Multipower.', series: [{ tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 12 }, { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 12 }, { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 12 }] },
+            { id: 'd3_e4', dbId: 'prensa', nombre: 'Prensa', descansoSegs: 150, indicaciones: 'Serie pesada + serie de descarga (−20 %). Baja profundo sin redondear la zona lumbar.', series: [{ tipo: 'pesada', insignia: 'SERIE PESADA', repeticionesObjetivo: 8 }, { tipo: 'descarga', insignia: 'DESCARGA -20%', repeticionesObjetivo: 10 }] },
+            { id: 'd3_e5', dbId: 'aductor_en_maquina', nombre: 'Aductor', descansoSegs: 75, indicaciones: '3 series de 15 repeticiones. En máquina de aductores, movimiento controlado.', series: [{ tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 15 }, { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 15 }, { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 15 }] },
+            { id: 'd3_e6', dbId: 'femoral_sentado', nombre: 'Femoral sentado', descansoSegs: 90, indicaciones: '3 series de 12 repeticiones. Controla bien la subida y la bajada sin balanceos.', series: [{ tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 12 }, { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 12 }, { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 12 }] }
+          ]
+        },
+        {
+          id: 'D4', numero: 4, titulo: 'DÍA 4', nombre: 'Brazos (Bíceps y Tríceps)',
+          ejercicios: [
+            { id: 'd4_e1', dbId: 'curl_biceps_mancuernas', nombre: 'Curl de bíceps con mancuernas', descansoSegs: 75, indicaciones: '3 series de 12 repeticiones. Gira la muñeca hacia afuera en la parte más alta.', series: [{ tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 12 }, { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 12 }, { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 12 }] },
+            { id: 'd4_e2', dbId: 'triceps_en_polea_con_cuerda', nombre: 'Tríceps en polea con cuerda', descansoSegs: 75, indicaciones: '3 series de 12 repeticiones. Separa los extremos de la cuerda al final de la extensión.', series: [{ tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 12 }, { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 12 }, { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 12 }] },
+            { id: 'd4_e3', dbId: 'curl_arana', nombre: 'Curl de bíceps en banco Scott', descansoSegs: 75, indicaciones: '3 series de 10 repeticiones. Brazos bien apoyados en la almohadilla.', series: [{ tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 10 }, { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 10 }, { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 10 }] },
+            { id: 'd4_e4', dbId: 'press_trasnuca_con_mancuerna_a_una_mano', nombre: 'Tríceps tras nuca unilateral', descansoSegs: 75, indicaciones: '3 series de 10 repeticiones con cada brazo. En polea o con mancuerna por detrás de la cabeza.', series: [{ tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 10 }, { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 10 }, { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 10 }] },
+            { id: 'd4_e5', dbId: 'curl_martillo_mancuernas', nombre: 'Curl martillo', descansoSegs: 75, indicaciones: '2 series de 10 repeticiones. Con las palmas mirándose entre sí para dar grosor al brazo.', series: [{ tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 10 }, { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 10 }] },
+            { id: 'd4_e6', dbId: 'fondos', nombre: 'Fondos', descansoSegs: 90, indicaciones: '2 series de 10 repeticiones. En barras paralelas o entre dos bancos.', series: [{ tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 10 }, { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 10 }] }
+          ]
+        }
+      ]
+    },
     {
       id: 'tpl_torso_pierna_4d',
       nombre: 'Torso / Pierna (4 Días)',

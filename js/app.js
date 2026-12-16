@@ -155,14 +155,28 @@
 
     if (rutinas.length === 0) {
       cont.innerHTML = '<div class="empty-routines-card">' +
-        '<div style="font-size:36px;">🏋️‍♂️</div>' +
+        '<img src="icon.png" alt="CGM Rendimiento" style="width:58px; height:58px; border-radius:14px; border:1px solid var(--border-accent); margin-bottom:6px;">' +
         '<h3>Tu espacio de entrenamiento está listo</h3>' +
-        '<p>Este perfil aún no tiene rutinas. Crea una a tu medida, importa un PDF, elige una plantilla editable o entrena libre arriba.</p>' +
+        '<p>Este perfil aún no tiene rutinas. Carga el plan oficial de Carlos Graña en 1 toque, crea una a tu medida, importa un PDF o elige otra plantilla.</p>' +
         '<div style="display:flex; justify-content:center; gap:8px; flex-wrap:wrap;">' +
-        '  <button class="btn-primary" id="btnEmptyCreate">➕ Crear Rutina</button>' +
-        '  <button class="btn-secondary" id="btnEmptyTemplates">✨ Ver Plantillas</button>' +
+        '  <button class="btn-primary" id="btnEmptyLoadCGM">⭐ Cargar Plan CGM (Carlos Graña)</button>' +
+        '  <button class="btn-secondary" id="btnEmptyCreate">➕ Crear Rutina</button>' +
+        '  <button class="btn-secondary" id="btnEmptyTemplates">✨ Más Plantillas</button>' +
         '</div>' +
         '</div>';
+      escuchar($('btnEmptyLoadCGM'), 'click', function() {
+        var tplCGM = DB.plantillas && DB.plantillas[0] ? JSON.parse(JSON.stringify(DB.plantillas[0])) : null;
+        if (!tplCGM) return;
+        var g = Storage.guardarRutina({
+          id: null,
+          titulo: 'Rutina Oficial CGM · Carlos Graña (4 Días)',
+          descripcion: tplCGM.descripcion,
+          dias: tplCGM.dias
+        });
+        Storage.establecerRutinaActiva(g.id);
+        renderizarLobbyRutinas();
+        mostrarToast('¡Plan CGM de Carlos Graña cargado en tu perfil!');
+      });
       escuchar($('btnEmptyCreate'), 'click', function() { abrirConstructorRutina(null); });
       escuchar($('btnEmptyTemplates'), 'click', abrirModalPlantillas);
       if (daysSection) daysSection.style.display = 'none';
@@ -1455,7 +1469,7 @@
       vid.pause(); vid.src = ''; vid.style.display = 'none';
       ifr.style.display = 'block';
       ifr.src = 'https://www.youtube-nocookie.com/embed/' + (videoActual.youtubeId || 'eGo4IYlbE5g') + '?autoplay=1&controls=0&rel=0&playsinline=1&loop=1&playlist=' + (videoActual.youtubeId || 'eGo4IYlbE5g');
-      if ($('btnVideoSwitchSource')) $('btnVideoSwitchSource').textContent = 'Ver vídeo original';
+      if ($('btnVideoSwitchSource')) $('btnVideoSwitchSource').textContent = 'Ver vídeo de Carlos Graña';
     }
     videoActual.fuente = fuente;
   }
@@ -1614,7 +1628,7 @@
     try {
       var url = await Storage.generarEnlaceMagico(rutinaId);
       var r = Storage.obtenerRutinaPorId(rutinaId);
-      var msg = '¡Hola! Te comparto la rutina "' + r.titulo + '" para EntrenoPro. Toca este enlace desde tu móvil para cargarla en tu perfil:\n\n' + url;
+      var msg = '¡Hola! Te comparto la rutina "' + r.titulo + '" en CGM Rendimiento · EntrenoPro (con los vídeos oficiales de Carlos Graña). Toca este enlace desde tu móvil para cargarla en tu perfil:\n\n' + url;
       $('magicLinkPreviewText').value = msg;
       $('btnShareWhatsApp').href = 'https://wa.me/?text=' + encodeURIComponent(msg);
       $('magicLinkModal').classList.add('open');
@@ -2005,7 +2019,7 @@
 
     // Registrar Service Worker PWA
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js?v=1').catch(function() {});
+      navigator.serviceWorker.register('./sw.js?v=2').catch(function() {});
     }
     window.addEventListener('beforeinstallprompt', function(e) {
       e.preventDefault(); peticionPWA = e;

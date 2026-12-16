@@ -1,18 +1,29 @@
 {
-  "name": "EntrenoPro · Tracker Multi-Usuario",
-  "short_name": "EntrenoPro",
-  "description": "Aplicación universal de entrenamiento de fuerza multi-usuario con rutinas personalizadas, seguimiento 1RM, importador PDF y vídeos.",
+  "name": "CGM Rendimiento · EntrenoPro",
+  "short_name": "CGM Entreno",
+  "description": "Aplicación multi-usuario de entrenamiento de fuerza · CGM Rendimiento y Videoteca Oficial de Carlos Graña",
   "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#090d16",
   "theme_color": "#090d16",
   "lang": "es",
   "icons": [
     {
+      "src": "./icon.png",
+      "sizes": "192x192 512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon.jpg",
+      "sizes": "192x192 512x512",
+      "type": "image/jpeg"
+    },
+    {
       "src": "./icon.svg",
       "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "type": "image/svg+xml"
     }
   ]
 }
