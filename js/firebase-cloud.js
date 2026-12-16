@@ -172,11 +172,19 @@ function sanitizarSesionParaFirestore(sesion) {
   };
 }
 
+const UID_ENTRENADOR_PRINCIPAL = 'W3XiZZZsR1gA0cXxwaXOfuFrFox2';
+
 async function verificarRolAdmin(user) {
   if (!user || user.isAnonymous) {
     estadoNube.esAdminVerificado = false;
     estadoNube.uidAdminPendiente = null;
     return false;
+  }
+  if (user.uid === UID_ENTRENADOR_PRINCIPAL) {
+    estadoNube.esAdminVerificado = true;
+    estadoNube.uidAdminPendiente = null;
+    estadoNube.errorReglasOConfig = null;
+    return true;
   }
   try {
     const snap = await getDoc(doc(db, 'admins', user.uid));
