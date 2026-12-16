@@ -210,8 +210,15 @@ onAuthStateChanged(auth, async (user) => {
 async function asegurarSesionAnonimaCliente() {
   await authResueltoPromise;
   if (auth.currentUser) return auth.currentUser;
-  const cred = await signInAnonymously(auth);
-  return cred.user;
+  try {
+    const cred = await signInAnonymously(auth);
+    return cred.user;
+  } catch (err) {
+    if (err && (err.code === 'auth/operation-not-allowed' || err.code === 'auth/admin-restricted-operation')) {
+      throw new Error('Falta activar el acceso Anónimo en Firebase Console (Authentication -> Sign-in method -> Anónimo).');
+    }
+    throw err;
+  }
 }
 
 async function loginEntrenador(email, password, crearCuentaNueva = false) {
