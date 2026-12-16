@@ -279,7 +279,9 @@
     if (!datos.rutinaActivaId) {
       datos.rutinaActivaId = r.id;
     }
-    guardarDatosUsuario(datos);
+    if (!guardarDatosUsuario(datos)) {
+      throw new Error('Tu navegador bloqueó el guardado local o no hay espacio disponible.');
+    }
     return r;
   }
 

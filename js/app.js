@@ -1104,14 +1104,21 @@
 
   function guardarRutinaDesdeConstructor() {
     if (!rutinaEnConstruccion) return;
-    rutinaEnConstruccion.titulo = ($('builderRoutineTitle').value || '').trim() || 'Mi Rutina Personalizada';
-    rutinaEnConstruccion.descripcion = ($('builderRoutineDesc').value || '').trim();
+    if (document.activeElement && typeof document.activeElement.blur === 'function') {
+      document.activeElement.blur();
+    }
+    rutinaEnConstruccion.titulo = ($('builderRoutineTitle') ? $('builderRoutineTitle').value : '').trim() || 'Mi Rutina Personalizada';
+    rutinaEnConstruccion.descripcion = ($('builderRoutineDesc') ? $('builderRoutineDesc').value : '').trim();
 
-    var guardada = Storage.guardarRutina(rutinaEnConstruccion);
-    Storage.establecerRutinaActiva(guardada.id);
-    cerrarConstructorRutina();
-    renderizarLobbyRutinas();
-    mostrarToast('Rutina "' + guardada.titulo + '" guardada correctamente');
+    try {
+      var guardada = Storage.guardarRutina(rutinaEnConstruccion);
+      Storage.establecerRutinaActiva(guardada.id);
+      cerrarConstructorRutina();
+      renderizarLobbyRutinas();
+      mostrarToast('Rutina "' + guardada.titulo + '" guardada correctamente');
+    } catch (err) {
+      alert('No se pudo guardar la rutina: ' + err.message);
+    }
   }
 
   // ===========================================================================
@@ -1934,6 +1941,7 @@
     escuchar($('closeBuilderModalBtn'), 'click', cerrarConstructorRutina);
     escuchar($('btnCancelBuilder'), 'click', cerrarConstructorRutina);
     escuchar($('btnSaveBuilder'), 'click', guardarRutinaDesdeConstructor);
+    escuchar($('btnSaveBuilderTop'), 'click', guardarRutinaDesdeConstructor);
     escuchar($('btnBuilderAddDay'), 'click', function() {
       if (!rutinaEnConstruccion) return;
       var n = rutinaEnConstruccion.dias.length + 1;
@@ -2172,7 +2180,7 @@
 
     // Registrar Service Worker PWA
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js?v=6').catch(function() {});
+      navigator.serviceWorker.register('./sw.js?v=7').catch(function() {});
     }
     window.addEventListener('beforeinstallprompt', function(e) {
       e.preventDefault(); peticionPWA = e;

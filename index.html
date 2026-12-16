@@ -14,7 +14,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" href="icon.png">
   <link rel="apple-touch-icon" href="icon.png">
-  <link rel="stylesheet" href="styles.css?v=6">
+  <link rel="stylesheet" href="styles.css?v=7">
 </head>
 <body>
 
@@ -556,7 +556,10 @@
           <span class="badge-gold">Tu Rutina</span>
           <h3 id="builderModalTitle">Hacer nueva rutina</h3>
         </div>
-        <button id="closeBuilderModalBtn" class="modal-close-btn">✕</button>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <button id="btnSaveBuilderTop" type="button" class="btn-primary-sm">Guardar</button>
+          <button id="closeBuilderModalBtn" type="button" class="modal-close-btn">✕</button>
+        </div>
       </div>
       <div class="modal-body-scroll">
         <div class="builder-meta-grid">
@@ -570,11 +573,11 @@
           </div>
         </div>
         <div id="builderDaysContainer" class="builder-days-container"></div>
-        <button id="btnBuilderAddDay" class="btn-secondary" style="width:100%; margin-top:10px;">+ Añadir otro día</button>
+        <button id="btnBuilderAddDay" type="button" class="btn-secondary" style="width:100%; margin-top:10px;">+ Añadir otro día</button>
       </div>
       <div class="modal-footer">
-        <button id="btnCancelBuilder" class="btn-secondary">Cancelar</button>
-        <button id="btnSaveBuilder" class="btn-primary">Guardar rutina</button>
+        <button id="btnCancelBuilder" type="button" class="btn-secondary">Cancelar</button>
+        <button id="btnSaveBuilder" type="button" class="btn-primary">Guardar rutina</button>
       </div>
     </div>
   </div>
@@ -888,10 +891,10 @@
   <!-- Scripts Modulares -->
   <script src="lib/pdf.min.js"></script>
   <script src="lib/pdf.worker.min.js"></script>
-  <script src="js/storage.js?v=6"></script>
-  <script src="js/ejercicios-db.js?v=6"></script>
-  <script src="js/pdf-parser.js?v=6"></script>
-  <script src="js/charts.js?v=6"></script>
-  <script src="js/app.js?v=6"></script>
+  <script src="js/storage.js?v=7"></script>
+  <script src="js/ejercicios-db.js?v=7"></script>
+  <script src="js/pdf-parser.js?v=7"></script>
+  <script src="js/charts.js?v=7"></script>
+  <script src="js/app.js?v=7"></script>
 </body>
 </html>
