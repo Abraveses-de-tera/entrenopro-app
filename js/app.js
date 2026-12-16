@@ -155,7 +155,7 @@
 
     if (rutinas.length === 0) {
       cont.innerHTML = '<div class="empty-routines-card">' +
-        '<img src="icon.png" alt="CGM Rendimiento" style="width:58px; height:58px; border-radius:14px; border:1px solid var(--border-accent); margin-bottom:6px;">' +
+        '<img src="icon.png" alt="CGM Performance" style="width:62px; height:62px; border-radius:14px; border:1px solid var(--border-accent); margin-bottom:6px;">' +
         '<h3>¿Cómo quieres empezar?</h3>' +
         '<p>Todavía no tienes ninguna rutina guardada. Elige la de Carlos Graña para empezar al instante, busca otra ya hecha o crea la tuya:</p>' +
         '<div style="display:flex; justify-content:center; gap:8px; flex-wrap:wrap;">' +
@@ -1644,7 +1644,7 @@
     canvas.width = window.innerWidth;
     canvas.height = window.innerHeight;
     var pzas = [];
-    var cols = ['#f59e0b', '#fbbf24', '#22c55e', '#38bdf8', '#ffffff'];
+    var cols = ['#dfb85b', '#f3d689', '#c69a38', '#22c55e', '#ffffff'];
     for (var i = 0; i < 65; i++) {
       pzas.push({
         x: Math.random() * canvas.width,
@@ -1968,11 +1968,11 @@
       var d = Storage.obtenerDatosUsuario(); d.ajustes.descansoDefectoSegs = Math.max(15, parseInt(e.target.value, 10) || 90); Storage.guardarDatosUsuario(d);
     });
 
-    // Exportar / Importar Perfiles y Global
+    // Exportar / Importar Personas y Copia Global
     escuchar($('btnExportActiveProfile'), 'click', function() {
       var paq = Storage.exportarPerfilActual();
       var nom = paq.perfil.nombre.replace(/[^a-z0-9]/gi, '_').toLowerCase();
-      descargarArchivoJSON(paq, 'entrenopro_perfil_' + nom + '.json');
+      descargarArchivoJSON(paq, 'cgm_performance_datos_' + nom + '.json');
     });
     escuchar($('btnImportProfileFile'), 'click', function() { $('importProfileFileInput').click(); });
     escuchar($('importProfileFileInput'), 'change', function(e) {
@@ -1983,14 +1983,14 @@
           var paq = JSON.parse(ev.target.result);
           var nuevo = Storage.importarPerfilComoNuevoOActualizar(paq, false);
           refrescarTodaLaApp();
-          mostrarToast('Perfil importado: ' + nuevo.nombre);
-        } catch (err) { alert('Error importando perfil: ' + err.message); }
+          mostrarToast('Datos cargados para: ' + nuevo.nombre);
+        } catch (err) { alert('Ese archivo no es válido: ' + err.message); }
       };
       rd.readAsText(f);
       e.target.value = '';
     });
     escuchar($('btnExportGlobalBackup'), 'click', function() {
-      descargarArchivoJSON(Storage.exportarTodoElSistema(), 'entrenopro_copia_global_' + new Date().toISOString().split('T')[0] + '.json');
+      descargarArchivoJSON(Storage.exportarTodoElSistema(), 'cgm_performance_copia_total_' + new Date().toISOString().split('T')[0] + '.json');
     });
     escuchar($('btnImportGlobalBackup'), 'click', function() { $('importGlobalBackupInput').click(); });
     escuchar($('importGlobalBackupInput'), 'change', function(e) {
@@ -2009,7 +2009,7 @@
 
     // Registrar Service Worker PWA
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js?v=3').catch(function() {});
+      navigator.serviceWorker.register('./sw.js?v=4').catch(function() {});
     }
     window.addEventListener('beforeinstallprompt', function(e) {
       e.preventDefault(); peticionPWA = e;

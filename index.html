@@ -3,34 +3,34 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#090d16">
+  <meta name="theme-color" content="#050505">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="CGM Entreno">
-  <meta name="description" content="Tu cuaderno de entrenamiento en el gimnasio: elige tu rutina, apunta tus pesos y mira los vídeos de Carlos Graña.">
+  <meta name="apple-mobile-web-app-title" content="CGM Performance">
+  <meta name="description" content="CGM Performance · Tu cuaderno de entrenamiento en el gimnasio con los vídeos de Carlos Graña.">
 
-  <title>CGM Rendimiento · Tu Entrenamiento</title>
+  <title>CGM Performance</title>
 
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" href="icon.png">
   <link rel="apple-touch-icon" href="icon.png">
-  <link rel="stylesheet" href="styles.css?v=3">
+  <link rel="stylesheet" href="styles.css?v=4">
 </head>
 <body>
 
   <!-- Confeti para celebrar el fin de entrenamiento -->
   <canvas id="confettiCanvas"></canvas>
 
-  <!-- Cabecera Superior con Logo CGM y Selector Rápido de Perfil -->
+  <!-- Cabecera Superior con Logo CGM Performance -->
   <header class="app-header">
     <div class="header-container">
       <div class="brand-wrapper">
-        <img src="icon.png" alt="Logo CGM Rendimiento - Carlos Graña" class="brand-logo-img">
+        <img src="icon.png" alt="Logo CGM Performance - Carlos Graña" class="brand-logo-img">
         <div class="brand-info">
-          <h1>CGM RENDIMIENTO</h1>
+          <h1>CGM PERFORMANCE</h1>
           <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
             <span style="font-size:10px; color:var(--text-dim); font-weight:700;">Carlos Graña ·</span>
-            <button id="headerProfileSwitchBtn" class="header-profile-pill" title="Cambiar o crear usuario">
+            <button id="headerProfileSwitchBtn" class="header-profile-pill" title="Cambiar de persona">
               <span id="headerProfileAvatar">🏋️</span>
               <span id="headerProfileName">Mi Perfil</span>
               <span class="caret">▾</span>
@@ -40,8 +40,8 @@
       </div>
       <div class="header-actions">
         <button id="wakeLockBtn" class="icon-btn" title="Mantener pantalla encendida">☀️</button>
-        <button id="soundToggleBtn" class="icon-btn active" title="Sonido y vibración de descanso">🔔</button>
-        <button id="plateCalcQuickBtn" class="icon-btn" title="Calculadora rápida de discos">⚖️</button>
+        <button id="soundToggleBtn" class="icon-btn active" title="Sonido del descanso">🔔</button>
+        <button id="plateCalcQuickBtn" class="icon-btn" title="¿Qué discos pongo?">⚖️</button>
       </div>
     </div>
   </header>
@@ -50,7 +50,7 @@
   <div class="main-container">
     <div id="pwaBanner" class="pwa-banner">
       <div class="pwa-banner-text">
-        <strong>📱 Instalar CGM Rendimiento en tu móvil</strong>
+        <strong>📱 Instalar CGM Performance en tu móvil</strong>
         <span>Úsala en el gimnasio a pantalla completa y sin internet</span>
       </div>
       <button id="pwaInstallBtn" class="pwa-install-btn">Instalar</button>
@@ -778,10 +778,10 @@
   <!-- Scripts Modulares -->
   <script src="lib/pdf.min.js"></script>
   <script src="lib/pdf.worker.min.js"></script>
-  <script src="js/storage.js?v=3"></script>
-  <script src="js/ejercicios-db.js?v=3"></script>
-  <script src="js/pdf-parser.js?v=3"></script>
-  <script src="js/charts.js?v=3"></script>
-  <script src="js/app.js?v=3"></script>
+  <script src="js/storage.js?v=4"></script>
+  <script src="js/ejercicios-db.js?v=4"></script>
+  <script src="js/pdf-parser.js?v=4"></script>
+  <script src="js/charts.js?v=4"></script>
+  <script src="js/app.js?v=4"></script>
 </body>
 </html>

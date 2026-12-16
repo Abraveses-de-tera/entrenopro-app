@@ -1,12 +1,12 @@
 {
-  "name": "CGM Rendimiento · EntrenoPro",
-  "short_name": "CGM Entreno",
-  "description": "Aplicación multi-usuario de entrenamiento de fuerza · CGM Rendimiento y Videoteca Oficial de Carlos Graña",
+  "name": "CGM Performance",
+  "short_name": "CGM Performance",
+  "description": "CGM Performance · Tu cuaderno de entrenamiento en el gimnasio con los vídeos de Carlos Graña.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#090d16",
-  "theme_color": "#090d16",
+  "background_color": "#050505",
+  "theme_color": "#050505",
   "lang": "es",
   "icons": [
     {

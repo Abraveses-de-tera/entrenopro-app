@@ -69,7 +69,7 @@
       var grp = keys[i];
       var val = datos[grp];
       var pct = Math.min(100, Math.round((val / maxSeries) * 100));
-      var estadoColor = val >= 10 ? '#22c55e' : (val >= 4 ? '#f59e0b' : '#64748b');
+      var estadoColor = val >= 10 ? '#22c55e' : (val >= 4 ? '#dfb85b' : '#736c60');
 
       html += '<div class="muscle-bar-row">';
       html += '  <div class="muscle-bar-label"><span>' + grp + '</span><strong>' + val + ' series</strong></div>';
@@ -135,7 +135,7 @@
       return;
     }
 
-    cont.innerHTML = construirSvgLinea(puntos, 'onerm', 'Fuerza máxima estimada', '#f59e0b');
+    cont.innerHTML = construirSvgLinea(puntos, 'onerm', 'Fuerza máxima estimada', '#dfb85b');
   }
 
   function renderizarGraficaPesoCorporal(contenedorId, registros) {
@@ -155,7 +155,7 @@
       };
     });
 
-    cont.innerHTML = construirSvgLinea(puntos, 'peso', 'Peso (kg)', '#38bdf8');
+    cont.innerHTML = construirSvgLinea(puntos, 'peso', 'Peso (kg)', '#f3d689');
   }
 
   function construirSvgLinea(puntos, campo, etiqueta, color) {
@@ -199,13 +199,13 @@
 
     for (var j = 0; j < coords.length; j++) {
       var c = coords[j];
-      svg += '  <circle cx="' + c.x + '" cy="' + c.y + '" r="3.5" fill="#0f172a" stroke="' + color + '" stroke-width="2"></circle>';
+      svg += '  <circle cx="' + c.x + '" cy="' + c.y + '" r="3.5" fill="#0d0d0d" stroke="' + color + '" stroke-width="2"></circle>';
       if (j === 0 || j === coords.length - 1 || coords.length <= 6) {
-        svg += '  <text x="' + c.x + '" y="' + (c.y - 8) + '" text-anchor="middle" fill="#e2e8f0" font-size="9" font-weight="700">' + c.val + '</text>';
+        svg += '  <text x="' + c.x + '" y="' + (c.y - 8) + '" text-anchor="middle" fill="#faf7f0" font-size="9" font-weight="700">' + c.val + '</text>';
       }
     }
-    svg += '  <text x="' + padX + '" y="' + (h - 4) + '" text-anchor="start" fill="#94a3b8" font-size="9">' + coords[0].fecha + '</text>';
-    svg += '  <text x="' + (w - padX) + '" y="' + (h - 4) + '" text-anchor="end" fill="#94a3b8" font-size="9">' + coords[coords.length - 1].fecha + '</text>';
+    svg += '  <text x="' + padX + '" y="' + (h - 4) + '" text-anchor="start" fill="#9c9486" font-size="9">' + coords[0].fecha + '</text>';
+    svg += '  <text x="' + (w - padX) + '" y="' + (h - 4) + '" text-anchor="end" fill="#9c9486" font-size="9">' + coords[coords.length - 1].fecha + '</text>';
     svg += '</svg>';
 
     return svg;

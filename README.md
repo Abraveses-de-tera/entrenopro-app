@@ -1,4 +1,4 @@
-# EntrenoPro · Tracker Universal de Gimnasio (Multi-Usuario)
+# CGM Performance · Cuaderno de Entrenamiento Multi-Usuario
 
 Aplicación web progresiva (**PWA**) estática, sin servidores ni dependencias pesadas, inspirada en los proyectos de entrenamiento con más estrellas de GitHub (**openGym**, **Workout.cool** y **wger**) y evolucionada desde la base tecnológica de *cgm-workout-app*.
 
