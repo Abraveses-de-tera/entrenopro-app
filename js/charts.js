@@ -142,18 +142,29 @@
     var cont = document.getElementById(contenedorId);
     if (!cont) return;
 
-    if (!Array.isArray(registros) || registros.length === 0) {
+    var puntos = [];
+    if (Array.isArray(registros)) {
+      var ultimos = registros.slice(-15);
+      for (var i = 0; i < ultimos.length; i++) {
+        var item = ultimos[i];
+        if (!item) continue;
+        var val = parseFloat(item.peso !== undefined ? item.peso : item.pesoKg);
+        if (isNaN(val) || !isFinite(val) || val <= 0) continue;
+        var f = new Date(item.fecha || Date.now());
+        var fechaStr = isNaN(f.getTime())
+          ? String(item.fecha || '')
+          : f.toLocaleDateString('es-ES', { day: '2-digit', month: 'short' });
+        puntos.push({
+          fechaStr: fechaStr,
+          peso: Math.round(val * 10) / 10
+        });
+      }
+    }
+
+    if (puntos.length === 0) {
       cont.innerHTML = '<div class="chart-empty-state">Apunta tu peso arriba para ir viendo tu evolución.</div>';
       return;
     }
-
-    var puntos = registros.slice(-15).map(function(item) {
-      var f = new Date(item.fecha);
-      return {
-        fechaStr: f.toLocaleDateString('es-ES', { day: '2-digit', month: 'short' }),
-        peso: parseFloat(item.pesoKg)
-      };
-    });
 
     cont.innerHTML = construirSvgLinea(puntos, 'peso', 'Peso (kg)', '#f3d689');
   }
@@ -166,7 +177,7 @@
         '</div>';
     }
 
-    var w = 340, h = 140, padX = 28, padY = 20;
+    var w = 340, h = 148, padX = 28, padY = 24;
     var vals = puntos.map(function(p) { return p[campo]; });
     var minV = Math.min.apply(null, vals);
     var maxV = Math.max.apply(null, vals);

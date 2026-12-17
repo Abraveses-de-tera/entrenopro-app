@@ -1038,7 +1038,17 @@
     if ($('statTotalVolume')) $('statTotalVolume').textContent = volTotal >= 1000 ? (Math.round(volTotal / 100) / 10) + ' t' : volTotal + ' kg';
     if ($('statWeeklySessions')) $('statWeeklySessions').textContent = sesSem;
     if ($('statCurrentBodyWeight')) {
-      $('statCurrentBodyWeight').textContent = pesos.length > 0 ? (pesos[pesos.length - 1].peso + ' kg') : '-- kg';
+      var pesosValidos = pesos.filter(function(p) {
+        var pv = p ? parseFloat(p.peso !== undefined ? p.peso : p.pesoKg) : NaN;
+        return !isNaN(pv) && pv > 0;
+      });
+      if (pesosValidos.length > 0) {
+        var ultP = pesosValidos[pesosValidos.length - 1];
+        var ultNum = parseFloat(ultP.peso !== undefined ? ultP.peso : ultP.pesoKg);
+        $('statCurrentBodyWeight').textContent = (Math.round(ultNum * 10) / 10) + ' kg';
+      } else {
+        $('statCurrentBodyWeight').textContent = '-- kg';
+      }
     }
 
     if (Charts) {
@@ -1671,15 +1681,21 @@
       if (Charts) Charts.renderizarGraficaProgresionEjercicio('exerciseChartContainer', $('progressExerciseSelect').value, Storage.obtenerDatos().historial || []);
     });
     escuchar($('btnAddBodyWeight'), 'click', function() {
-      var v = parseFloat($('bodyWeightInput').value);
-      if (isNaN(v) || v < 25 || v > 300) return mostrarToast('Introduce un peso válido');
+      var raw = String(($('bodyWeightInput') && $('bodyWeightInput').value) || '').replace(',', '.').trim();
+      var v = parseFloat(raw);
+      if (isNaN(v) || v < 25 || v > 300) return mostrarToast('Introduce un peso válido (ej. 78.5)');
+      var vLimpio = Math.round(v * 10) / 10;
       var d = Storage.obtenerDatos();
       if (!Array.isArray(d.pesosCorporales)) d.pesosCorporales = [];
-      d.pesosCorporales.push({ fecha: new Date().toISOString().split('T')[0], peso: Math.round(v * 10) / 10 });
+      d.pesosCorporales = d.pesosCorporales.filter(function(p) {
+        var pv = p ? parseFloat(p.peso !== undefined ? p.peso : p.pesoKg) : NaN;
+        return !isNaN(pv) && pv > 0;
+      });
+      d.pesosCorporales.push({ fecha: new Date().toISOString().split('T')[0], peso: vLimpio, pesoKg: vLimpio });
       Storage.guardarDatos(d);
       $('bodyWeightInput').value = '';
       renderizarPestanaProgreso();
-      mostrarToast('Peso apuntado: ' + v + ' kg');
+      mostrarToast('Peso apuntado: ' + vLimpio + ' kg');
     });
 
     // Catálogo Vídeos (solo lectura)
@@ -1792,7 +1808,7 @@
 
     // Service Worker & PWA install banner
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js?v=18').then(function(reg) {
+      navigator.serviceWorker.register('./sw.js?v=19').then(function(reg) {
         reg.addEventListener('updatefound', function() {
           var nuevoSw = reg.installing;
           if (!nuevoSw) return;
