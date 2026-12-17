@@ -34,7 +34,10 @@ import {
   construirEmailInterno
 } from './firebase-config.js';
 
-const UID_ENTRENADOR_PRINCIPAL = 'W3XiZZZsR1gA0cXxwaXOfuFrFox2';
+const UIDS_ENTRENADORES_AUTORIZADOS = [
+  'W3XiZZZsR1gA0cXxwaXOfuFrFox2',
+  'OeEcI47kbigzthAQ74pt5kDM7nq2'
+];
 
 // Instancia principal AISLADA para la sesión del Entrenador (app con nombre propio
 // para no colisionar nunca en IndexedDB/Auth con la sesión de Cliente en el mismo origen)
@@ -68,7 +71,7 @@ function emitirEstado() {
 
 async function verificarEsAdmin(user) {
   if (!user) return false;
-  if (user.uid === UID_ENTRENADOR_PRINCIPAL) return true;
+  if (UIDS_ENTRENADORES_AUTORIZADOS.indexOf(user.uid) !== -1) return true;
   try {
     const snap = await getDoc(doc(db, 'admins', user.uid));
     return snap.exists() && snap.data().activo !== false;
