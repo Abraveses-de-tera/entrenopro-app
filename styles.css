@@ -2035,10 +2035,25 @@ html, body {
   gap: 6px;
 }
 
+.admin-catalog-filters-3 {
+  grid-template-columns: 1fr 170px 175px;
+}
+
+.check-btn {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.btn-video-trigger {
+  min-height: 36px;
+  padding: 6px 11px;
+}
+
 @media (max-width: 600px) {
   .admin-top-nav { grid-template-columns: repeat(2, 1fr); }
   .admin-filter-toolbar { grid-template-columns: 1fr; }
   .admin-clients-grid { grid-template-columns: 1fr; }
+  .admin-catalog-filters-3 { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 520px) {

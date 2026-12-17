@@ -103,6 +103,7 @@
   var destinoPicker = { modo: 'builder', dayIdx: 0, exIdx: 0 };
   var pdfDestinoClienteId = null;
   var historialClienteWaTexto = '';
+  var editandoEjercicioCatalogo = null;
 
   function traducirErrorFirebase(err) {
     var msg = (err && err.message) ? String(err.message) : 'Error inesperado';
@@ -588,6 +589,22 @@
       }
     }
 
+    var otrasAsig = asignacionesCache.filter(function(a) { return a.status === 'active' && a.clientId !== clientId; });
+    if (otrasAsig.length > 0) {
+      html += '<div style="font-size:11px; color:var(--text-dim); font-weight:800; margin-top:8px;">DUPLICAR DE OTRO CLIENTE</div>';
+      for (var o = 0; o < otrasAsig.length; o++) {
+        var oa = otrasAsig[o];
+        var clOrig = clientesCache.filter(function(c) { return c.id === oa.clientId; })[0];
+        var nomOrig = clOrig ? (clOrig.displayName || clOrig.username) : oa.clientId;
+        html += '<div class="routine-item-card" style="padding:10px 12px;">';
+        html += '  <div class="routine-card-top">';
+        html += '    <div><div class="routine-card-title" style="font-size:14px;">' + escaparHTML(oa.titulo) + '</div><div class="routine-card-meta">Copia de ' + escaparHTML(nomOrig) + ' · ' + ((oa.dias && oa.dias.length) || 0) + ' días</div></div>';
+        html += '    <button type="button" class="btn-secondary-sm btn-pick-assign-clone" data-aid="' + escaparHTML(oa.id) + '">Duplicar y asignar</button>';
+        html += '  </div>';
+        html += '</div>';
+      }
+    }
+
     cont.innerHTML = html;
     cont.querySelectorAll('.btn-pick-assign-master').forEach(function(b) {
       b.addEventListener('click', async function() {
@@ -601,6 +618,18 @@
         var tp = tpls[parseInt(b.dataset.tidx, 10)];
         if (!tp) return;
         await confirmarAsignacionCliente(clientId, { id: 'tpl_' + b.dataset.tidx, titulo: tp.nombre, descripcion: tp.descripcion, dias: tp.dias });
+      });
+    });
+    cont.querySelectorAll('.btn-pick-assign-clone').forEach(function(b) {
+      b.addEventListener('click', async function() {
+        var asigOrig = asignacionesCache.filter(function(x) { return x.id === b.dataset.aid; })[0];
+        if (!asigOrig) return;
+        await confirmarAsignacionCliente(clientId, {
+          id: asigOrig.routineId || ('rut_' + Date.now().toString(36)),
+          titulo: asigOrig.titulo,
+          descripcion: asigOrig.descripcion || '',
+          dias: JSON.parse(JSON.stringify(asigOrig.dias || []))
+        });
       });
     });
 
@@ -1060,6 +1089,28 @@
     });
   }
 
+  function abrirModalEjercicioCatalogo(exExistente) {
+    editandoEjercicioCatalogo = exExistente || null;
+    if ($('customExerciseModalTitle')) {
+      $('customExerciseModalTitle').textContent = exExistente ? 'Editar Ejercicio y Vídeo' : 'Nuevo Ejercicio en Catálogo';
+    }
+    if ($('customExNameInput')) $('customExNameInput').value = exExistente ? (exExistente.nombre || '') : '';
+    if ($('customExGroupSelect')) {
+      var g = exExistente && exExistente.grupo ? exExistente.grupo.split(' ')[0] : 'Pecho';
+      $('customExGroupSelect').value = g;
+      if ($('customExGroupSelect').value !== g) $('customExGroupSelect').value = 'Pecho';
+    }
+    if ($('customExVideoInput')) {
+      var vidAct = exExistente && global.CGM_VIDEO_UTILS ? global.CGM_VIDEO_UTILS.resolverVideoDeEjercicio(exExistente) : null;
+      $('customExVideoInput').value = (exExistente && (exExistente.video_url || (vidAct && vidAct.tieneVideo ? vidAct.video_url : ''))) || '';
+    }
+    if ($('customExVideoVerifyMsg')) {
+      $('customExVideoVerifyMsg').style.display = 'none';
+      $('customExVideoVerifyMsg').textContent = '';
+    }
+    if ($('customExerciseModal')) $('customExerciseModal').classList.add('open');
+  }
+
   function renderizarCatalogoAdmin() {
     var cont = $('adminCatalogList');
     if (!cont || !DB) return;
@@ -1067,10 +1118,21 @@
 
     var txt = DB.normalizar(($('adminCatalogSearch') && $('adminCatalogSearch').value) || '');
     var grp = ($('adminCatalogGroup') && $('adminCatalogGroup').value) || '';
+    var vFilt = ($('adminCatalogVideoFilter') && $('adminCatalogVideoFilter').value) || 'all';
+
     var lista = DB.obtenerLista().filter(function(ex) {
       if (grp && (ex.grupo || '').indexOf(grp) === -1) return false;
-      return coincideBusquedaEjercicio(ex, txt);
+      if (!coincideBusquedaEjercicio(ex, txt)) return false;
+      var vidInfo = global.CGM_VIDEO_UTILS ? global.CGM_VIDEO_UTILS.resolverVideoDeEjercicio(ex) : null;
+      var tieneVid = !!(vidInfo ? vidInfo.tieneVideo : ((ex.driveId && ex.estado !== 'rehacer') || ex.youtubeId));
+      if (vFilt === 'with_video' && !tieneVid) return false;
+      if (vFilt === 'no_video' && tieneVid) return false;
+      return true;
     });
+
+    if ($('adminCatalogCountBadge')) {
+      $('adminCatalogCountBadge').textContent = lista.length;
+    }
 
     if (lista.length === 0) {
       cont.innerHTML = '<p class="helper-text">No hay ejercicios con ese filtro.</p>';
@@ -1082,13 +1144,29 @@
       var ex = lista[i];
       var vidInfo = global.CGM_VIDEO_UTILS ? global.CGM_VIDEO_UTILS.resolverVideoDeEjercicio(ex) : null;
       var tieneVid = !!(vidInfo ? vidInfo.tieneVideo : ((ex.driveId && ex.estado !== 'rehacer') || ex.youtubeId));
-      var etiquetaVid = tieneVid ? ('Vídeo ' + ((vidInfo && vidInfo.video_type ? vidInfo.video_type.toUpperCase() : 'activo'))) : 'Sin vídeo';
+      var badgeVid = tieneVid
+        ? '<span class="status-pill status-active">' + escaparHTML((vidInfo && vidInfo.video_type ? vidInfo.video_type : 'OK').toUpperCase()) + '</span>'
+        : '<span class="status-pill status-inactive">Sin vídeo</span>';
+
       html += '<div class="catalog-ex-item">';
-      html += '  <div><strong>' + escaparHTML(ex.nombre) + '</strong><div style="font-size:11px; color:var(--text-dim);">' + escaparHTML(ex.grupo || '') + ' · ' + escaparHTML(etiquetaVid) + '</div></div>';
-      html += '  <span class="badge-info">' + (ex.video_url ? 'Excel/Nube' : (ex.id.indexOf('ex_custom_') === 0 ? 'Nube' : 'CGM')) + '</span>';
+      html += '  <div style="min-width:0; flex:1;">';
+      html += '    <strong>' + escaparHTML(ex.nombre) + '</strong>';
+      html += '    <div style="font-size:11px; color:var(--text-dim); margin-top:2px;">' + escaparHTML(ex.grupo || '') + ' · ' + (ex.video_url ? 'Excel/Nube' : (ex.id.indexOf('ex_custom_') === 0 ? 'Nube' : 'Base CGM')) + '</div>';
+      html += '  </div>';
+      html += '  <div style="display:flex; gap:6px; align-items:center; flex-shrink:0;">';
+      html += '    ' + badgeVid;
+      html += '    <button type="button" class="btn-secondary-sm btn-admin-edit-ex" data-ex-id="' + escaparHTML(ex.id) + '">Editar vídeo</button>';
+      html += '  </div>';
       html += '</div>';
     }
     cont.innerHTML = html;
+
+    cont.querySelectorAll('.btn-admin-edit-ex').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        var ej = DB.buscar(btn.dataset.exId);
+        if (ej) abrirModalEjercicioCatalogo(ej);
+      });
+    });
   }
 
   function poblarGruposEnSelectPreservando(selectEl) {
@@ -1542,18 +1620,50 @@
       $('exercisePickerModal').classList.remove('open');
     });
     escuchar($('btnPickerCreateCustom'), 'click', function() {
+      abrirModalEjercicioCatalogo(null);
       if ($('customExNameInput')) $('customExNameInput').value = ($('pickerSearchInput') && $('pickerSearchInput').value) || '';
-      if ($('customExVideoInput')) $('customExVideoInput').value = '';
-      if ($('customExerciseModal')) $('customExerciseModal').classList.add('open');
     });
 
-    // Catálogo & crear ejercicio nuevo en Firestore
+    // Catálogo & crear/editar ejercicio en Firestore con verificación YouTube
     escuchar($('adminCatalogSearch'), 'input', renderizarCatalogoAdmin);
     escuchar($('adminCatalogGroup'), 'change', renderizarCatalogoAdmin);
+    escuchar($('adminCatalogVideoFilter'), 'change', renderizarCatalogoAdmin);
     escuchar($('btnAdminOpenNewExercise'), 'click', function() {
-      if ($('customExNameInput')) $('customExNameInput').value = '';
-      if ($('customExVideoInput')) $('customExVideoInput').value = '';
-      if ($('customExerciseModal')) $('customExerciseModal').classList.add('open');
+      abrirModalEjercicioCatalogo(null);
+    });
+    escuchar($('btnVerifyCustomExVideo'), 'click', async function() {
+      var url = ($('customExVideoInput') && $('customExVideoInput').value || '').trim();
+      var box = $('customExVideoVerifyMsg');
+      if (!box) return;
+      if (!url) {
+        box.style.display = 'block';
+        box.textContent = 'Pega un enlace para comprobarlo.';
+        return;
+      }
+      var det = global.CGM_VIDEO_UTILS ? global.CGM_VIDEO_UTILS.detectarVideoDesdeUrl(url) : null;
+      if (!det || !det.tieneVideo) {
+        box.style.display = 'block';
+        box.style.color = '#f87171';
+        box.textContent = 'URL no válida (usa http:// o https://).';
+        return;
+      }
+      if (det.video_type === 'youtube' && global.CGM_VIDEO_UTILS.verificarTituloYoutubeOEmbed) {
+        box.style.display = 'block';
+        box.style.color = 'var(--text-dim)';
+        box.textContent = 'Comprobando título real en YouTube...';
+        var ytRes = await global.CGM_VIDEO_UTILS.verificarTituloYoutubeOEmbed(url);
+        if (ytRes.ok) {
+          box.style.color = '#4ade80';
+          box.textContent = 'YouTube verificado (' + ytRes.youtubeId + '): "' + ytRes.titulo + '"';
+        } else {
+          box.style.color = '#f87171';
+          box.textContent = 'Error en YouTube (HTTP ' + (ytRes.status || 'red') + '). Comprueba que el vídeo no sea privado o roto.';
+        }
+      } else {
+        box.style.display = 'block';
+        box.style.color = '#4ade80';
+        box.textContent = 'Detectado formato: ' + det.video_type.toUpperCase();
+      }
     });
     escuchar($('closeCustomExerciseBtn'), 'click', function() { $('customExerciseModal').classList.remove('open'); });
     escuchar($('btnCancelCustomEx'), 'click', function() { $('customExerciseModal').classList.remove('open'); });
@@ -1563,9 +1673,11 @@
       var videoUrl = ($('customExVideoInput') && $('customExVideoInput').value || '').trim();
       if (!nombre) return global.alert('Escribe el nombre del ejercicio.');
       var idsVid = extraerIdsVideo(videoUrl);
+      var idGuardar = editandoEjercicioCatalogo ? editandoEjercicioCatalogo.id : ('ex_custom_' + Date.now().toString(36));
+      var createdPrev = editandoEjercicioCatalogo && editandoEjercicioCatalogo.createdAt ? editandoEjercicioCatalogo.createdAt : undefined;
       try {
         var guardado = await AdminCloud().guardarEjercicioNube({
-          id: 'ex_custom_' + Date.now().toString(36),
+          id: idGuardar,
           nombre: nombre,
           grupo: grupo,
           video_url: idsVid.video_url || '',
@@ -1574,11 +1686,13 @@
           driveId: idsVid.driveId || '',
           youtubeId: idsVid.youtubeId || '',
           vimeoId: idsVid.vimeoId || '',
-          notas: ''
+          notas: (editandoEjercicioCatalogo && editandoEjercicioCatalogo.notas) || '',
+          createdAt: createdPrev
         });
-        ejerciciosNubeCache.unshift(guardado);
+        ejerciciosNubeCache = [guardado].concat(ejerciciosNubeCache.filter(function(x) { return x.id !== guardado.id; }));
         global.CGM_CUSTOM_EXERCISES = ejerciciosNubeCache;
         $('customExerciseModal').classList.remove('open');
+        editandoEjercicioCatalogo = null;
         mostrarToast('Ejercicio guardado en Firebase');
         renderizarCatalogoAdmin();
         if ($('exercisePickerModal') && $('exercisePickerModal').classList.contains('open')) {

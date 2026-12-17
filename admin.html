@@ -8,7 +8,7 @@
 
   <link rel="icon" type="image/png" href="icon.png">
   <link rel="apple-touch-icon" href="icon.png">
-  <link rel="stylesheet" href="styles.css?v=16">
+  <link rel="stylesheet" href="styles.css?v=20">
 </head>
 <body class="admin-body">
 
@@ -190,18 +190,23 @@
         <div class="card-block">
           <div class="card-header-row">
             <div>
-              <h2 class="card-title">Base de Datos de Ejercicios</h2>
-              <small style="font-size:11px; color:var(--text-dim);">Alimenta todo tu catálogo y sus vídeos desde un único Excel maestro o añade uno suelto.</small>
+              <h2 class="card-title">Base de Datos de Ejercicios <span id="adminCatalogCountBadge" class="badge-info" style="margin-left:6px;">0</span></h2>
+              <small style="font-size:11px; color:var(--text-dim);">Alimenta todo tu catálogo y sus vídeos desde un único Excel maestro o edita uno al instante.</small>
             </div>
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
               <button id="btnAdminOpenExcelImport" type="button" class="btn-primary-sm">Importar Excel (.xlsx / .csv)</button>
               <button id="btnAdminOpenNewExercise" type="button" class="btn-secondary-sm">+ Añadir ejercicio</button>
             </div>
           </div>
-          <div class="catalog-filters">
+          <div class="catalog-filters admin-catalog-filters-3">
             <input type="text" id="adminCatalogSearch" class="form-input" placeholder="Buscar ejercicio (press, jalón, prensa...)">
             <select id="adminCatalogGroup" class="form-select">
               <option value="">Todos los músculos</option>
+            </select>
+            <select id="adminCatalogVideoFilter" class="form-select">
+              <option value="all">Todos los vídeos</option>
+              <option value="with_video">Con vídeo listo</option>
+              <option value="no_video">Sin vídeo / Pendiente</option>
             </select>
           </div>
           <div id="adminCatalogList" class="catalog-grid"></div>
@@ -448,11 +453,11 @@
     </div>
   </div>
 
-  <!-- Modal Crear Ejercicio Personalizado (Nube Firestore) -->
+  <!-- Modal Crear / Editar Ejercicio y Vídeo (Nube Firestore) -->
   <div id="customExerciseModal" class="modal-overlay">
-    <div class="modal-content" style="max-width:420px;">
+    <div class="modal-content" style="max-width:440px;">
       <div class="modal-header">
-        <h3>Nuevo Ejercicio en Catálogo</h3>
+        <h3 id="customExerciseModalTitle">Nuevo Ejercicio en Catálogo</h3>
         <button id="closeCustomExerciseBtn" type="button" class="modal-close-btn">✕</button>
       </div>
       <div class="form-stack">
@@ -471,11 +476,16 @@
             <option value="Tríceps">Tríceps</option>
             <option value="Abdomen">Abdomen</option>
             <option value="Antebrazo">Antebrazo</option>
+            <option value="Trapecio">Trapecio</option>
           </select>
         </div>
         <div>
-          <label class="input-label">Enlace de Vídeo (YouTube o Google Drive, opcional)</label>
-          <input type="text" id="customExVideoInput" class="form-input" placeholder="https://youtu.be/... o enlace de Drive">
+          <label class="input-label">Enlace de Vídeo (MP4, YouTube, Vimeo o Drive)</label>
+          <input type="text" id="customExVideoInput" class="form-input" placeholder="https://youtu.be/... o enlace .mp4">
+          <div style="display:flex; align-items:center; gap:8px; margin-top:6px;">
+            <button id="btnVerifyCustomExVideo" type="button" class="btn-secondary-sm">Comprobar enlace</button>
+          </div>
+          <div id="customExVideoVerifyMsg" class="helper-text" style="display:none; margin-top:6px;"></div>
         </div>
       </div>
       <div class="modal-footer">
@@ -593,11 +603,11 @@
   <script src="lib/pdf.min.js"></script>
   <script src="lib/pdf.worker.min.js"></script>
   <script src="lib/xlsx.mini.min.js"></script>
-  <script src="js/video-utils.js?v=19"></script>
-  <script src="js/ejercicios-db.js?v=19"></script>
-  <script src="js/pdf-parser.js?v=19"></script>
-  <script src="js/excel-catalog-importer.js?v=19"></script>
-  <script type="module" src="js/firebase-admin.js?v=19"></script>
-  <script src="js/admin-app.js?v=19"></script>
+  <script src="js/video-utils.js?v=20"></script>
+  <script src="js/ejercicios-db.js?v=20"></script>
+  <script src="js/pdf-parser.js?v=20"></script>
+  <script src="js/excel-catalog-importer.js?v=20"></script>
+  <script type="module" src="js/firebase-admin.js?v=20"></script>
+  <script src="js/admin-app.js?v=20"></script>
 </body>
 </html>

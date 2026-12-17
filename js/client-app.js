@@ -622,7 +622,7 @@
         });
       } else {
         inp.addEventListener('input', function() {
-          entrenoActivo.ejercicios[inp.dataset.exIdx].series[inp.dataset.setIdx].peso = inp.value;
+          entrenoActivo.ejercicios[inp.dataset.exIdx].series[inp.dataset.setIdx].peso = String(inp.value || '').replace(',', '.');
           Storage.guardarEntrenoEnCurso(entrenoActivo);
         });
       }
@@ -892,16 +892,15 @@
     detenerCronometroDescanso();
     cronoDescanso.duracion = segundos || 90;
     cronoDescanso.restante = cronoDescanso.duracion;
+    cronoDescanso.finMs = Date.now() + cronoDescanso.duracion * 1000;
     cronoDescanso.activo = true;
 
     if ($('restTimerBar')) $('restTimerBar').classList.add('visible');
     actualizarPantallaDescanso();
 
-    var inicio = Date.now();
-    var objMs = cronoDescanso.duracion * 1000;
-
-    cronoDescanso.intervaloId = setInterval(function() {
-      var restMs = objMs - (Date.now() - inicio);
+    var tickDescanso = function() {
+      if (!cronoDescanso.activo) return;
+      var restMs = cronoDescanso.finMs - Date.now();
       var restSegs = Math.ceil(restMs / 1000);
       if (restSegs <= 0) {
         detenerCronometroDescanso();
@@ -919,7 +918,9 @@
         cronoDescanso.restante = restSegs;
         actualizarPantallaDescanso();
       }
-    }, 250);
+    };
+
+    cronoDescanso.intervaloId = setInterval(tickDescanso, 250);
   }
 
   function detenerCronometroDescanso() {
@@ -1362,6 +1363,12 @@
     if (!mount) return;
     desmontarReproductorVideo();
 
+    var hintEl = $('videoModalLoadingHint');
+    if (hintEl) hintEl.style.display = 'block';
+    var ocultarHint = function() {
+      if (hintEl) hintEl.style.display = 'none';
+    };
+
     if (fuente === 'mp4' && videoActual.video_url) {
       var vidMp4 = document.createElement('video');
       vidMp4.id = 'videoNativePlayer';
@@ -1372,6 +1379,8 @@
       vidMp4.playsInline = true;
       vidMp4.setAttribute('playsinline', '');
       vidMp4.setAttribute('disablePictureInPicture', '');
+      vidMp4.onloadeddata = ocultarHint;
+      vidMp4.onerror = ocultarHint;
       vidMp4.src = videoActual.video_url;
       mount.appendChild(vidMp4);
       try { vidMp4.play().catch(function() {}); } catch (e) {}
@@ -1385,6 +1394,7 @@
       vidDrive.playsInline = true;
       vidDrive.setAttribute('playsinline', '');
       vidDrive.setAttribute('disablePictureInPicture', '');
+      vidDrive.onloadeddata = ocultarHint;
       vidDrive.src = 'https://drive.usercontent.google.com/download?id=' + videoActual.driveId + '&export=download';
       vidDrive.onerror = function() {
         if (videoActual.youtubeId) {
@@ -1401,6 +1411,7 @@
       ifrDr.id = 'videoIframe';
       ifrDr.allow = 'autoplay; encrypted-media';
       ifrDr.allowFullscreen = true;
+      ifrDr.onload = ocultarHint;
       ifrDr.src = 'https://drive.google.com/file/d/' + videoActual.driveId + '/preview';
       mount.appendChild(ifrDr);
     } else if (fuente === 'vimeo' && videoActual.vimeoId) {
@@ -1408,6 +1419,7 @@
       ifrVim.id = 'videoIframe';
       ifrVim.allow = 'autoplay; fullscreen; picture-in-picture';
       ifrVim.allowFullscreen = true;
+      ifrVim.onload = ocultarHint;
       ifrVim.src = 'https://player.vimeo.com/video/' + videoActual.vimeoId + '?autoplay=1&loop=1&muted=1&dnt=1&title=0&byline=0&portrait=0';
       mount.appendChild(ifrVim);
     } else if (fuente === 'youtube' && videoActual.youtubeId) {
@@ -1415,6 +1427,7 @@
       ifrYt.id = 'videoIframe';
       ifrYt.allow = 'autoplay; encrypted-media';
       ifrYt.allowFullscreen = true;
+      ifrYt.onload = ocultarHint;
       ifrYt.src = 'https://www.youtube-nocookie.com/embed/' + videoActual.youtubeId + '?autoplay=1&controls=0&rel=0&playsinline=1&loop=1&playlist=' + videoActual.youtubeId;
       mount.appendChild(ifrYt);
       if ($('btnVideoSwitchSource')) $('btnVideoSwitchSource').textContent = 'Ver vídeo directo';
@@ -1423,8 +1436,11 @@
       ifrExt.id = 'videoIframe';
       ifrExt.allow = 'autoplay; encrypted-media';
       ifrExt.allowFullscreen = true;
+      ifrExt.onload = ocultarHint;
       ifrExt.src = videoActual.video_url;
       mount.appendChild(ifrExt);
+    } else {
+      ocultarHint();
     }
 
     videoActual.fuente = fuente;
@@ -1432,6 +1448,7 @@
 
   function cerrarModalVideo() {
     desmontarReproductorVideo();
+    if ($('videoModalLoadingHint')) $('videoModalLoadingHint').style.display = 'none';
     if ($('videoModalNotes')) {
       $('videoModalNotes').textContent = '';
       $('videoModalNotes').style.display = 'none';
@@ -1808,7 +1825,7 @@
 
     // Service Worker & PWA install banner
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js?v=19').then(function(reg) {
+      navigator.serviceWorker.register('./sw.js?v=20').then(function(reg) {
         reg.addEventListener('updatefound', function() {
           var nuevoSw = reg.installing;
           if (!nuevoSw) return;
@@ -1846,6 +1863,32 @@
     global.addEventListener('online', function() {
       if (ClientCloud() && ClientCloud().reintentarPendientes) {
         ClientCloud().reintentarPendientes();
+      }
+    });
+
+    // Sincronizar cronómetros inmediatamente al volver tras bloquear pantalla del móvil
+    document.addEventListener('visibilitychange', function() {
+      if (document.visibilityState !== 'visible') return;
+      if (entrenoActivo && $('activeWorkoutTimer')) {
+        var segs = Math.floor((Date.now() - entrenoActivo.inicio) / 1000);
+        var m = Math.floor(segs / 60);
+        var s = segs % 60;
+        $('activeWorkoutTimer').textContent = (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+      }
+      if (cronoDescanso.activo && cronoDescanso.finMs) {
+        var rem = Math.ceil((cronoDescanso.finMs - Date.now()) / 1000);
+        if (rem <= 0) {
+          detenerCronometroDescanso();
+          if ($('restTimerSeconds')) $('restTimerSeconds').textContent = '00:00';
+          AudioGym.finDescanso();
+          vibrar([200, 100, 200]);
+          setTimeout(function() {
+            if ($('restTimerBar') && !cronoDescanso.activo) $('restTimerBar').classList.remove('visible');
+          }, 2500);
+        } else {
+          cronoDescanso.restante = rem;
+          actualizarPantallaDescanso();
+        }
       }
     });
   }
