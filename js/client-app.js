@@ -1379,29 +1379,13 @@
       vidMp4.src = videoActual.video_url;
       mount.appendChild(vidMp4);
       try { vidMp4.play().catch(function() {}); } catch (e) {}
-    } else if (fuente === 'drive' && videoActual.driveId) {
-      var vidDrive = document.createElement('video');
-      vidDrive.id = 'videoNativePlayer';
-      vidDrive.preload = 'none';
-      vidDrive.autoplay = true;
-      vidDrive.loop = true;
-      vidDrive.muted = true;
-      vidDrive.playsInline = true;
-      vidDrive.setAttribute('playsinline', '');
-      vidDrive.setAttribute('disablePictureInPicture', '');
-      vidDrive.onloadeddata = ocultarHint;
-      vidDrive.src = 'https://drive.usercontent.google.com/download?id=' + videoActual.driveId + '&export=download';
-      vidDrive.onerror = function() {
-        cargarFuenteVideo('drive_iframe');
-      };
-      mount.appendChild(vidDrive);
-      try { vidDrive.play().catch(function() {}); } catch (e) {}
-    } else if (fuente === 'drive_iframe' && videoActual.driveId) {
+    } else if ((fuente === 'drive' || fuente === 'drive_iframe') && videoActual.driveId) {
       var ifrDr = document.createElement('iframe');
       ifrDr.id = 'videoIframe';
-      ifrDr.allow = 'autoplay; encrypted-media';
+      ifrDr.allow = 'autoplay; fullscreen; encrypted-media';
       ifrDr.allowFullscreen = true;
       ifrDr.onload = ocultarHint;
+      ifrDr.onerror = ocultarHint;
       ifrDr.src = 'https://drive.google.com/file/d/' + videoActual.driveId + '/preview';
       mount.appendChild(ifrDr);
     } else if (fuente === 'vimeo' && videoActual.vimeoId) {
