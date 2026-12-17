@@ -16,7 +16,7 @@
     },
     {
       nombre_ejercicio: 'Jalón agarre abierto',
-      url_video: 'https://www.youtube.com/shorts/dQw4w9WgXcQ',
+      url_video: 'https://drive.google.com/file/d/1n-rp7Q6368GP41-AEAmgm-A5EpqXXsE0/view',
       grupo_muscular: 'Espalda',
       notas_tecnicas: 'Lleva la barra hacia la parte alta del pecho sacando esternón.'
     },
@@ -113,7 +113,6 @@
         video_type: urlRaw ? 'external' : 'none',
         driveUrl: '',
         driveId: '',
-        youtubeId: '',
         vimeoId: ''
       };
 
@@ -161,7 +160,6 @@
         video_type: vidInfo.video_type || 'none',
         driveUrl: vidInfo.driveUrl || '',
         driveId: vidInfo.driveId || '',
-        youtubeId: vidInfo.youtubeId || '',
         vimeoId: vidInfo.vimeoId || '',
         notas: notas.slice(0, 400),
         activo: true,

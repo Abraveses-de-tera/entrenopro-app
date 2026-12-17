@@ -19,7 +19,7 @@
   var pesoDiscosRapido = 60;
   var bloqueoPantalla = null;
   var peticionPWA = null;
-  var videoActual = { driveId: '', youtubeId: '', fuente: 'drive' };
+  var videoActual = { video_type: 'none', video_url: '', driveId: '', vimeoId: '' };
   var clienteActualId = null;
 
   function ClientCloud() {
@@ -496,7 +496,7 @@
       var notaMaquina = (datos.notasEjercicios && datos.notasEjercicios[ex.dbId || ex.id]) || '';
       var matchVid = DB ? DB.buscar(ex.dbId || ex.id || ex.nombre) : null;
       var vidInfo = global.CGM_VIDEO_UTILS ? global.CGM_VIDEO_UTILS.resolverVideoDeEjercicio(matchVid) : null;
-      var tieneVideo = !!(vidInfo ? vidInfo.tieneVideo : (matchVid && ((matchVid.driveId && matchVid.estado !== 'rehacer') || matchVid.youtubeId)));
+      var tieneVideo = !!(vidInfo && vidInfo.tieneVideo);
       var tienePrevios = ex.series.some(function(s) { return s.pesoAnterior !== null; });
 
       html += '<div class="exercise-card' + (todosCompletos ? ' completed' : '') + '" data-ex-idx="' + exIdx + '">';
@@ -1197,7 +1197,7 @@
     for (var k = 0; k < lista.length; k++) {
       var ex = lista[k];
       var vidCatalog = global.CGM_VIDEO_UTILS ? global.CGM_VIDEO_UTILS.resolverVideoDeEjercicio(ex) : null;
-      var tieneVid = !!(vidCatalog ? vidCatalog.tieneVideo : ((ex.driveId && ex.estado !== 'rehacer') || ex.youtubeId));
+      var tieneVid = !!(vidCatalog && vidCatalog.tieneVideo);
       html += '<div class="catalog-ex-item">';
       html += '  <div><strong>' + escaparHTML(ex.nombre) + '</strong><div style="font-size:11px; color:var(--text-dim);">' + escaparHTML(ex.grupo || '') + '</div></div>';
       if (tieneVid) {
@@ -1293,10 +1293,10 @@
     var match = DB ? DB.buscar(exIdOrDbId || exNombre) : null;
     var vidInfo = global.CGM_VIDEO_UTILS
       ? global.CGM_VIDEO_UTILS.resolverVideoDeEjercicio(match)
-      : { tieneVideo: false, video_type: 'none', video_url: '', driveId: '', driveUrl: '', youtubeId: '', vimeoId: '' };
+      : { tieneVideo: false, video_type: 'none', video_url: '', driveId: '', driveUrl: '', vimeoId: '' };
 
     if (!vidInfo.tieneVideo) {
-      mostrarToast('Este ejercicio no tiene vídeo asignado');
+      mostrarToast('Este ejercicio no tiene vídeo en el catálogo');
       return;
     }
 
@@ -1318,17 +1318,12 @@
       video_url: vidInfo.video_url,
       driveId: vidInfo.driveId || '',
       driveUrl: vidInfo.driveUrl || '',
-      youtubeId: vidInfo.youtubeId || '',
       vimeoId: vidInfo.vimeoId || '',
       fuente: vidInfo.video_type || 'mp4'
     };
 
-    var btnSwitch = $('btnVideoSwitchSource');
     var btnExt = $('btnVideoExternalLink');
-    if (btnSwitch) {
-      btnSwitch.style.display = (videoActual.driveId && videoActual.youtubeId) ? 'inline-block' : 'none';
-    }
-    var urlExterna = videoActual.driveUrl || videoActual.video_url;
+    var urlExterna = videoActual.video_url || videoActual.driveUrl;
     if (btnExt && urlExterna) {
       btnExt.href = urlExterna;
       btnExt.style.display = 'inline-block';
@@ -1397,15 +1392,10 @@
       vidDrive.onloadeddata = ocultarHint;
       vidDrive.src = 'https://drive.usercontent.google.com/download?id=' + videoActual.driveId + '&export=download';
       vidDrive.onerror = function() {
-        if (videoActual.youtubeId) {
-          cargarFuenteVideo('youtube');
-        } else {
-          cargarFuenteVideo('drive_iframe');
-        }
+        cargarFuenteVideo('drive_iframe');
       };
       mount.appendChild(vidDrive);
       try { vidDrive.play().catch(function() {}); } catch (e) {}
-      if ($('btnVideoSwitchSource')) $('btnVideoSwitchSource').textContent = 'Ver en YouTube';
     } else if (fuente === 'drive_iframe' && videoActual.driveId) {
       var ifrDr = document.createElement('iframe');
       ifrDr.id = 'videoIframe';
@@ -1422,15 +1412,6 @@
       ifrVim.onload = ocultarHint;
       ifrVim.src = 'https://player.vimeo.com/video/' + videoActual.vimeoId + '?autoplay=1&loop=1&muted=1&dnt=1&title=0&byline=0&portrait=0';
       mount.appendChild(ifrVim);
-    } else if (fuente === 'youtube' && videoActual.youtubeId) {
-      var ifrYt = document.createElement('iframe');
-      ifrYt.id = 'videoIframe';
-      ifrYt.allow = 'autoplay; encrypted-media';
-      ifrYt.allowFullscreen = true;
-      ifrYt.onload = ocultarHint;
-      ifrYt.src = 'https://www.youtube-nocookie.com/embed/' + videoActual.youtubeId + '?autoplay=1&controls=0&rel=0&playsinline=1&loop=1&playlist=' + videoActual.youtubeId;
-      mount.appendChild(ifrYt);
-      if ($('btnVideoSwitchSource')) $('btnVideoSwitchSource').textContent = 'Ver vídeo directo';
     } else if (videoActual.video_url) {
       var ifrExt = document.createElement('iframe');
       ifrExt.id = 'videoIframe';
@@ -1756,9 +1737,6 @@
     escuchar($('closeVideoModalBtn'), 'click', cerrarModalVideo);
     escuchar($('videoModal'), 'click', function(e) {
       if (e.target === $('videoModal')) cerrarModalVideo();
-    });
-    escuchar($('btnVideoSwitchSource'), 'click', function() {
-      cargarFuenteVideo(videoActual.fuente === 'drive' ? 'youtube' : 'drive');
     });
     escuchar($('closeExHistoryBtn'), 'click', function() { $('exHistoryModal').classList.remove('open'); });
     escuchar($('closeQuickPlateBtn'), 'click', function() { $('quickPlateModal').classList.remove('open'); });

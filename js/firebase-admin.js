@@ -514,7 +514,6 @@ function construirPayloadEjercicio(ej, ahora) {
     video_type: videoType,
     driveUrl: String(ej.driveUrl || '').trim().slice(0, 400),
     driveId: String(ej.driveId || '').trim().slice(0, 120),
-    youtubeId: String(ej.youtubeId || '').trim().slice(0, 64),
     vimeoId: String(ej.vimeoId || '').trim().slice(0, 64),
     notas: String(ej.notas || '').trim().slice(0, 400),
     activo: ej.activo !== false,

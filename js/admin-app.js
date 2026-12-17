@@ -806,10 +806,10 @@
         var repsObj = (ex.series && ex.series[0]) ? ex.series[0].repeticionesObjetivo : 10;
         var dbMatch = (DB && ex.dbId) ? DB.buscar(ex.dbId) : null;
         var vidInfo = global.CGM_VIDEO_UTILS && dbMatch ? global.CGM_VIDEO_UTILS.resolverVideoDeEjercicio(dbMatch) : null;
-        var tieneVideo = !!(vidInfo ? vidInfo.tieneVideo : (dbMatch && ((dbMatch.driveId && dbMatch.estado !== 'rehacer') || dbMatch.youtubeId)));
+        var tieneVideo = !!(vidInfo && vidInfo.tieneVideo);
         var badgeEstado = tieneVideo
-          ? '<span style="font-size:10px; color:#4ade80; font-weight:700;">Vídeo listo' + (vidInfo && vidInfo.video_type ? ' (' + vidInfo.video_type.toUpperCase() + ')' : '') + '</span>'
-          : (dbMatch ? '<span style="font-size:10px; color:#f59e0b; font-weight:700;">En BD (sin vídeo)</span>' : '<span style="font-size:10px; color:#f87171; font-weight:700;">Sin vídeo enlazado</span>');
+          ? '<span style="font-size:10px; color:#4ade80; font-weight:700;">Vídeo Excel listo' + (vidInfo && vidInfo.video_type ? ' (' + vidInfo.video_type.toUpperCase() + ')' : '') + '</span>'
+          : (dbMatch ? '<span style="font-size:10px; color:#f59e0b; font-weight:700;">Sin vídeo en Excel</span>' : '<span style="font-size:10px; color:#f87171; font-weight:700;">Sin vídeo enlazado</span>');
 
         html += '  <div class="builder-ex-row">';
         html += '    <div class="builder-ex-top" style="gap:8px;">';
@@ -1043,7 +1043,7 @@
     for (var i = 0; i < lista.length; i++) {
       var ex = lista[i];
       var vidP = global.CGM_VIDEO_UTILS ? global.CGM_VIDEO_UTILS.resolverVideoDeEjercicio(ex) : null;
-      var tieneVid = !!(vidP ? vidP.tieneVideo : ((ex.driveId && ex.estado !== 'rehacer') || ex.youtubeId));
+      var tieneVid = !!(vidP && vidP.tieneVideo);
       html += '<div class="catalog-ex-item" style="margin-bottom:6px; cursor:pointer;" data-db-id="' + escaparHTML(ex.id) + '">';
       html += '  <div><strong>' + escaparHTML(ex.nombre) + '</strong><div style="font-size:11px; color:var(--text-dim);">' + escaparHTML(ex.grupo || 'General') + (tieneVid ? ' · Con vídeo' : ' · Sin vídeo') + '</div></div>';
       html += '  <button type="button" class="btn-primary-sm">Elegir</button>';
@@ -1124,7 +1124,7 @@
       if (grp && (ex.grupo || '').indexOf(grp) === -1) return false;
       if (!coincideBusquedaEjercicio(ex, txt)) return false;
       var vidInfo = global.CGM_VIDEO_UTILS ? global.CGM_VIDEO_UTILS.resolverVideoDeEjercicio(ex) : null;
-      var tieneVid = !!(vidInfo ? vidInfo.tieneVideo : ((ex.driveId && ex.estado !== 'rehacer') || ex.youtubeId));
+      var tieneVid = !!(vidInfo && vidInfo.tieneVideo);
       if (vFilt === 'with_video' && !tieneVid) return false;
       if (vFilt === 'no_video' && tieneVid) return false;
       return true;
@@ -1143,7 +1143,7 @@
     for (var i = 0; i < lista.length; i++) {
       var ex = lista[i];
       var vidInfo = global.CGM_VIDEO_UTILS ? global.CGM_VIDEO_UTILS.resolverVideoDeEjercicio(ex) : null;
-      var tieneVid = !!(vidInfo ? vidInfo.tieneVideo : ((ex.driveId && ex.estado !== 'rehacer') || ex.youtubeId));
+      var tieneVid = !!(vidInfo && vidInfo.tieneVideo);
       var badgeVid = tieneVid
         ? '<span class="status-pill status-active">' + escaparHTML((vidInfo && vidInfo.video_type ? vidInfo.video_type : 'OK').toUpperCase()) + '</span>'
         : '<span class="status-pill status-inactive">Sin vídeo</span>';
@@ -1384,7 +1384,7 @@
     if (global.CGM_VIDEO_UTILS) {
       return global.CGM_VIDEO_UTILS.detectarVideoDesdeUrl(url);
     }
-    return { tieneVideo: false, video_url: '', video_type: 'none', driveUrl: '', driveId: '', youtubeId: '', vimeoId: '' };
+    return { tieneVideo: false, video_url: '', video_type: 'none', driveUrl: '', driveId: '', vimeoId: '' };
   }
 
   // ===========================================================================
@@ -1624,46 +1624,33 @@
       if ($('customExNameInput')) $('customExNameInput').value = ($('pickerSearchInput') && $('pickerSearchInput').value) || '';
     });
 
-    // Catálogo & crear/editar ejercicio en Firestore con verificación YouTube
+    // Catálogo & crear/editar ejercicio en Firestore (vídeos únicamente desde Excel / nube)
     escuchar($('adminCatalogSearch'), 'input', renderizarCatalogoAdmin);
     escuchar($('adminCatalogGroup'), 'change', renderizarCatalogoAdmin);
     escuchar($('adminCatalogVideoFilter'), 'change', renderizarCatalogoAdmin);
     escuchar($('btnAdminOpenNewExercise'), 'click', function() {
       abrirModalEjercicioCatalogo(null);
     });
-    escuchar($('btnVerifyCustomExVideo'), 'click', async function() {
+    escuchar($('btnVerifyCustomExVideo'), 'click', function() {
       var url = ($('customExVideoInput') && $('customExVideoInput').value || '').trim();
       var box = $('customExVideoVerifyMsg');
       if (!box) return;
       if (!url) {
         box.style.display = 'block';
-        box.textContent = 'Pega un enlace para comprobarlo.';
+        box.style.color = 'var(--text-dim)';
+        box.textContent = 'Pega un enlace MP4, Google Drive o Vimeo para comprobarlo.';
         return;
       }
       var det = global.CGM_VIDEO_UTILS ? global.CGM_VIDEO_UTILS.detectarVideoDesdeUrl(url) : null;
       if (!det || !det.tieneVideo) {
         box.style.display = 'block';
         box.style.color = '#f87171';
-        box.textContent = 'URL no válida (usa http:// o https://).';
+        box.textContent = 'URL no válida (usa http:// o https:// hacia MP4, Drive o Vimeo).';
         return;
       }
-      if (det.video_type === 'youtube' && global.CGM_VIDEO_UTILS.verificarTituloYoutubeOEmbed) {
-        box.style.display = 'block';
-        box.style.color = 'var(--text-dim)';
-        box.textContent = 'Comprobando título real en YouTube...';
-        var ytRes = await global.CGM_VIDEO_UTILS.verificarTituloYoutubeOEmbed(url);
-        if (ytRes.ok) {
-          box.style.color = '#4ade80';
-          box.textContent = 'YouTube verificado (' + ytRes.youtubeId + '): "' + ytRes.titulo + '"';
-        } else {
-          box.style.color = '#f87171';
-          box.textContent = 'Error en YouTube (HTTP ' + (ytRes.status || 'red') + '). Comprueba que el vídeo no sea privado o roto.';
-        }
-      } else {
-        box.style.display = 'block';
-        box.style.color = '#4ade80';
-        box.textContent = 'Detectado formato: ' + det.video_type.toUpperCase();
-      }
+      box.style.display = 'block';
+      box.style.color = '#4ade80';
+      box.textContent = 'Enlace válido · Formato detectado: ' + det.video_type.toUpperCase();
     });
     escuchar($('closeCustomExerciseBtn'), 'click', function() { $('customExerciseModal').classList.remove('open'); });
     escuchar($('btnCancelCustomEx'), 'click', function() { $('customExerciseModal').classList.remove('open'); });
@@ -1684,7 +1671,6 @@
           video_type: idsVid.video_type || 'none',
           driveUrl: idsVid.driveUrl || '',
           driveId: idsVid.driveId || '',
-          youtubeId: idsVid.youtubeId || '',
           vimeoId: idsVid.vimeoId || '',
           notas: (editandoEjercicioCatalogo && editandoEjercicioCatalogo.notas) || '',
           createdAt: createdPrev

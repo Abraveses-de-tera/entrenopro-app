@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#18181b">
+  <meta name="theme-color" content="#0e0f13">
   <title>Panel Entrenador · CGM Performance</title>
 
   <link rel="icon" type="image/png" href="icon.png">
   <link rel="apple-touch-icon" href="icon.png">
-  <link rel="stylesheet" href="styles.css?v=20">
+  <link rel="stylesheet" href="styles.css?v=21">
 </head>
 <body class="admin-body">
 
@@ -480,8 +480,8 @@
           </select>
         </div>
         <div>
-          <label class="input-label">Enlace de Vídeo (MP4, YouTube, Vimeo o Drive)</label>
-          <input type="text" id="customExVideoInput" class="form-input" placeholder="https://youtu.be/... o enlace .mp4">
+          <label class="input-label">Enlace de Vídeo (MP4, Google Drive o Vimeo)</label>
+          <input type="text" id="customExVideoInput" class="form-input" placeholder="https://... (.mp4, Google Drive o Vimeo)">
           <div style="display:flex; align-items:center; gap:8px; margin-top:6px;">
             <button id="btnVerifyCustomExVideo" type="button" class="btn-secondary-sm">Comprobar enlace</button>
           </div>
@@ -568,7 +568,7 @@
         <div class="exercise-notes-banner" style="margin-bottom:12px;">
           <strong>Columnas exactas de tu Excel (1.ª fila):</strong>
           <div style="margin-top:4px; font-size:11px; line-height:1.5;">
-            <code>nombre_ejercicio</code> (obligatoria) · <code>url_video</code> (MP4, YouTube, Vimeo o Drive) · <code>grupo_muscular</code> (opcional) · <code>notas_tecnicas</code> (opcional)
+            <code>nombre_ejercicio</code> (obligatoria) · <code>url_video</code> (MP4, Google Drive o Vimeo) · <code>grupo_muscular</code> (opcional) · <code>notas_tecnicas</code> (opcional)
           </div>
         </div>
 
@@ -603,11 +603,11 @@
   <script src="lib/pdf.min.js"></script>
   <script src="lib/pdf.worker.min.js"></script>
   <script src="lib/xlsx.mini.min.js"></script>
-  <script src="js/video-utils.js?v=20"></script>
-  <script src="js/ejercicios-db.js?v=20"></script>
-  <script src="js/pdf-parser.js?v=20"></script>
-  <script src="js/excel-catalog-importer.js?v=20"></script>
-  <script type="module" src="js/firebase-admin.js?v=20"></script>
-  <script src="js/admin-app.js?v=20"></script>
+  <script src="js/video-utils.js?v=21"></script>
+  <script src="js/ejercicios-db.js?v=21"></script>
+  <script src="js/pdf-parser.js?v=21"></script>
+  <script src="js/excel-catalog-importer.js?v=21"></script>
+  <script type="module" src="js/firebase-admin.js?v=21"></script>
+  <script src="js/admin-app.js?v=21"></script>
 </body>
 </html>
