@@ -44,7 +44,8 @@
   <link rel="preconnect" href="https://lh3.googleusercontent.com" crossorigin>
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 
-  <link rel="stylesheet" href="styles.css?v=35">
+  <script>try{if(localStorage.getItem('cgm_theme_mode')==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}</script>
+  <link rel="stylesheet" href="styles.css?v=36">
 </head>
 <body>
 
@@ -132,6 +133,9 @@
           </div>
         </div>
         <div class="header-actions">
+          <button id="themeToggleBtn" type="button" class="icon-btn" title="Cambiar entre modo claro y oscuro" aria-label="Cambiar entre modo claro y oscuro">
+            <svg class="svg-icon" style="color:#f6dc92;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          </button>
           <button id="wakeLockBtn" type="button" class="icon-btn" title="Mantener pantalla encendida" aria-label="Mantener pantalla encendida">
             <svg class="svg-icon" style="color:#fbbf24;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4" fill="#fbbf24" fill-opacity="0.25"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
           </button>
@@ -232,6 +236,17 @@
           </div>
 
           <div id="exercisesContainer" class="exercises-container"></div>
+
+          <div class="active-workout-bar active-workout-bar-bottom">
+            <div class="active-workout-meta">
+              <span class="active-title" style="font-size:13px;">¿Listo por hoy?</span>
+              <span class="active-clock" style="font-size:12px; color:var(--text-dim); font-weight:700;">Guarda tu sesión o sal sin guardar</span>
+            </div>
+            <div class="active-workout-btns">
+              <button id="btnCancelActiveWorkoutBottom" type="button" class="btn-danger-ghost" title="Salir sin guardar">Salir</button>
+              <button id="btnFinishActiveWorkoutBottom" type="button" class="btn-success-solid">Terminar</button>
+            </div>
+          </div>
         </div>
 
       </section>
@@ -254,8 +269,29 @@
             <strong id="statWeeklySessions" class="stat-value">0</strong>
           </div>
           <div class="stat-box stat-purple">
-            <span class="stat-label">Mi peso</span>
-            <strong id="statCurrentBodyWeight" class="stat-value">-- kg</strong>
+            <span class="stat-label">Racha</span>
+            <strong id="statCurrentStreak" class="stat-value">0 sem</strong>
+          </div>
+        </div>
+
+        <div class="card-block progress-highlights-bar">
+          <div class="progress-highlight-chip">
+            <span class="ui-ico-badge ui-ico-badge-sm ico-purple" aria-hidden="true">
+              <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+            </span>
+            <div>
+              <small>Tu peso actual</small>
+              <strong id="statCurrentBodyWeight">-- kg</strong>
+            </div>
+          </div>
+          <div class="progress-highlight-chip">
+            <span class="ui-ico-badge ui-ico-badge-sm ico-emerald" aria-hidden="true">
+              <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
+            </span>
+            <div>
+              <small>Volumen esta semana</small>
+              <strong id="statWeeklyVolumeKg">0 kg</strong>
+            </div>
           </div>
         </div>
 
@@ -279,6 +315,12 @@
                 <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
               </span>
               <h2 class="card-title">Cómo subes de fuerza</h2>
+            </div>
+            <div id="progressRangeFilters" class="range-filters-pills" role="group" aria-label="Periodo de gráfica">
+              <button type="button" class="range-filter-btn" data-days="30">1M</button>
+              <button type="button" class="range-filter-btn" data-days="90">3M</button>
+              <button type="button" class="range-filter-btn" data-days="180">6M</button>
+              <button type="button" class="range-filter-btn active" data-days="0">Todo</button>
             </div>
           </div>
           <select id="progressExerciseSelect" class="form-select" style="margin-bottom: 12px;"></select>
@@ -477,6 +519,13 @@
             </div>
           </div>
           <div class="settings-list">
+            <label class="setting-row">
+              <div>
+                <strong>Modo claro (fondo blanco)</strong>
+                <small>Alterna entre aspecto oscuro de gimnasio o blanco claro</small>
+              </div>
+              <input type="checkbox" id="settingLightTheme">
+            </label>
             <label class="setting-row">
               <div>
                 <strong>Botones grandes para apuntar pesos</strong>
@@ -766,6 +815,20 @@
       <div class="video-stage">
         <div id="videoPlayerMount" class="video-player-frame"></div>
         <div id="videoPopoutShield" class="video-popout-shield" aria-hidden="true" title="CGM Performance">CGM</div>
+        <div id="videoCustomHud" class="video-custom-hud" style="display:none;">
+          <div id="videoHudProgressTrack" class="video-hud-track" role="slider" aria-label="Progreso del vídeo" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div id="videoHudProgressFill" class="video-hud-fill"></div>
+          </div>
+          <div class="video-hud-controls">
+            <button id="videoHudPlayBtn" type="button" class="video-hud-btn" aria-label="Reproducir o pausar">
+              <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+            </button>
+            <span id="videoHudTime" class="video-hud-time">0:00 / 0:00</span>
+            <button id="videoHudMuteBtn" type="button" class="video-hud-btn" aria-label="Silenciar o activar audio">
+              <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+            </button>
+          </div>
+        </div>
       </div>
       <div id="videoModalNotes" class="helper-text" style="display:none; margin:8px 0 0;"></div>
     </div>
@@ -843,15 +906,38 @@
     </div>
   </div>
 
+  <!-- Modal Confirmación para Eliminar Entrenamiento -->
+  <div id="deleteSessionModal" class="modal-overlay">
+    <div class="modal-content" style="max-width:410px;">
+      <div class="modal-header">
+        <div class="card-title-with-ico">
+          <span class="ui-ico-badge ico-rose" aria-hidden="true">
+            <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+          </span>
+          <h3 style="font-size:16px;">Eliminar entrenamiento</h3>
+        </div>
+        <button id="closeDeleteSessionBtn" type="button" class="modal-close-btn">✕</button>
+      </div>
+      <div class="modal-body-scroll">
+        <p style="font-size:14px; color:var(--text-main); line-height:1.5;">¿Seguro que quieres eliminar este entrenamiento? Esta acción no se puede deshacer.</p>
+        <div id="deleteSessionInfo" class="delete-session-preview"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="cancelDeleteSessionBtn" type="button" class="btn-secondary">Cancelar</button>
+        <button id="confirmDeleteSessionBtn" type="button" class="btn-danger-solid">Eliminar</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast de Notificaciones -->
   <div id="appToast" class="app-toast"></div>
 
   <!-- Scripts Exclusivos de Cliente (SIN parser PDF, SIN lector Excel, SIN Admin, SIN URLs públicas) -->
-  <script src="js/client-storage.js?v=35"></script>
-  <script src="js/video-utils.js?v=35"></script>
-  <script src="js/client-exercises.js?v=35"></script>
-  <script src="js/charts.js?v=35"></script>
-  <script type="module" src="js/firebase-client.js?v=35"></script>
-  <script src="js/client-app.js?v=35"></script>
+  <script src="js/client-storage.js?v=36"></script>
+  <script src="js/video-utils.js?v=36"></script>
+  <script src="js/client-exercises.js?v=36"></script>
+  <script src="js/charts.js?v=36"></script>
+  <script type="module" src="js/firebase-client.js?v=36"></script>
+  <script src="js/client-app.js?v=36"></script>
 </body>
 </html>

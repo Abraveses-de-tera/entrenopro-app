@@ -21,6 +21,10 @@
   var peticionPWA = null;
   var videoActual = { video_type: 'none', video_url: '', driveId: '', vimeoId: '' };
   var clienteActualId = null;
+  var rangoGraficaDias = 0;
+  var sesionParaEliminarId = null;
+  var videoHudTimer = null;
+  var serieRecienHechaClave = null;
 
   function ClientCloud() {
     return global.CGM_FIREBASE_CLIENT || null;
@@ -192,6 +196,37 @@
   // ===========================================================================
   // NAVEGACIÓN DE PESTAÑAS Y REFRESCO GENERAL
   // ===========================================================================
+  function obtenerTemaActual() {
+    try {
+      return localStorage.getItem('cgm_theme_mode') === 'light' ? 'light' : 'dark';
+    } catch (e) {
+      return 'dark';
+    }
+  }
+
+  function actualizarIconoTema(tema) {
+    var btn = $('themeToggleBtn');
+    if (btn) {
+      btn.setAttribute('aria-pressed', tema === 'light' ? 'true' : 'false');
+      btn.title = tema === 'light' ? 'Cambiar a modo oscuro' : 'Cambiar a modo claro';
+      btn.innerHTML = tema === 'light'
+        ? '<svg class="svg-icon" style="color:#4f46e5;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" fill="#4f46e5" fill-opacity="0.18"/></svg>'
+        : '<svg class="svg-icon" style="color:#f59e0b;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4" fill="#f59e0b" fill-opacity="0.22"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>';
+    }
+    if ($('settingLightTheme')) $('settingLightTheme').checked = (tema === 'light');
+  }
+
+  function aplicarTemaVisual(tema) {
+    var t = tema === 'light' ? 'light' : 'dark';
+    if (t === 'light') {
+      document.documentElement.setAttribute('data-theme', 'light');
+    } else {
+      document.documentElement.removeAttribute('data-theme');
+    }
+    try { localStorage.setItem('cgm_theme_mode', t); } catch (e) {}
+    actualizarIconoTema(t);
+  }
+
   function cambiarPestana(tabId) {
     var vistas = document.querySelectorAll('#clientMainApp .tab-view');
     for (var i = 0; i < vistas.length; i++) vistas[i].classList.remove('active');
@@ -201,6 +236,7 @@
     }
     var target = $(tabId);
     if (target) target.classList.add('active');
+    vibrar([15]);
 
     if (tabId === 'tab-progress') renderizarPestanaProgreso();
     if (tabId === 'tab-exercises') renderizarCatalogoVideos();
@@ -222,6 +258,7 @@
     if ($('settingVibrate')) $('settingVibrate').checked = datos.ajustes.vibracionActivada !== false;
     if ($('settingDefaultRest')) $('settingDefaultRest').value = datos.ajustes.descansoDefectoSegs || 90;
     if ($('soundToggleBtn')) $('soundToggleBtn').classList.toggle('active', datos.ajustes.sonidoActivado !== false);
+    actualizarIconoTema(obtenerTemaActual());
 
     if (entrenoActivo) {
       abrirVistaEntrenoActivo();
@@ -536,8 +573,9 @@
         var repsAttr = usarKeypad ? ' readonly inputmode="none"' : ' type="number" step="1"';
         var focoPeso = (keypadActivo.exIdx === exIdx && keypadActivo.sIdx === sIdx && keypadActivo.campo === 'peso');
         var focoReps = (keypadActivo.exIdx === exIdx && keypadActivo.sIdx === sIdx && keypadActivo.campo === 'reps');
+        var recienHecha = (serieRecienHechaClave === (exIdx + ':' + sIdx) && s.completada);
 
-        html += '  <div class="set-row' + (s.completada ? ' done' : '') + '" data-ex-idx="' + exIdx + '" data-set-idx="' + sIdx + '">';
+        html += '  <div class="set-row' + (s.completada ? ' done' : '') + (recienHecha ? ' just-done' : '') + '" data-ex-idx="' + exIdx + '" data-set-idx="' + sIdx + '">';
         html += '    <div class="set-index">' + s.numero + '</div>';
         html += '    <div class="set-badge-col">';
         html += '      <span class="set-tag ' + s.tipo + '" data-ex-idx="' + exIdx + '" data-set-idx="' + sIdx + '" title="Cambiar tipo">' + escaparHTML(s.insignia) + '</span>';
@@ -700,12 +738,13 @@
     s.completada = !s.completada;
     var ejercicioRecienCompletado = false;
     if (s.completada) {
+      serieRecienHechaClave = exIdx + ':' + sIdx;
       if (!s.peso && s.pesoAnterior !== null) s.peso = String(s.pesoAnterior);
       if (!s.repeticiones && s.repeticionesObjetivo && !isNaN(parseInt(s.repeticionesObjetivo, 10))) {
         s.repeticiones = String(s.repeticionesObjetivo);
       }
       AudioGym.serieHecha();
-      vibrar([45]);
+      vibrar([15]);
       iniciarCronometroDescanso(ex.descansoSegs || 90);
 
       var pesoNum = parseFloat(s.peso);
@@ -719,8 +758,12 @@
         }
       }
       ejercicioRecienCompletado = ex.series.every(function(sr) { return sr.completada; });
+    } else {
+      serieRecienHechaClave = null;
+      vibrar([15]);
     }
     dibujarEjerciciosActivos();
+    serieRecienHechaClave = null;
 
     if (ejercicioRecienCompletado) {
       setTimeout(function() {
@@ -1025,22 +1068,78 @@
   // ===========================================================================
   // PESTAÑA 2: PROGRESO DEL CLIENTE
   // ===========================================================================
+  function recalcularRecordsDesdeHistorial(historial) {
+    var recs = {};
+    for (var i = 0; i < (historial || []).length; i++) {
+      var exs = historial[i].ejercicios || [];
+      for (var j = 0; j < exs.length; j++) {
+        var ex = exs[j];
+        var clavePR = ex.dbId || (DB ? DB.normalizar(ex.nombre) : '') || ex.id;
+        var srs = ex.series || [];
+        for (var k = 0; k < srs.length; k++) {
+          var sr = srs[k];
+          var w = parseFloat(sr.peso);
+          if (sr.completada && !isNaN(w) && w > 0 && w > (recs[clavePR] || 0)) {
+            recs[clavePR] = w;
+          }
+        }
+      }
+    }
+    return recs;
+  }
+
+  function abrirModalEliminarSesion(sesItem) {
+    if (!sesItem) return;
+    sesionParaEliminarId = sesItem.id;
+    if ($('deleteSessionInfo')) {
+      var fechaTxt = new Date(sesItem.fecha).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      $('deleteSessionInfo').innerHTML = '<strong>' + escaparHTML(sesItem.diaTitulo || sesItem.rutinaTitulo || 'Entrenamiento') + '</strong>' +
+        '<span>' + fechaTxt + ' · ' + (sesItem.volumenKg || 0) + ' kg · ' + (sesItem.seriesCompletadas || 0) + ' series</span>';
+    }
+    if ($('deleteSessionModal')) $('deleteSessionModal').classList.add('open');
+  }
+
+  function confirmarEliminarSesion() {
+    if (!sesionParaEliminarId) return;
+    var sesId = sesionParaEliminarId;
+    var dActual = Storage.obtenerDatos();
+    dActual.historial = (dActual.historial || []).filter(function(x) { return x.id !== sesId; });
+    dActual.records = recalcularRecordsDesdeHistorial(dActual.historial);
+    Storage.guardarDatos(dActual);
+    if (ClientCloud() && ClientCloud().eliminarWorkoutLog) {
+      ClientCloud().eliminarWorkoutLog(sesId).catch(function() {});
+    }
+    sesionParaEliminarId = null;
+    if ($('deleteSessionModal')) $('deleteSessionModal').classList.remove('open');
+    vibrar([15]);
+    renderizarPestanaProgreso();
+    renderizarLobbyRutinaAsignada();
+    mostrarToast('Entrenamiento eliminado');
+  }
+
   function renderizarPestanaProgreso() {
     var datos = Storage.obtenerDatos();
     var hist = datos.historial || [];
     var pesos = datos.pesosCorporales || [];
 
     var volTotal = 0;
+    var volSem = 0;
     var sesSem = 0;
     var hace7 = Date.now() - (7 * 24 * 60 * 60 * 1000);
     for (var i = 0; i < hist.length; i++) {
       volTotal += (hist[i].volumenKg || 0);
-      if (new Date(hist[i].fecha).getTime() >= hace7) sesSem++;
+      if (new Date(hist[i].fecha).getTime() >= hace7) {
+        sesSem++;
+        volSem += (hist[i].volumenKg || 0);
+      }
     }
 
+    var rachaSem = Charts && Charts.calcularRachaSemanas ? Charts.calcularRachaSemanas(hist) : 0;
     if ($('statTotalSessions')) $('statTotalSessions').textContent = hist.length;
     if ($('statTotalVolume')) $('statTotalVolume').textContent = volTotal >= 1000 ? (Math.round(volTotal / 100) / 10) + ' t' : volTotal + ' kg';
     if ($('statWeeklySessions')) $('statWeeklySessions').textContent = sesSem;
+    if ($('statCurrentStreak')) $('statCurrentStreak').textContent = rachaSem + (rachaSem === 1 ? ' sem' : ' sem');
+    if ($('statWeeklyVolumeKg')) $('statWeeklyVolumeKg').textContent = volSem >= 1000 ? (Math.round(volSem / 100) / 10) + ' t' : volSem + ' kg';
     if ($('statCurrentBodyWeight')) {
       var pesosValidos = pesos.filter(function(p) {
         var pv = p ? parseFloat(p.peso !== undefined ? p.peso : p.pesoKg) : NaN;
@@ -1083,7 +1182,7 @@
       }
       selEx.innerHTML = optHtml;
       if (selPrev && usados[selPrev]) selEx.value = selPrev;
-      if (Charts) Charts.renderizarGraficaProgresionEjercicio('exerciseChartContainer', selEx.value, hist);
+      if (Charts) Charts.renderizarGraficaProgresionEjercicio('exerciseChartContainer', selEx.value, hist, rangoGraficaDias);
     }
 
     var recCont = $('recordsListContainer');
@@ -1119,10 +1218,10 @@
           hHtml += '    <strong>' + escaparHTML(item.diaTitulo || item.rutinaTitulo || 'Entrenamiento') + '</strong>';
           hHtml += '    <div style="display:flex; gap:6px; align-items:center;">';
           hHtml += '      <button type="button" class="btn-secondary-sm btn-share-ses-wa" data-ses-id="' + escaparHTML(item.id) + '" title="Enviar por WhatsApp">' + SVG.share + '</button>';
-          hHtml += '      <button type="button" class="btn-secondary-sm btn-del-ses" data-ses-id="' + escaparHTML(item.id) + '" style="color:#f87171;">✕</button>';
+          hHtml += '      <button type="button" class="btn-secondary-sm btn-del-ses" data-ses-id="' + escaparHTML(item.id) + '" title="Eliminar entrenamiento" aria-label="Eliminar entrenamiento">' + SVG.trash + '</button>';
           hHtml += '    </div>';
           hHtml += '  </div>';
-          hHtml += '  <div style="font-size:11px; color:var(--text-dim);">' + fechaStr + ' · ' + (item.duracionMinutos || 0) + ' min · ' + (item.volumenKg || 0) + ' kg · ' + (item.seriesCompletadas || 0) + ' series</div>';
+          hHtml += '  <div class="history-item-meta">' + fechaStr + ' · ' + (item.duracionMinutos || 0) + ' min · ' + (item.volumenKg || 0) + ' kg · ' + (item.seriesCompletadas || 0) + ' series</div>';
           if (item.esfuerzo) {
             hHtml += '  <span class="history-effort-tag">Sensación: ' + escaparHTML(item.esfuerzo) + '</span>';
           }
@@ -1141,15 +1240,9 @@
 
         hCont.querySelectorAll('.btn-del-ses').forEach(function(btn) {
           btn.addEventListener('click', function() {
-            if (global.confirm('¿Eliminar esta sesión de tu historial?')) {
-              var dActual = Storage.obtenerDatos();
-              dActual.historial = (dActual.historial || []).filter(function(x) { return x.id !== btn.dataset.sesId; });
-              Storage.guardarDatos(dActual);
-              if (ClientCloud() && ClientCloud().eliminarWorkoutLog) {
-                ClientCloud().eliminarWorkoutLog(btn.dataset.sesId).catch(function() {});
-              }
-              renderizarPestanaProgreso();
-            }
+            var dAct = Storage.obtenerDatos();
+            var sesObj = (dAct.historial || []).filter(function(x) { return x.id === btn.dataset.sesId; })[0];
+            if (sesObj) abrirModalEliminarSesion(sesObj);
           });
         });
       }
@@ -1334,7 +1427,52 @@
     if ($('videoModal')) $('videoModal').classList.add('open');
   }
 
+  function formatearTiempoVideo(segs) {
+    if (!segs || !isFinite(segs) || segs < 0) return '0:00';
+    var total = Math.floor(segs);
+    var m = Math.floor(total / 60);
+    var s = total % 60;
+    return m + ':' + (s < 10 ? '0' : '') + s;
+  }
+
+  function programarOcultadoHudVideo() {
+    clearTimeout(videoHudTimer);
+    var hud = $('videoCustomHud');
+    if (!hud) return;
+    hud.classList.remove('hud-hidden');
+    var vid = document.getElementById('videoNativePlayer');
+    if (vid && !vid.paused) {
+      videoHudTimer = setTimeout(function() {
+        var h = $('videoCustomHud');
+        var v = document.getElementById('videoNativePlayer');
+        if (h && v && !v.paused) h.classList.add('hud-hidden');
+      }, 2800);
+    }
+  }
+
+  function actualizarIconosHudVideo(vid) {
+    var playBtn = $('videoHudPlayBtn');
+    if (playBtn && vid) {
+      playBtn.innerHTML = vid.paused
+        ? '<svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>'
+        : '<svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>';
+    }
+    var muteBtn = $('videoHudMuteBtn');
+    if (muteBtn && vid) {
+      muteBtn.innerHTML = vid.muted
+        ? '<svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>'
+        : '<svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
+    }
+  }
+
   function desmontarReproductorVideo() {
+    clearTimeout(videoHudTimer);
+    if ($('videoCustomHud')) {
+      $('videoCustomHud').style.display = 'none';
+      $('videoCustomHud').classList.remove('hud-hidden');
+    }
+    if ($('videoHudProgressFill')) $('videoHudProgressFill').style.width = '0%';
+    if ($('videoHudTime')) $('videoHudTime').textContent = '0:00 / 0:00';
     var mount = $('videoPlayerMount');
     if (!mount) return;
     var vid = mount.querySelector('video');
@@ -1374,14 +1512,34 @@
       vidMp4.playsInline = true;
       vidMp4.disablePictureInPicture = true;
       vidMp4.setAttribute('playsinline', '');
+      vidMp4.setAttribute('webkit-playsinline', '');
+      vidMp4.setAttribute('x5-playsinline', '');
       vidMp4.setAttribute('fetchpriority', 'high');
       vidMp4.setAttribute('controlsList', 'nodownload noplaybackrate noremoteplayback');
       vidMp4.setAttribute('disablePictureInPicture', '');
       vidMp4.setAttribute('draggable', 'false');
       vidMp4.onloadeddata = ocultarHint;
       vidMp4.onerror = ocultarHint;
+      vidMp4.ontimeupdate = function() {
+        var dur = vidMp4.duration || 0;
+        var cur = vidMp4.currentTime || 0;
+        var pct = dur > 0 ? Math.min(100, (cur / dur) * 100) : 0;
+        if ($('videoHudProgressFill')) $('videoHudProgressFill').style.width = pct + '%';
+        if ($('videoHudTime')) $('videoHudTime').textContent = formatearTiempoVideo(cur) + ' / ' + formatearTiempoVideo(dur);
+        if ($('videoHudProgressTrack')) $('videoHudProgressTrack').setAttribute('aria-valuenow', String(Math.round(pct)));
+      };
+      vidMp4.onplay = function() { actualizarIconosHudVideo(vidMp4); programarOcultadoHudVideo(); };
+      vidMp4.onpause = function() { actualizarIconosHudVideo(vidMp4); programarOcultadoHudVideo(); };
+      vidMp4.onclick = function() {
+        if (vidMp4.paused) vidMp4.play().catch(function() {});
+        else vidMp4.pause();
+        programarOcultadoHudVideo();
+      };
       vidMp4.src = videoActual.video_url;
       mount.appendChild(vidMp4);
+      if ($('videoCustomHud')) $('videoCustomHud').style.display = 'block';
+      actualizarIconosHudVideo(vidMp4);
+      programarOcultadoHudVideo();
       try { vidMp4.play().catch(function() {}); } catch (e) {}
     } else if ((fuente === 'drive' || fuente === 'drive_iframe') && videoActual.driveId) {
       mount.style.backgroundImage = 'url("https://lh3.googleusercontent.com/d/' + encodeURIComponent(videoActual.driveId) + '=w600")';
@@ -1590,15 +1748,26 @@
       btn.addEventListener('click', function() { cambiarPestana(btn.dataset.tab); });
     });
 
-    // Cabecera
+    // Cabecera y Modo Claro / Oscuro
+    escuchar($('themeToggleBtn'), 'click', function() {
+      var sig = obtenerTemaActual() === 'light' ? 'dark' : 'light';
+      aplicarTemaVisual(sig);
+      vibrar([15]);
+      mostrarToast(sig === 'light' ? 'Modo claro activado' : 'Modo oscuro activado');
+    });
+    escuchar($('settingLightTheme'), 'change', function(e) {
+      aplicarTemaVisual(e.target.checked ? 'light' : 'dark');
+      vibrar([15]);
+    });
     escuchar($('soundToggleBtn'), 'click', function() {
       var d = Storage.obtenerDatos();
       d.ajustes.sonidoActivado = !d.ajustes.sonidoActivado;
       Storage.guardarDatos(d);
       refrescarTodaLaAppCliente();
+      vibrar([15]);
       mostrarToast(d.ajustes.sonidoActivado ? 'Sonido activado' : 'Sonido silenciado');
     });
-    escuchar($('plateCalcQuickBtn'), 'click', function() { abrirCalculadoraDiscosRapida(60); });
+    escuchar($('plateCalcQuickBtn'), 'click', function() { vibrar([15]); abrirCalculadoraDiscosRapida(60); });
     escuchar($('wakeLockBtn'), 'click', function() {
       if (!('wakeLock' in navigator)) return mostrarToast('Tu navegador no soporta bloqueo de pantalla');
       if (bloqueoPantalla) {
@@ -1612,11 +1781,15 @@
       }
     });
 
-    // Entrenamiento activo
-    escuchar($('btnCancelActiveWorkout'), 'click', function() {
+    // Entrenamiento activo (arriba y al final del entreno)
+    var manejarSalirEntreno = function() {
+      vibrar([15]);
       if (global.confirm('¿Salir de este entrenamiento sin guardar?')) cerrarVistaEntrenoActivo();
-    });
-    escuchar($('btnFinishActiveWorkout'), 'click', finalizarEntrenamiento);
+    };
+    escuchar($('btnCancelActiveWorkout'), 'click', manejarSalirEntreno);
+    escuchar($('btnCancelActiveWorkoutBottom'), 'click', manejarSalirEntreno);
+    escuchar($('btnFinishActiveWorkout'), 'click', function() { vibrar([15]); finalizarEntrenamiento(); });
+    escuchar($('btnFinishActiveWorkoutBottom'), 'click', function() { vibrar([15]); finalizarEntrenamiento(); });
 
     // Cronómetro descanso
     escuchar($('timerSub15Btn'), 'click', function() {
@@ -1669,9 +1842,54 @@
       b.addEventListener('click', function() { aplicarRepsKeypad(parseInt(b.dataset.repSet, 10), 0); });
     });
 
-    // Progreso
+    // Progreso y filtros rápidos de gráfica
     escuchar($('progressExerciseSelect'), 'change', function() {
-      if (Charts) Charts.renderizarGraficaProgresionEjercicio('exerciseChartContainer', $('progressExerciseSelect').value, Storage.obtenerDatos().historial || []);
+      if (Charts) Charts.renderizarGraficaProgresionEjercicio('exerciseChartContainer', $('progressExerciseSelect').value, Storage.obtenerDatos().historial || [], rangoGraficaDias);
+    });
+    document.querySelectorAll('#progressRangeFilters .range-filter-btn').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        document.querySelectorAll('#progressRangeFilters .range-filter-btn').forEach(function(b) { b.classList.remove('active'); });
+        btn.classList.add('active');
+        rangoGraficaDias = parseInt(btn.dataset.days, 10) || 0;
+        vibrar([15]);
+        if (Charts && $('progressExerciseSelect')) {
+          Charts.renderizarGraficaProgresionEjercicio('exerciseChartContainer', $('progressExerciseSelect').value, Storage.obtenerDatos().historial || [], rangoGraficaDias);
+        }
+      });
+    });
+    // Modal confirmar eliminación de sesión
+    escuchar($('closeDeleteSessionBtn'), 'click', function() { sesionParaEliminarId = null; $('deleteSessionModal').classList.remove('open'); });
+    escuchar($('cancelDeleteSessionBtn'), 'click', function() { sesionParaEliminarId = null; $('deleteSessionModal').classList.remove('open'); });
+    escuchar($('confirmDeleteSessionBtn'), 'click', confirmarEliminarSesion);
+    escuchar($('deleteSessionModal'), 'click', function(e) {
+      if (e.target === $('deleteSessionModal')) { sesionParaEliminarId = null; $('deleteSessionModal').classList.remove('open'); }
+    });
+    // Controles minimalistas inferiores de vídeo MP4
+    escuchar($('videoHudPlayBtn'), 'click', function(e) {
+      e.stopPropagation();
+      var v = document.getElementById('videoNativePlayer');
+      if (!v) return;
+      if (v.paused) v.play().catch(function() {});
+      else v.pause();
+      programarOcultadoHudVideo();
+    });
+    escuchar($('videoHudMuteBtn'), 'click', function(e) {
+      e.stopPropagation();
+      var v = document.getElementById('videoNativePlayer');
+      if (!v) return;
+      v.muted = !v.muted;
+      actualizarIconosHudVideo(v);
+      programarOcultadoHudVideo();
+    });
+    escuchar($('videoHudProgressTrack'), 'click', function(e) {
+      e.stopPropagation();
+      var v = document.getElementById('videoNativePlayer');
+      var tr = $('videoHudProgressTrack');
+      if (!v || !tr || !v.duration) return;
+      var rect = tr.getBoundingClientRect();
+      var ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / (rect.width || 1)));
+      v.currentTime = ratio * v.duration;
+      programarOcultadoHudVideo();
     });
     escuchar($('btnAddBodyWeight'), 'click', function() {
       var raw = String(($('bodyWeightInput') && $('bodyWeightInput').value) || '').replace(',', '.').trim();
@@ -1847,6 +2065,7 @@
   }
 
   async function iniciarAppCliente() {
+    aplicarTemaVisual(obtenerTemaActual());
     registrarEventosCliente();
     actualizarCalculadoras();
 

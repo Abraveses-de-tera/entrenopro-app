@@ -80,10 +80,13 @@
     cont.innerHTML = html;
   }
 
-  // Extraer serie temporal de 1RM estimado y peso máximo para un ejercicio
-  function renderizarGraficaProgresionEjercicio(contenedorId, exIdOrName, historial) {
+  // Extraer serie temporal de 1RM estimado y peso máximo para un ejercicio (filtrable por días)
+  function renderizarGraficaProgresionEjercicio(contenedorId, exIdOrName, historial, rangoDias) {
     var cont = document.getElementById(contenedorId);
     if (!cont) return;
+
+    var dias = parseInt(rangoDias, 10) || 0;
+    var corteMs = dias > 0 ? (Date.now() - dias * 24 * 60 * 60 * 1000) : 0;
 
     if (!exIdOrName || !Array.isArray(historial) || historial.length === 0) {
       cont.innerHTML = '<div class="chart-empty-state">Cuando entrenes este ejercicio podrás ver aquí cómo vas subiendo de fuerza.</div>';
@@ -96,6 +99,8 @@
     for (var i = historial.length - 1; i >= 0; i--) {
       var ses = historial[i];
       if (!Array.isArray(ses.ejercicios)) continue;
+      var sesMs = ses.fecha ? new Date(ses.fecha).getTime() : 0;
+      if (corteMs > 0 && (!sesMs || sesMs < corteMs)) continue;
 
       for (var e = 0; e < ses.ejercicios.length; e++) {
         var ex = ses.ejercicios[e];
@@ -131,11 +136,40 @@
     }
 
     if (puntos.length === 0) {
-      cont.innerHTML = '<div class="chart-empty-state">Todavía no has anotado pesos en este ejercicio.</div>';
+      cont.innerHTML = '<div class="chart-empty-state">' + (dias > 0 ? 'Sin registros de este ejercicio en ese periodo.' : 'Todavía no has anotado pesos en este ejercicio.') + '</div>';
       return;
     }
 
-    cont.innerHTML = construirSvgLinea(puntos, 'onerm', 'Fuerza máxima estimada', '#dfb85b');
+    cont.innerHTML = construirSvgLinea(puntos, 'onerm', 'Fuerza máxima estimada', 'var(--accent)');
+  }
+
+  function calcularRachaSemanas(historial) {
+    if (!Array.isArray(historial) || historial.length === 0) return 0;
+    var semanas = {};
+    for (var i = 0; i < historial.length; i++) {
+      var f = new Date(historial[i].fecha);
+      if (isNaN(f.getTime())) continue;
+      var day = (f.getDay() + 6) % 7;
+      var lun = new Date(f.getFullYear(), f.getMonth(), f.getDate() - day);
+      var clave = lun.getFullYear() + '-' + String(lun.getMonth() + 1).padStart(2, '0') + '-' + String(lun.getDate()).padStart(2, '0');
+      semanas[clave] = true;
+    }
+    var hoy = new Date();
+    var dHoy = (hoy.getDay() + 6) % 7;
+    var lunAct = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - dHoy);
+    var racha = 0;
+    for (var w = 0; w < 104; w++) {
+      var check = new Date(lunAct.getFullYear(), lunAct.getMonth(), lunAct.getDate() - (w * 7));
+      var ck = check.getFullYear() + '-' + String(check.getMonth() + 1).padStart(2, '0') + '-' + String(check.getDate()).padStart(2, '0');
+      if (semanas[ck]) {
+        racha++;
+      } else if (w === 0) {
+        continue;
+      } else {
+        break;
+      }
+    }
+    return racha;
   }
 
   function renderizarGraficaPesoCorporal(contenedorId, registros) {
@@ -210,13 +244,13 @@
 
     for (var j = 0; j < coords.length; j++) {
       var c = coords[j];
-      svg += '  <circle cx="' + c.x + '" cy="' + c.y + '" r="3.5" fill="#0d0d0d" stroke="' + color + '" stroke-width="2"></circle>';
+      svg += '  <circle cx="' + c.x + '" cy="' + c.y + '" r="3.8" fill="var(--bg-body)" stroke="' + color + '" stroke-width="2.2"></circle>';
       if (j === 0 || j === coords.length - 1 || coords.length <= 6) {
-        svg += '  <text x="' + c.x + '" y="' + (c.y - 8) + '" text-anchor="middle" fill="#faf7f0" font-size="9" font-weight="700">' + c.val + '</text>';
+        svg += '  <text x="' + c.x + '" y="' + (c.y - 8) + '" text-anchor="middle" fill="var(--text-main)" font-size="10.5" font-weight="700">' + c.val + '</text>';
       }
     }
-    svg += '  <text x="' + padX + '" y="' + (h - 4) + '" text-anchor="start" fill="#9c9486" font-size="9">' + coords[0].fecha + '</text>';
-    svg += '  <text x="' + (w - padX) + '" y="' + (h - 4) + '" text-anchor="end" fill="#9c9486" font-size="9">' + coords[coords.length - 1].fecha + '</text>';
+    svg += '  <text x="' + padX + '" y="' + (h - 4) + '" text-anchor="start" fill="var(--text-dim)" font-size="10.5">' + coords[0].fecha + '</text>';
+    svg += '  <text x="' + (w - padX) + '" y="' + (h - 4) + '" text-anchor="end" fill="var(--text-dim)" font-size="10.5">' + coords[coords.length - 1].fecha + '</text>';
     svg += '</svg>';
 
     return svg;
@@ -225,7 +259,8 @@
   global.ENTRENO_CHARTS = {
     renderizarVolumenMuscular: renderizarVolumenMuscular,
     renderizarGraficaProgresionEjercicio: renderizarGraficaProgresionEjercicio,
-    renderizarGraficaPesoCorporal: renderizarGraficaPesoCorporal
+    renderizarGraficaPesoCorporal: renderizarGraficaPesoCorporal,
+    calcularRachaSemanas: calcularRachaSemanas
   };
 
 })(typeof window !== 'undefined' ? window : this);
