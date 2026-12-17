@@ -1523,6 +1523,17 @@
   // REGISTRO DE EVENTOS DE CLIENTE Y PWA
   // ===========================================================================
   function registrarEventosCliente() {
+    // Mostrar/ocultar contraseña en login cliente
+    escuchar($('btnToggleClientPass'), 'click', function() {
+      var inp = $('clientPasswordInput');
+      var btn = $('btnToggleClientPass');
+      if (!inp || !btn) return;
+      var esPass = inp.type === 'password';
+      inp.type = esPass ? 'text' : 'password';
+      btn.setAttribute('aria-pressed', esPass ? 'true' : 'false');
+      btn.textContent = esPass ? 'Ocultar' : 'Ver';
+    });
+
     // Login cliente (solo nombre de usuario + contraseña)
     escuchar($('clientLoginForm'), 'submit', async function(e) {
       e.preventDefault();

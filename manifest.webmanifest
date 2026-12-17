@@ -1,29 +1,30 @@
 {
   "name": "CGM Performance",
   "short_name": "CGM Performance",
-  "description": "CGM Performance · Tu cuaderno de entrenamiento en el gimnasio con los vídeos de Carlos Graña.",
+  "description": "Accede a tu plan de entrenamiento personalizado, consulta la técnica de cada ejercicio y registra tus marcas desde tu móvil.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#18181b",
-  "theme_color": "#18181b",
+  "background_color": "#0e0f13",
+  "theme_color": "#0e0f13",
   "lang": "es",
   "icons": [
     {
-      "src": "./icon.png",
-      "sizes": "192x192 512x512",
+      "src": "./icon-192.png",
+      "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "./icon.jpg",
-      "sizes": "192x192 512x512",
-      "type": "image/jpeg"
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
     },
     {
-      "src": "./icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml"
+      "src": "./apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
     }
   ]
 }

@@ -1,13 +1,15 @@
-// Service Worker exclusivo App Cliente CGM Performance (v25)
-const NOMBRE_CACHE = 'cgm-performance-v25';
+// Service Worker exclusivo App Cliente CGM Performance (v26)
+const NOMBRE_CACHE = 'cgm-performance-v26';
 const ARCHIVOS_CACHE = [
   './',
   './index.html',
   './styles.css',
   './manifest.webmanifest',
-  './icon.png',
-  './icon.jpg',
-  './icon.svg',
+  './favicon-32.png',
+  './apple-touch-icon.png',
+  './icon-192.png',
+  './icon-512.png',
+  './og-preview.jpg',
   './js/firebase-config.js',
   './js/firebase-client.js',
   './js/client-storage.js',
