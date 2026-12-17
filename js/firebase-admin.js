@@ -35,8 +35,9 @@ import {
 
 const UID_ENTRENADOR_PRINCIPAL = 'W3XiZZZsR1gA0cXxwaXOfuFrFox2';
 
-// Instancia principal (sesión del Entrenador)
-const app = initializeApp(firebaseConfig);
+// Instancia principal AISLADA para la sesión del Entrenador (app con nombre propio
+// para no colisionar nunca en IndexedDB/Auth con la sesión de Cliente en el mismo origen)
+const app = initializeApp(firebaseConfig, 'cgm-admin-panel');
 const auth = getAuth(app);
 const db = getFirestore(app);
 

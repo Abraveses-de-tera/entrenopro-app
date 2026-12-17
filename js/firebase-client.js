@@ -33,7 +33,9 @@ import {
   construirEmailInterno
 } from './firebase-config.js';
 
-const app = initializeApp(firebaseConfig);
+// Instancia AISLADA para la sesión del Cliente (app con nombre propio para no
+// interferir jamás con la sesión del Administrador aunque ambos compartan origen)
+const app = initializeApp(firebaseConfig, 'cgm-client-portal');
 const auth = getAuth(app);
 const db = getFirestore(app);
 
