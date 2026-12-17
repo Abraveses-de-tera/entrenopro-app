@@ -1834,17 +1834,211 @@ html, body {
   color: var(--text-main);
 }
 
-/* Control de visibilidad Admin vs Cliente */
-body:not(.is-admin) .admin-only {
-  display: none !important;
+/* Control de visibilidad Admin vs Cliente (legacy limpio) */
+.auth-gate-shell {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 16px;
 }
 
-body.is-admin .client-only {
-  display: none !important;
+.auth-gate-card {
+  width: 100%;
+  max-width: 410px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-accent);
+  border-radius: 18px;
+  padding: 24px 20px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
 }
 
-#clientWelcomeEmptyCard {
-  margin-top: 8px;
+.auth-brand-head {
+  text-align: center;
+  margin-bottom: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.auth-logo-img {
+  width: 74px;
+  height: 74px;
+  border-radius: 16px;
+  border: 1px solid var(--border-accent);
+  object-fit: cover;
+}
+
+.auth-brand-head h1 {
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  margin: 8px 0 6px;
+  color: var(--accent-light);
+}
+
+.auth-brand-head p {
+  font-size: 13px;
+  color: var(--text-dim);
+  line-height: 1.4;
+  margin: 0;
+}
+
+.auth-error-box {
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  color: #fca5a5;
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.auth-footer-links {
+  margin-top: 16px;
+  text-align: center;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+/* Estilos exclusivos del Panel Admin (desktop + móvil) */
+.admin-header-container {
+  max-width: 1040px;
+}
+
+.admin-shell-wrap {
+  max-width: 1040px;
+  margin: 12px auto 0;
+  padding: 0 14px;
+}
+
+.admin-top-nav {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  padding: 6px;
+}
+
+.admin-nav-btn {
+  padding: 10px 8px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.admin-nav-btn.active {
+  background: linear-gradient(135deg, #f3d689 0%, #c69a38 100%);
+  color: #141416;
+}
+
+.admin-main-container {
+  max-width: 1040px;
+  padding-bottom: 42px;
+}
+
+.admin-filter-toolbar {
+  display: grid;
+  grid-template-columns: 1fr 190px;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.admin-clients-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 12px;
+}
+
+.admin-client-card {
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.admin-client-card.is-disabled {
+  opacity: 0.68;
+  border-color: rgba(239, 68, 68, 0.35);
+}
+
+.admin-client-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.admin-client-name {
+  font-size: 15px;
+  font-weight: 800;
+  color: #fff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-client-username {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.status-pill {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.status-pill.status-active {
+  background: rgba(34, 197, 94, 0.16);
+  color: #4ade80;
+  border: 1px solid rgba(34, 197, 94, 0.35);
+}
+
+.status-pill.status-inactive {
+  background: rgba(239, 68, 68, 0.16);
+  color: #f87171;
+  border: 1px solid rgba(239, 68, 68, 0.35);
+}
+
+.admin-client-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+  border-top: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 8px 0;
+}
+
+.meta-line span:first-child {
+  color: var(--text-dim);
+}
+
+.admin-client-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+@media (max-width: 600px) {
+  .admin-top-nav { grid-template-columns: repeat(2, 1fr); }
+  .admin-filter-toolbar { grid-template-columns: 1fr; }
+  .admin-clients-grid { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 520px) {

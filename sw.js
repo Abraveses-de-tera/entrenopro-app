@@ -1,5 +1,5 @@
-// Service Worker para CGM Performance (v15)
-const NOMBRE_CACHE = 'cgm-performance-v15';
+// Service Worker exclusivo App Cliente CGM Performance (v16)
+const NOMBRE_CACHE = 'cgm-performance-v16';
 const ARCHIVOS_CACHE = [
   './',
   './index.html',
@@ -8,14 +8,12 @@ const ARCHIVOS_CACHE = [
   './icon.png',
   './icon.jpg',
   './icon.svg',
+  './js/firebase-config.js',
+  './js/firebase-client.js',
+  './js/client-storage.js',
   './js/ejercicios-db.js',
-  './js/storage.js',
-  './js/pdf-parser.js',
   './js/charts.js',
-  './js/firebase-cloud.js',
-  './js/app.js',
-  './lib/pdf.min.js',
-  './lib/pdf.worker.min.js'
+  './js/client-app.js'
 ];
 
 self.addEventListener('install', (evento) => {

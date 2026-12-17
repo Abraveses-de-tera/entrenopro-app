@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#18181b">
+  <title>Panel Entrenador · CGM Performance</title>
+
+  <link rel="icon" type="image/png" href="icon.png">
+  <link rel="apple-touch-icon" href="icon.png">
+  <link rel="stylesheet" href="styles.css?v=16">
+</head>
+<body class="admin-body">
+
+  <!-- ===================================================================
+       PANTALLA DE ACCESO EXCLUSIVA PARA EL ENTRENADOR / ADMINISTRADOR
+       =================================================================== -->
+  <section id="adminLoginView" class="auth-gate-shell">
+    <div class="auth-gate-card">
+      <div class="auth-brand-head">
+        <img src="icon.png" alt="Logo CGM Performance" class="auth-logo-img">
+        <span class="badge-gold" style="margin-top:8px;">Panel de Entrenador</span>
+        <h1>CGM PERFORMANCE</h1>
+        <p>Acceso restringido para gestión de clientes, rutinas y seguimiento.</p>
+      </div>
+
+      <form id="adminLoginForm" class="form-stack" autocomplete="on">
+        <div>
+          <label class="input-label" for="adminLoginEmailInput">Correo de entrenador</label>
+          <input type="email" id="adminLoginEmailInput" class="form-input" placeholder="andoniabra29@gmail.com" autocomplete="username" required>
+        </div>
+        <div>
+          <label class="input-label" for="adminLoginPasswordInput">Contraseña</label>
+          <input type="password" id="adminLoginPasswordInput" class="form-input" placeholder="Tu contraseña" autocomplete="current-password" required>
+        </div>
+        <div id="adminLoginErrorBox" class="auth-error-box" style="display:none;"></div>
+        <button id="btnAdminLoginSubmit" type="submit" class="btn-primary" style="width:100%; padding:13px;">Entrar al Panel Admin</button>
+      </form>
+
+      <!-- Aviso si ha iniciado sesión con una cuenta sin permisos de administrador -->
+      <div id="adminUnauthorizedBox" class="cloud-setup-box" style="display:none; margin-top:14px;">
+        <strong>Cuenta sin permiso de administrador</strong>
+        <p style="margin:6px 0; font-size:12px;">Tu sesión actual no figura en la colección <code>admins</code> de Firebase (<code>cgmapp-1900b</code>). UID actual:</p>
+        <div style="display:flex; gap:6px; align-items:center; margin:8px 0;">
+          <code id="adminUnauthorizedUid" class="cloud-uid-code">---</code>
+          <button id="btnCopyAdminUid" type="button" class="btn-secondary-sm">Copiar</button>
+        </div>
+        <div style="display:flex; gap:8px; margin-top:8px;">
+          <button id="btnAdminRetryAuth" type="button" class="btn-primary-sm" style="flex:1;">Comprobar de nuevo</button>
+          <button id="btnAdminForceSignout" type="button" class="btn-danger-ghost" style="flex:1;">Cerrar sesión</button>
+        </div>
+      </div>
+
+      <div class="auth-footer-links">
+        <a href="./index.html" class="btn-ghost-sm">Ir a la App de Cliente →</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================
+       PANEL PRINCIPAL DE ADMINISTRACIÓN (VISIBLE SOLO TRAS VERIFICAR ADMIN)
+       =================================================================== -->
+  <div id="adminMainApp" style="display:none;">
+
+    <header class="app-header">
+      <div class="header-container admin-header-container">
+        <div class="brand-wrapper">
+          <img src="icon.png" alt="Logo CGM Performance" class="brand-logo-img">
+          <div class="brand-info">
+            <h1>CGM ADMIN</h1>
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <span class="badge-gold" style="font-size:10px;">Entrenador Verificado</span>
+              <span id="adminLoggedEmail" style="font-size:11px; color:var(--text-dim);"></span>
+            </div>
+          </div>
+        </div>
+        <div class="header-actions" style="width:auto; flex-wrap:wrap;">
+          <a href="./index.html" target="_blank" rel="noopener noreferrer" class="btn-secondary-sm" title="Abrir vista de cliente">App Cliente ↗</a>
+          <button id="btnAdminRefreshAll" type="button" class="btn-secondary-sm" title="Recargar datos de Firebase">Actualizar</button>
+          <button id="btnAdminLogout" type="button" class="btn-danger-ghost">Salir</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Barra de Pestañas Admin -->
+    <div class="admin-shell-wrap">
+      <nav class="admin-top-nav" aria-label="Navegación de administración">
+        <button type="button" class="admin-nav-btn active" data-admin-tab="admin-tab-clients">Clientes</button>
+        <button type="button" class="admin-nav-btn" data-admin-tab="admin-tab-routines">Rutinas y PDF</button>
+        <button type="button" class="admin-nav-btn" data-admin-tab="admin-tab-exercises">Catálogo Vídeos</button>
+        <button type="button" class="admin-nav-btn" data-admin-tab="admin-tab-settings">Ajustes</button>
+      </nav>
+    </div>
+
+    <main class="main-container admin-main-container">
+
+      <!-- ===============================================================
+           SECCIÓN 1: DASHBOARD DE CLIENTES (SEGUIMIENTO Y ACCESO DIRECTO)
+           =============================================================== -->
+      <section id="admin-tab-clients" class="tab-view active">
+        <div class="stats-summary-grid" style="margin-bottom:14px;">
+          <div class="stat-box">
+            <span class="stat-label">Clientes</span>
+            <strong id="kpiTotalClients" class="stat-value">0</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Activos</span>
+            <strong id="kpiActiveClients" class="stat-value">0</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Con rutina</span>
+            <strong id="kpiAssignedClients" class="stat-value">0</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Entrenos totales</span>
+            <strong id="kpiTotalLogs" class="stat-value">0</strong>
+          </div>
+        </div>
+
+        <div class="card-block">
+          <div class="card-header-row" style="gap:10px; flex-wrap:wrap;">
+            <div>
+              <h2 class="card-title">Seguimiento de Clientes</h2>
+              <small style="font-size:11px; color:var(--text-dim);">Alta de cuentas por usuario, asignación de rutinas y progreso real.</small>
+            </div>
+            <button id="btnOpenNewClientModal" type="button" class="btn-primary">+ Nuevo Cliente</button>
+          </div>
+
+          <div class="admin-filter-toolbar">
+            <input type="text" id="adminClientsSearch" class="form-input" placeholder="Buscar por nombre, usuario o rutina...">
+            <select id="adminClientsStatusFilter" class="form-select">
+              <option value="all">Todos los estados</option>
+              <option value="active">Solo activos</option>
+              <option value="inactive">De baja</option>
+            </select>
+          </div>
+
+          <div id="adminClientsContainer" class="admin-clients-wrap">
+            <p class="helper-text">Cargando clientes...</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===============================================================
+           SECCIÓN 2: BIBLIOTECA DE RUTINAS MAESTRAS Y CREADOR PDF
+           =============================================================== -->
+      <section id="admin-tab-routines" class="tab-view">
+        <div class="routine-action-bar three-cols" style="margin-bottom:14px;">
+          <button id="btnAdminNewRoutine" type="button" class="btn-action-tile primary">
+            <span class="tile-icon">
+              <svg class="svg-icon svg-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+            </span>
+            <span class="tile-text">Hacer rutina</span>
+          </button>
+          <button id="btnAdminImportPdf" type="button" class="btn-action-tile">
+            <span class="tile-icon">
+              <svg class="svg-icon svg-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
+            </span>
+            <span class="tile-text">Crear desde PDF</span>
+          </button>
+          <button id="btnAdminOpenTemplates" type="button" class="btn-action-tile">
+            <span class="tile-icon">
+              <svg class="svg-icon svg-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6"/><path d="M9 16h6"/></svg>
+            </span>
+            <span class="tile-text">Plantillas CGM</span>
+          </button>
+        </div>
+
+        <div class="card-block">
+          <div class="card-header-row">
+            <div>
+              <h2 class="card-title">Biblioteca de Rutinas Maestras</h2>
+              <small style="font-size:11px; color:var(--text-dim);">Plantillas reutilizables para asignar a cualquier cliente.</small>
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button id="btnAdminImportJsonRoutine" type="button" class="btn-secondary-sm">Importar JSON</button>
+              <input type="file" id="adminImportRoutineJsonInput" accept=".json" style="display:none;">
+            </div>
+          </div>
+          <div id="adminMasterRoutinesList" class="routines-list-wrap">
+            <p class="helper-text">Cargando biblioteca...</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===============================================================
+           SECCIÓN 3: CATÁLOGO DE EJERCICIOS Y VÍDEOS
+           =============================================================== -->
+      <section id="admin-tab-exercises" class="tab-view">
+        <div class="card-block">
+          <div class="card-header-row">
+            <div>
+              <h2 class="card-title">Base de Datos de Ejercicios</h2>
+              <small style="font-size:11px; color:var(--text-dim);">Incluye el catálogo oficial de Carlos Graña y tus ejercicios añadidos en la nube.</small>
+            </div>
+            <button id="btnAdminOpenNewExercise" type="button" class="btn-primary-sm">+ Añadir ejercicio</button>
+          </div>
+          <div class="catalog-filters">
+            <input type="text" id="adminCatalogSearch" class="form-input" placeholder="Buscar ejercicio (press, jalón, prensa...)">
+            <select id="adminCatalogGroup" class="form-select">
+              <option value="">Todos los músculos</option>
+            </select>
+          </div>
+          <div id="adminCatalogList" class="catalog-grid"></div>
+        </div>
+      </section>
+
+      <!-- ===============================================================
+           SECCIÓN 4: AJUSTES DEL ENTRENADOR
+           =============================================================== -->
+      <section id="admin-tab-settings" class="tab-view">
+        <div class="card-block">
+          <h2 class="card-title">Contacto WhatsApp del Entrenador</h2>
+          <p class="helper-text">Cuando un cliente termine un entreno podrá enviarte el resumen directamente a este número (si lo dejas guardado al asignarle su plan).</p>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <input type="tel" id="adminTrainerWaInput" class="form-input" style="flex:1; min-width:200px;" placeholder="Ej. 34611223344 (con prefijo país)">
+            <button id="btnSaveAdminWa" type="button" class="btn-primary">Guardar WhatsApp</button>
+          </div>
+        </div>
+
+        <div class="card-block">
+          <h2 class="card-title">Arquitectura RBAC Activa</h2>
+          <p class="helper-text" style="margin-bottom:8px;">
+            La app de clientes (<code>index.html</code>) ya está completamente aislada: no contiene botones de edición, código de administración, plantillas ni lector de PDF. Cada cliente solo accede con su <strong>nombre de usuario</strong> y <strong>contraseña</strong>, y las reglas de Firebase Firestore bloquean cualquier acceso a rutinas o sesiones de otros clientes.
+          </p>
+          <a href="./index.html" target="_blank" rel="noopener noreferrer" class="btn-secondary" style="display:inline-flex;">Abrir App de Cliente en otra pestaña ↗</a>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ===================================================================
+       MODALES DE GESTIÓN ADMIN
+       =================================================================== -->
+
+  <!-- Modal Nuevo Cliente -->
+  <div id="newClientModal" class="modal-overlay">
+    <div class="modal-content" style="max-width:460px;">
+      <div class="modal-header">
+        <div>
+          <span class="badge-gold">Alta de Cliente</span>
+          <h3 style="margin-top:4px;">Crear nuevo cliente</h3>
+        </div>
+        <button id="closeNewClientBtn" type="button" class="modal-close-btn">✕</button>
+      </div>
+      <div class="modal-body-scroll">
+        <p class="helper-text">Crea su acceso por nombre de usuario y contraseña sin cerrar tu sesión de entrenador.</p>
+        <div class="form-stack">
+          <div>
+            <label class="input-label" for="newClientNameInput">Nombre completo del cliente</label>
+            <input type="text" id="newClientNameInput" class="form-input" placeholder="Ej. Carlos Gómez">
+          </div>
+          <div>
+            <label class="input-label" for="newClientUsernameInput">Nombre de usuario (con el que entrará)</label>
+            <input type="text" id="newClientUsernameInput" class="form-input" placeholder="Ej. carlos40" autocomplete="off">
+            <small style="font-size:11px; color:var(--text-dim);">Solo letras minúsculas, números, puntos o guiones (mín. 3 caracteres).</small>
+          </div>
+          <div>
+            <label class="input-label" for="newClientPasswordInput">Contraseña inicial (mín. 6 caracteres)</label>
+            <div style="display:flex; gap:6px;">
+              <input type="text" id="newClientPasswordInput" class="form-input" placeholder="Ej. cgm4026" autocomplete="new-password" style="flex:1;">
+              <button id="btnGenClientPass" type="button" class="btn-secondary-sm" title="Generar clave sencilla">Generar</button>
+            </div>
+          </div>
+          <div>
+            <label class="input-label" for="newClientRoutineSelect">Rutina inicial a asignar</label>
+            <select id="newClientRoutineSelect" class="form-select"></select>
+          </div>
+          <div>
+            <label class="input-label" for="newClientNotesInput">Objetivo / nota para el cliente (opcional)</label>
+            <input type="text" id="newClientNotesInput" class="form-input" placeholder="Ej. Ganar masa muscular · 4 días">
+          </div>
+        </div>
+        <div id="newClientErrorBox" class="auth-error-box" style="display:none; margin-top:10px;"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="btnCancelNewClient" type="button" class="btn-secondary">Cancelar</button>
+        <button id="btnSubmitNewClient" type="button" class="btn-primary">Crear cliente</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Credenciales Listas para Enviar por WhatsApp -->
+  <div id="clientCredentialsModal" class="modal-overlay">
+    <div class="modal-content" style="max-width:440px;">
+      <div class="modal-header">
+        <div>
+          <span class="badge-gold">Acceso Listo</span>
+          <h3 id="credModalTitle" style="margin-top:4px;">Credenciales del cliente</h3>
+        </div>
+        <button id="closeCredModalBtn" type="button" class="modal-close-btn">✕</button>
+      </div>
+      <div class="modal-body-scroll">
+        <p class="helper-text">Envía estos datos a tu cliente por WhatsApp. Solo tiene que entrar en el enlace y escribir su usuario y contraseña:</p>
+        <textarea id="credShareTextarea" class="form-input" rows="7" readonly style="font-size:12px;"></textarea>
+      </div>
+      <div class="modal-footer" style="flex-direction:column; gap:8px;">
+        <a id="btnSendCredWhatsApp" href="#" target="_blank" rel="noopener noreferrer" class="btn-whatsapp" style="width:100%;">Enviar por WhatsApp</a>
+        <div style="display:flex; gap:8px; width:100%;">
+          <button id="btnCopyCredText" type="button" class="btn-secondary" style="flex:1;">Copiar texto</button>
+          <button id="btnDoneCredModal" type="button" class="btn-primary" style="flex:1;">Listo</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Editar Datos del Cliente -->
+  <div id="editClientModal" class="modal-overlay">
+    <div class="modal-content" style="max-width:430px;">
+      <div class="modal-header">
+        <h3>Editar datos del cliente</h3>
+        <button id="closeEditClientBtn" type="button" class="modal-close-btn">✕</button>
+      </div>
+      <div class="form-stack">
+        <div>
+          <label class="input-label">Usuario</label>
+          <input type="text" id="editClientUsernameReadonly" class="form-input" disabled>
+        </div>
+        <div>
+          <label class="input-label" for="editClientNameInput">Nombre visible</label>
+          <input type="text" id="editClientNameInput" class="form-input">
+        </div>
+        <div>
+          <label class="input-label" for="editClientNotesInput">Nota / objetivo</label>
+          <input type="text" id="editClientNotesInput" class="form-input">
+        </div>
+        <div>
+          <label class="input-label" for="editClientWaInput">WhatsApp del entrenador para este cliente</label>
+          <input type="tel" id="editClientWaInput" class="form-input" placeholder="Ej. 34611223344">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btnCancelEditClient" type="button" class="btn-secondary">Cancelar</button>
+        <button id="btnSaveEditClient" type="button" class="btn-primary">Guardar cambios</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Restablecer Contraseña de Cliente -->
+  <div id="resetPasswordModal" class="modal-overlay">
+    <div class="modal-content" style="max-width:420px;">
+      <div class="modal-header">
+        <div>
+          <span class="badge-gold">Seguridad</span>
+          <h3 style="margin-top:4px;">Cambiar contraseña de cliente</h3>
+        </div>
+        <button id="closeResetPassBtn" type="button" class="modal-close-btn">✕</button>
+      </div>
+      <div class="modal-body-scroll">
+        <p class="helper-text">Cliente: <strong id="resetPassClientLabel"></strong>. La nueva clave sustituye a la anterior sin perder sus rutinas ni su historial.</p>
+        <div class="form-stack">
+          <div>
+            <label class="input-label" for="resetPassNewInput">Nueva contraseña (mín. 6 caracteres)</label>
+            <div style="display:flex; gap:6px;">
+              <input type="text" id="resetPassNewInput" class="form-input" style="flex:1;" placeholder="Nueva contraseña">
+              <button id="btnGenResetPass" type="button" class="btn-secondary-sm">Generar</button>
+            </div>
+          </div>
+          <div id="resetPassErrorBox" class="auth-error-box" style="display:none;"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btnCancelResetPass" type="button" class="btn-secondary">Cancelar</button>
+        <button id="btnSubmitResetPass" type="button" class="btn-primary">Actualizar clave</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Asignar Rutina a Cliente -->
+  <div id="assignRoutineModal" class="modal-overlay">
+    <div class="modal-content" style="max-width:480px;">
+      <div class="modal-header">
+        <div>
+          <span class="badge-gold">Asignar Plan</span>
+          <h3 id="assignRoutineClientTitle" style="margin-top:4px;">Asignar rutina</h3>
+        </div>
+        <button id="closeAssignRoutineBtn" type="button" class="modal-close-btn">✕</button>
+      </div>
+      <div class="modal-body-scroll" style="max-height:65vh;">
+        <div style="display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap;">
+          <button id="btnAssignFromPdf" type="button" class="btn-primary-sm" style="flex:1;">Subir PDF para este cliente</button>
+          <button id="btnAssignNewBlank" type="button" class="btn-secondary-sm" style="flex:1;">Crear desde cero</button>
+        </div>
+        <label class="input-label">Elegir de tu Biblioteca de Rutinas o Plantillas CGM:</label>
+        <div id="assignRoutineOptionsList" style="display:flex; flex-direction:column; gap:8px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Constructor Visual de Rutinas (Revisión de PDF, Maestras y Clientes) -->
+  <div id="routineBuilderModal" class="modal-overlay">
+    <div class="modal-content modal-lg">
+      <div class="modal-header">
+        <div>
+          <span id="builderContextBadge" class="badge-gold">Constructor</span>
+          <h3 id="builderModalTitle">Crear nueva rutina</h3>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <button id="btnSaveBuilderTop" type="button" class="btn-primary-sm">Guardar</button>
+          <button id="closeBuilderModalBtn" type="button" class="modal-close-btn">✕</button>
+        </div>
+      </div>
+      <div class="modal-body-scroll">
+        <div id="builderTargetClientBanner" class="exercise-notes-banner" style="display:none; margin-bottom:10px;"></div>
+        <div class="builder-meta-grid">
+          <div>
+            <label class="input-label">Nombre de la rutina</label>
+            <input type="text" id="builderRoutineTitle" class="form-input" placeholder="Ej. Hipertrofia 4 días">
+          </div>
+          <div>
+            <label class="input-label">Nota breve (opcional)</label>
+            <input type="text" id="builderRoutineDesc" class="form-input" placeholder="Ej. Bloque 1 · Fuerza e hipertrofia">
+          </div>
+        </div>
+        <div id="builderDaysContainer" class="builder-days-container"></div>
+        <button id="btnBuilderAddDay" type="button" class="btn-secondary" style="width:100%; margin-top:10px;">+ Añadir otro día</button>
+      </div>
+      <div class="modal-footer">
+        <button id="btnCancelBuilder" type="button" class="btn-secondary">Cancelar</button>
+        <button id="btnSaveBuilder" type="button" class="btn-primary">Guardar rutina</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Buscador de Ejercicios (para Constructor y Revisión PDF) -->
+  <div id="exercisePickerModal" class="modal-overlay">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Elegir Ejercicio y Vídeo</h3>
+        <button id="closeExercisePickerBtn" type="button" class="modal-close-btn">✕</button>
+      </div>
+      <div class="catalog-filters" style="margin-bottom:10px;">
+        <input type="text" id="pickerSearchInput" class="form-input" placeholder="Buscar en base de datos...">
+        <select id="pickerGroupSelect" class="form-select">
+          <option value="">Todos los músculos</option>
+        </select>
+      </div>
+      <div id="pickerResultsContainer" class="modal-body-scroll" style="max-height:52vh;"></div>
+      <div class="modal-footer" style="justify-content:space-between; flex-wrap:wrap; gap:6px;">
+        <button id="btnPickerCustomNoVideo" type="button" class="btn-secondary" style="font-size:12px; display:none;">Marcar sin vídeo</button>
+        <button id="btnPickerCreateCustom" type="button" class="btn-secondary" style="font-size:12px;">+ Crear Ejercicio Nuevo</button>
+        <button id="btnPickerCloseFooter" type="button" class="btn-secondary" style="font-size:12px;">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Crear Ejercicio Personalizado (Nube Firestore) -->
+  <div id="customExerciseModal" class="modal-overlay">
+    <div class="modal-content" style="max-width:420px;">
+      <div class="modal-header">
+        <h3>Nuevo Ejercicio en Catálogo</h3>
+        <button id="closeCustomExerciseBtn" type="button" class="modal-close-btn">✕</button>
+      </div>
+      <div class="form-stack">
+        <div>
+          <label class="input-label">Nombre del Ejercicio</label>
+          <input type="text" id="customExNameInput" class="form-input" placeholder="Ej. Remo en máquina Hammer">
+        </div>
+        <div>
+          <label class="input-label">Grupo Muscular Principal</label>
+          <select id="customExGroupSelect" class="form-select">
+            <option value="Pecho">Pecho</option>
+            <option value="Espalda">Espalda</option>
+            <option value="Pierna">Pierna</option>
+            <option value="Hombro">Hombro</option>
+            <option value="Bíceps">Bíceps</option>
+            <option value="Tríceps">Tríceps</option>
+            <option value="Abdomen">Abdomen</option>
+            <option value="Antebrazo">Antebrazo</option>
+          </select>
+        </div>
+        <div>
+          <label class="input-label">Enlace de Vídeo (YouTube o Google Drive, opcional)</label>
+          <input type="text" id="customExVideoInput" class="form-input" placeholder="https://youtu.be/... o enlace de Drive">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btnCancelCustomEx" type="button" class="btn-secondary">Cancelar</button>
+        <button id="btnSaveCustomEx" type="button" class="btn-primary">Guardar en Nube</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Subir PDF o Pegar Texto de Rutina -->
+  <div id="pdfUploadModal" class="modal-overlay">
+    <div class="modal-content" style="max-width:470px;">
+      <div class="modal-header">
+        <h3>Crear rutina desde PDF o texto</h3>
+        <button id="closePdfUploadBtn" type="button" class="modal-close-btn">✕</button>
+      </div>
+      <div class="modal-body-scroll">
+        <p class="helper-text">
+          Sube el PDF del entrenamiento o pega el texto. La herramienta extrae los días, series, repeticiones y busca automáticamente su vídeo en la base de Carlos Graña para que lo revises antes de guardar.
+        </p>
+        <div id="pdfDropZone" class="pdf-drop-zone">
+          <div style="margin-bottom:8px; color:var(--accent);">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+          </div>
+          <strong>Arrastra aquí el PDF o pulsa para seleccionarlo</strong>
+          <small>Lectura 100 % privada en tu navegador</small>
+          <input type="file" id="pdfFileInput" accept=".pdf,application/pdf" style="display:none;">
+        </div>
+        <div id="pdfStatusBox" class="pdf-status-box" style="display:none;">
+          <span id="pdfStatusText">Analizando PDF...</span>
+        </div>
+        <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border-subtle);">
+          <label class="input-label">O pega aquí el texto de una rutina:</label>
+          <textarea id="pasteRoutineTextarea" class="form-input" rows="4" placeholder="Ej.&#10;DÍA 1: Pecho y Hombro&#10;1. Press inclinado 3x10&#10;2. Aperturas 3x12"></textarea>
+          <button id="btnParsePastedRoutine" type="button" class="btn-secondary" style="width:100%; margin-top:8px;">Convertir texto en rutina</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Plantillas Listas -->
+  <div id="templatesModal" class="modal-overlay">
+    <div class="modal-content" style="max-width:480px;">
+      <div class="modal-header">
+        <h3>Plantillas CGM listas para usar</h3>
+        <button id="closeTemplatesBtn" type="button" class="modal-close-btn">✕</button>
+      </div>
+      <div id="templatesListContainer" class="modal-body-scroll" style="max-height:60vh;"></div>
+    </div>
+  </div>
+
+  <!-- Modal Historial de Entrenos de un Cliente -->
+  <div id="clientHistoryModal" class="modal-overlay">
+    <div class="modal-content" style="max-width:520px;">
+      <div class="modal-header">
+        <div>
+          <span class="badge-gold">Sesiones del Cliente</span>
+          <h3 id="clientHistoryNameTitle" style="margin-top:4px;">Cliente</h3>
+        </div>
+        <button id="closeClientHistoryBtn" type="button" class="modal-close-btn">✕</button>
+      </div>
+      <div id="clientHistoryBody" class="modal-body-scroll"></div>
+      <div class="modal-footer">
+        <button id="btnCopyClientHistoryWa" type="button" class="btn-secondary" style="width:100%;">Copiar resumen para WhatsApp</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast de Notificaciones -->
+  <div id="appToast" class="app-toast"></div>
+
+  <!-- Scripts Exclusivos de Administración (incluye PDF.js y Parser PDF) -->
+  <script src="lib/pdf.min.js"></script>
+  <script src="lib/pdf.worker.min.js"></script>
+  <script src="js/ejercicios-db.js?v=16"></script>
+  <script src="js/pdf-parser.js?v=16"></script>
+  <script type="module" src="js/firebase-admin.js?v=16"></script>
+  <script src="js/admin-app.js?v=16"></script>
+</body>
+</html>

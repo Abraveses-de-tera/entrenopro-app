@@ -151,11 +151,18 @@
       .trim();
   }
 
-  // Obtiene la lista base + ejercicios personalizados del usuario activo
+  // Obtiene la lista base + ejercicios personalizados cargados desde Firestore/caché
   function obtenerListaCompleta() {
     var propios = [];
     try {
-      if (global.ENTRENO_STORAGE && typeof global.ENTRENO_STORAGE.obtenerEjerciciosPropios === 'function') {
+      if (Array.isArray(global.CGM_CUSTOM_EXERCISES)) {
+        propios = global.CGM_CUSTOM_EXERCISES;
+      } else if (global.CGM_CLIENT_STORAGE && typeof global.CGM_CLIENT_STORAGE.obtenerDatos === 'function') {
+        var datosCliente = global.CGM_CLIENT_STORAGE.obtenerDatos();
+        if (datosCliente && Array.isArray(datosCliente.ejerciciosNube)) {
+          propios = datosCliente.ejerciciosNube;
+        }
+      } else if (global.ENTRENO_STORAGE && typeof global.ENTRENO_STORAGE.obtenerEjerciciosPropios === 'function') {
         propios = global.ENTRENO_STORAGE.obtenerEjerciciosPropios();
       }
     } catch (e) {}

@@ -1,0 +1,447 @@
+// =============================================================================
+// CGM PERFORMANCE · CAPA FIREBASE EXCLUSIVA DEL CLIENTE (RBAC)
+// Solo contiene autenticación de cliente (usuario + contraseña), lectura de su
+// perfil y rutina asignada, cambio de su propia contraseña y registro de sesiones.
+// =============================================================================
+
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js';
+import {
+  getAuth,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  signOut,
+  EmailAuthProvider,
+  reauthenticateWithCredential,
+  updatePassword
+} from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js';
+import {
+  getFirestore,
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  setDoc,
+  updateDoc,
+  deleteDoc,
+  onSnapshot,
+  query,
+  where
+} from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js';
+import {
+  firebaseConfig,
+  normalizarNombreUsuario,
+  construirEmailInterno
+} from './firebase-config.js';
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+let estadoCliente = {
+  cargando: true,
+  autenticado: false,
+  bloqueadoPorBaja: false,
+  clientId: null,
+  perfil: null,
+  rutinaAsignada: null,
+  errorMensaje: null
+};
+
+let unsubRutina = null;
+let callbackCambioRutina = null;
+let callbackCambioEstado = null;
+
+function emitirEstado() {
+  if (typeof callbackCambioEstado === 'function') {
+    callbackCambioEstado(Object.assign({}, estadoCliente));
+  }
+  window.dispatchEvent(new CustomEvent('cgm-client-auth', { detail: Object.assign({}, estadoCliente) }));
+}
+
+function detenerEscucha() {
+  if (unsubRutina) {
+    unsubRutina();
+    unsubRutina = null;
+  }
+}
+
+function sanitizarLogParaFirestore(clientId, sesion) {
+  const s = sesion || {};
+  const ejerciciosLimpios = Array.isArray(s.ejercicios) ? s.ejercicios.slice(0, 40).map((ex) => ({
+    id: String(ex.id || '').slice(0, 80),
+    dbId: ex.dbId ? String(ex.dbId).slice(0, 80) : null,
+    nombre: String(ex.nombre || 'Ejercicio').slice(0, 120),
+    series: Array.isArray(ex.series) ? ex.series.slice(0, 20).map((sr) => ({
+      tipo: String(sr.tipo || 'normal').slice(0, 32),
+      peso: String(sr.peso || '').slice(0, 16),
+      repeticiones: String(sr.repeticiones || '').slice(0, 16),
+      completada: Boolean(sr.completada)
+    })) : []
+  })) : [];
+
+  const prsLimpios = Array.isArray(s.prs)
+    ? s.prs.slice(0, 50).map((p) => String(p).slice(0, 120))
+    : [];
+
+  return {
+    id: String(s.id || ('log_' + Date.now())).slice(0, 80),
+    clientId: String(clientId).slice(0, 40),
+    routineId: s.rutinaId ? String(s.rutinaId).slice(0, 80) : null,
+    routineTitle: s.rutinaTitulo ? String(s.rutinaTitulo).slice(0, 120) : null,
+    dayTitle: String(s.diaTitulo || 'Entrenamiento').slice(0, 120),
+    date: String(s.fecha || new Date().toISOString()).slice(0, 64),
+    durationMinutes: Math.max(0, Math.min(1440, Number(s.duracionMinutos) || 0)),
+    volumeKg: Math.max(0, Math.min(1000000, Number(s.volumenKg) || 0)),
+    completedSets: Math.max(0, Math.min(1000, Math.round(Number(s.seriesCompletadas) || 0))),
+    effort: s.esfuerzo ? String(s.esfuerzo).slice(0, 64) : null,
+    prs: prsLimpios,
+    exercises: ejerciciosLimpios,
+    createdAt: String(s.fecha || new Date().toISOString()).slice(0, 64),
+    updatedAt: new Date().toISOString()
+  };
+}
+
+function logFirestoreASesionLocal(log) {
+  return {
+    id: log.id,
+    fecha: log.date,
+    duracionMinutos: log.durationMinutes || 0,
+    rutinaId: log.routineId || null,
+    rutinaTitulo: log.routineTitle || '',
+    diaTitulo: log.dayTitle || 'Entrenamiento',
+    volumenKg: log.volumeKg || 0,
+    seriesCompletadas: log.completedSets || 0,
+    esfuerzo: log.effort || null,
+    prs: Array.isArray(log.prs) ? log.prs : [],
+    ejercicios: Array.isArray(log.exercises) ? log.exercises : []
+  };
+}
+
+async function cargarDatosDeClienteAutenticado(user) {
+  detenerEscucha();
+  if (!user) {
+    estadoCliente = {
+      cargando: false,
+      autenticado: false,
+      bloqueadoPorBaja: false,
+      clientId: null,
+      perfil: null,
+      rutinaAsignada: null,
+      errorMensaje: null
+    };
+    emitirEstado();
+    return;
+  }
+
+  try {
+    const linkSnap = await getDoc(doc(db, 'auth_links', user.uid));
+    if (!linkSnap.exists()) {
+      await signOut(auth);
+      estadoCliente = {
+        cargando: false,
+        autenticado: false,
+        bloqueadoPorBaja: false,
+        clientId: null,
+        perfil: null,
+        rutinaAsignada: null,
+        errorMensaje: 'Esta cuenta no corresponde a un perfil de cliente activo.'
+      };
+      emitirEstado();
+      return;
+    }
+
+    const linkData = linkSnap.data();
+    if (linkData.active === false) {
+      await signOut(auth);
+      estadoCliente = {
+        cargando: false,
+        autenticado: false,
+        bloqueadoPorBaja: true,
+        clientId: null,
+        perfil: null,
+        rutinaAsignada: null,
+        errorMensaje: 'Tu cuenta ha sido desactivada. Contacta con tu entrenador.'
+      };
+      emitirEstado();
+      return;
+    }
+
+    const clientId = linkData.clientId;
+    if (window.CGM_CLIENT_STORAGE) {
+      window.CGM_CLIENT_STORAGE.establecerClienteActivo(clientId);
+    }
+
+    const profSnap = await getDoc(doc(db, 'profiles', clientId));
+    const perfil = profSnap.exists() ? profSnap.data() : { id: clientId, username: clientId, displayName: clientId, active: true };
+    if (perfil.active === false) {
+      await signOut(auth);
+      estadoCliente = {
+        cargando: false,
+        autenticado: false,
+        bloqueadoPorBaja: true,
+        clientId: null,
+        perfil: null,
+        rutinaAsignada: null,
+        errorMensaje: 'Tu cuenta ha sido desactivada. Contacta con tu entrenador.'
+      };
+      emitirEstado();
+      return;
+    }
+
+    // Cargar rutina asignada activa del cliente
+    const qRut = query(collection(db, 'client_routines'), where('clientId', '==', clientId));
+    const snapRut = await getDocs(qRut);
+    let asignacionActiva = null;
+    snapRut.forEach((d) => {
+      const data = d.data();
+      if (data.status === 'active') asignacionActiva = data;
+    });
+
+    // Cargar catálogo personalizado de ejercicios del entrenador
+    try {
+      const snapEx = await getDocs(collection(db, 'exercises'));
+      const listaEx = [];
+      snapEx.forEach((d) => listaEx.push(d.data()));
+      window.CGM_CUSTOM_EXERCISES = listaEx;
+      if (window.CGM_CLIENT_STORAGE) window.CGM_CLIENT_STORAGE.guardarEjerciciosNube(listaEx);
+    } catch (e) {}
+
+    // Cargar historial de entrenos desde workout_logs
+    try {
+      const qLogs = query(collection(db, 'workout_logs'), where('clientId', '==', clientId));
+      const snapLogs = await getDocs(qLogs);
+      const logs = [];
+      snapLogs.forEach((d) => logs.push(logFirestoreASesionLocal(d.data())));
+      logs.sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
+
+      if (window.CGM_CLIENT_STORAGE) {
+        const cache = window.CGM_CLIENT_STORAGE.obtenerDatos();
+        if (logs.length > 0) {
+          cache.historial = logs;
+          // Reconstruir records desde logs si hubiera sesiones nuevas en otro dispositivo
+          const recs = cache.records || {};
+          for (const ses of logs) {
+            for (const ex of (ses.ejercicios || [])) {
+              const k = ex.dbId || ex.nombre || ex.id;
+              for (const sr of (ex.series || [])) {
+                const w = parseFloat(sr.peso);
+                if (sr.completada && !isNaN(w) && w > (recs[k] || 0)) recs[k] = w;
+              }
+            }
+          }
+          cache.records = recs;
+        }
+        cache.perfil = perfil;
+        cache.rutinaActiva = asignacionActiva;
+        window.CGM_CLIENT_STORAGE.guardarDatos(cache);
+      }
+    } catch (e) {}
+
+    estadoCliente = {
+      cargando: false,
+      autenticado: true,
+      bloqueadoPorBaja: false,
+      clientId: clientId,
+      perfil: perfil,
+      rutinaAsignada: asignacionActiva,
+      errorMensaje: null
+    };
+
+    // Escuchar actualizaciones remotas en vivo de la rutina asignada
+    unsubRutina = onSnapshot(qRut, (snap) => {
+      let nuevaActiva = null;
+      snap.forEach((d) => {
+        const data = d.data();
+        if (data.status === 'active') nuevaActiva = data;
+      });
+      estadoCliente.rutinaAsignada = nuevaActiva;
+      if (window.CGM_CLIENT_STORAGE) {
+        window.CGM_CLIENT_STORAGE.guardarPerfilYSincronizarRutina(estadoCliente.perfil, nuevaActiva);
+      }
+      if (typeof callbackCambioRutina === 'function') {
+        callbackCambioRutina(nuevaActiva);
+      }
+    }, () => {});
+
+    reintentarPendientes();
+    emitirEstado();
+  } catch (err) {
+    // Si está sin conexión en el gimnasio, intentar usar la caché local del último usuario
+    if (window.CGM_CLIENT_STORAGE && user && !navigator.onLine) {
+      const idGuardado = localStorage.getItem('cgm_last_client_id');
+      if (idGuardado) {
+        window.CGM_CLIENT_STORAGE.establecerClienteActivo(idGuardado);
+        const cache = window.CGM_CLIENT_STORAGE.obtenerDatos();
+        if (cache && cache.perfil) {
+          window.CGM_CUSTOM_EXERCISES = cache.ejerciciosNube || [];
+          estadoCliente = {
+            cargando: false,
+            autenticado: true,
+            bloqueadoPorBaja: false,
+            clientId: idGuardado,
+            perfil: cache.perfil,
+            rutinaAsignada: cache.rutinaActiva,
+            errorMensaje: null
+          };
+          emitirEstado();
+          return;
+        }
+      }
+    }
+    estadoCliente.cargando = false;
+    estadoCliente.autenticado = false;
+    estadoCliente.errorMensaje = err.message || 'No se pudo cargar tu cuenta.';
+    emitirEstado();
+  }
+}
+
+onAuthStateChanged(auth, async (user) => {
+  await cargarDatosDeClienteAutenticado(user);
+});
+
+async function loginConUsuario(usuario, password) {
+  const userNorm = normalizarNombreUsuario(usuario);
+  if (!userNorm || userNorm.length < 3) {
+    throw new Error('Escribe tu nombre de usuario (mínimo 3 letras/números).');
+  }
+  if (!password) {
+    throw new Error('Escribe tu contraseña.');
+  }
+
+  let emailInterno = construirEmailInterno(userNorm);
+  try {
+    const lookupSnap = await getDoc(doc(db, 'user_lookup', userNorm));
+    if (lookupSnap.exists()) {
+      const lk = lookupSnap.data();
+      if (lk.active === false) {
+        throw new Error('Tu cuenta está desactivada. Habla con tu entrenador.');
+      }
+      if (lk.authEmail) emailInterno = lk.authEmail;
+    }
+  } catch (errLookup) {
+    if (errLookup.message && errLookup.message.indexOf('desactivada') !== -1) throw errLookup;
+  }
+
+  try {
+    const cred = await signInWithEmailAndPassword(auth, emailInterno, password);
+    localStorage.setItem('cgm_last_client_id', userNorm);
+    await cargarDatosDeClienteAutenticado(cred.user);
+    if (!estadoCliente.autenticado) {
+      throw new Error(estadoCliente.errorMensaje || 'No tienes acceso activo.');
+    }
+    return Object.assign({}, estadoCliente);
+  } catch (err) {
+    if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found') {
+      throw new Error('Usuario o contraseña incorrectos.');
+    }
+    if (err.code === 'auth/too-many-requests') {
+      throw new Error('Demasiados intentos. Espera un par de minutos e inténtalo de nuevo.');
+    }
+    throw err;
+  }
+}
+
+async function cerrarSesion() {
+  detenerEscucha();
+  try { localStorage.removeItem('cgm_last_client_id'); } catch (e) {}
+  await signOut(auth);
+}
+
+async function cambiarMiContrasena(passwordActual, passwordNueva) {
+  const user = auth.currentUser;
+  if (!user || !user.email) {
+    throw new Error('Debes iniciar sesión primero.');
+  }
+  if (!passwordActual) {
+    throw new Error('Introduce tu contraseña actual.');
+  }
+  if (!passwordNueva || passwordNueva.length < 6) {
+    throw new Error('La nueva contraseña debe tener al menos 6 caracteres.');
+  }
+
+  try {
+    const cred = EmailAuthProvider.credential(user.email, passwordActual);
+    await reauthenticateWithCredential(user, cred);
+    await updatePassword(user, passwordNueva);
+    return true;
+  } catch (err) {
+    if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password') {
+      throw new Error('La contraseña actual no es correcta.');
+    }
+    if (err.code === 'auth/requires-recent-login') {
+      throw new Error('Por seguridad, cierra sesión y vuelve a entrar antes de cambiar la contraseña.');
+    }
+    throw err;
+  }
+}
+
+async function guardarWorkoutLog(sesion) {
+  const clientId = estadoCliente.clientId;
+  if (!clientId || !auth.currentUser) return false;
+  const limpio = sanitizarLogParaFirestore(clientId, sesion);
+
+  try {
+    await setDoc(doc(db, 'workout_logs', limpio.id), limpio);
+    return true;
+  } catch (err) {
+    if (window.CGM_CLIENT_STORAGE) {
+      const cola = window.CGM_CLIENT_STORAGE.obtenerColaPendiente().filter((x) => x.id !== limpio.id);
+      cola.push(limpio);
+      window.CGM_CLIENT_STORAGE.guardarColaPendiente(cola);
+    }
+    return false;
+  }
+}
+
+async function actualizarEsfuerzoLog(logId, effort) {
+  if (!estadoCliente.clientId || !auth.currentUser || !logId) return false;
+  try {
+    await updateDoc(doc(db, 'workout_logs', logId), {
+      effort: effort ? String(effort).slice(0, 64) : null,
+      updatedAt: new Date().toISOString()
+    });
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+async function eliminarWorkoutLog(logId) {
+  if (!estadoCliente.clientId || !auth.currentUser || !logId) return false;
+  try {
+    await deleteDoc(doc(db, 'workout_logs', logId));
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+async function reintentarPendientes() {
+  if (!window.CGM_CLIENT_STORAGE || !auth.currentUser || !estadoCliente.clientId) return;
+  const cola = window.CGM_CLIENT_STORAGE.obtenerColaPendiente();
+  if (cola.length === 0) return;
+  const restantes = [];
+  for (const item of cola) {
+    try {
+      await setDoc(doc(db, 'workout_logs', item.id), item);
+    } catch (e) {
+      restantes.push(item);
+    }
+  }
+  window.CGM_CLIENT_STORAGE.guardarColaPendiente(restantes);
+}
+
+window.CGM_FIREBASE_CLIENT = {
+  obtenerEstado: () => Object.assign({}, estadoCliente),
+  alCambiarEstado: (fn) => { callbackCambioEstado = fn; },
+  alCambiarRutina: (fn) => { callbackCambioRutina = fn; },
+  loginConUsuario,
+  cerrarSesion,
+  cambiarMiContrasena,
+  guardarWorkoutLog,
+  actualizarEsfuerzoLog,
+  eliminarWorkoutLog,
+  reintentarPendientes
+};
+
+window.dispatchEvent(new CustomEvent('cgm-client-ready'));

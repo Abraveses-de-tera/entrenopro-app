@@ -1,0 +1,541 @@
+// =============================================================================
+// CGM PERFORMANCE · CAPA FIREBASE EXCLUSIVA DE ADMINISTRACIÓN (RBAC)
+// Gestiona la sesión del entrenador, creación de cuentas de cliente mediante
+// instancia secundaria (SIN cerrar la sesión del admin), restablecimiento de
+// contraseñas, alta/baja, biblioteca de rutinas normalizada y asignaciones.
+// =============================================================================
+
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js';
+import {
+  getAuth,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  setPersistence,
+  inMemoryPersistence,
+  signOut
+} from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js';
+import {
+  getFirestore,
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  setDoc,
+  updateDoc,
+  deleteDoc,
+  query,
+  where
+} from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js';
+import {
+  firebaseConfig,
+  normalizarNombreUsuario,
+  construirEmailInterno
+} from './firebase-config.js';
+
+const UID_ENTRENADOR_PRINCIPAL = 'W3XiZZZsR1gA0cXxwaXOfuFrFox2';
+
+// Instancia principal (sesión del Entrenador)
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+// Instancia secundaria aislada en memoria para crear/restablecer cuentas de clientes
+// sin alterar nunca la sesión activa del administrador.
+const secondaryApp = initializeApp(firebaseConfig, 'admin-client-provisioner');
+const secondaryAuth = getAuth(secondaryApp);
+setPersistence(secondaryAuth, inMemoryPersistence).catch(() => {});
+
+let estadoAdmin = {
+  cargando: true,
+  autenticado: false,
+  esAdminVerificado: false,
+  uid: null,
+  email: null,
+  errorMensaje: null
+};
+
+let callbackEstado = null;
+
+function emitirEstado() {
+  if (typeof callbackEstado === 'function') {
+    callbackEstado(Object.assign({}, estadoAdmin));
+  }
+  window.dispatchEvent(new CustomEvent('cgm-admin-auth', { detail: Object.assign({}, estadoAdmin) }));
+}
+
+async function verificarEsAdmin(user) {
+  if (!user) return false;
+  if (user.uid === UID_ENTRENADOR_PRINCIPAL) return true;
+  try {
+    const snap = await getDoc(doc(db, 'admins', user.uid));
+    return snap.exists() && snap.data().activo !== false;
+  } catch (e) {
+    return false;
+  }
+}
+
+onAuthStateChanged(auth, async (user) => {
+  if (!user) {
+    estadoAdmin = {
+      cargando: false,
+      autenticado: false,
+      esAdminVerificado: false,
+      uid: null,
+      email: null,
+      errorMensaje: null
+    };
+    emitirEstado();
+    return;
+  }
+
+  const ok = await verificarEsAdmin(user);
+  if (!ok) {
+    await signOut(auth);
+    estadoAdmin = {
+      cargando: false,
+      autenticado: false,
+      esAdminVerificado: false,
+      uid: null,
+      email: null,
+      errorMensaje: 'Esta cuenta no tiene permisos de entrenador/administrador.'
+    };
+    emitirEstado();
+    return;
+  }
+
+  estadoAdmin = {
+    cargando: false,
+    autenticado: true,
+    esAdminVerificado: true,
+    uid: user.uid,
+    email: user.email || '',
+    errorMensaje: null
+  };
+  emitirEstado();
+});
+
+async function loginEntrenador(identificador, password) {
+  const idTrim = String(identificador || '').trim();
+  if (!idTrim || !password) {
+    throw new Error('Introduce tu correo o usuario de entrenador y tu contraseña.');
+  }
+  const emailLogin = idTrim.indexOf('@') !== -1 ? idTrim : construirEmailInterno(idTrim);
+  try {
+    const cred = await signInWithEmailAndPassword(auth, emailLogin, password);
+    const ok = await verificarEsAdmin(cred.user);
+    if (!ok) {
+      await signOut(auth);
+      throw new Error('Acceso denegado: esta cuenta no es de administrador.');
+    }
+    estadoAdmin = {
+      cargando: false,
+      autenticado: true,
+      esAdminVerificado: true,
+      uid: cred.user.uid,
+      email: cred.user.email || emailLogin,
+      errorMensaje: null
+    };
+    emitirEstado();
+    return Object.assign({}, estadoAdmin);
+  } catch (err) {
+    if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found') {
+      throw new Error('Credenciales incorrectas.');
+    }
+    throw err;
+  }
+}
+
+async function cerrarSesion() {
+  await signOut(auth);
+}
+
+// =============================================================================
+// SANITIZADORES (cumplen estrictamente los validadores de firestore.rules)
+// =============================================================================
+function sanitizarRutina(rutina) {
+  const r = rutina || {};
+  const id = String(r.id || ('rut_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5))).slice(0, 80);
+  const ahora = new Date().toISOString();
+  return {
+    id: id,
+    titulo: String(r.titulo || 'Plan Personalizado').trim().slice(0, 120) || 'Plan Personalizado',
+    descripcion: String(r.descripcion || '').trim().slice(0, 1000),
+    dias: Array.isArray(r.dias) ? r.dias.slice(0, 14).map((d, idx) => ({
+      id: String(d.id || ('D' + (idx + 1))).slice(0, 40),
+      numero: Number(d.numero || (idx + 1)),
+      titulo: String(d.titulo || ('DÍA ' + (idx + 1))).slice(0, 80),
+      nombre: String(d.nombre || ('Día ' + (idx + 1))).slice(0, 100),
+      ejercicios: Array.isArray(d.ejercicios) ? d.ejercicios.slice(0, 40).map((ex, eIdx) => ({
+        id: String(ex.id || ex.dbId || ('ex_' + idx + '_' + eIdx)).slice(0, 80),
+        dbId: ex.dbId ? String(ex.dbId).slice(0, 80) : null,
+        nombre: String(ex.nombre || 'Ejercicio').slice(0, 120),
+        indicaciones: String(ex.indicaciones || '').slice(0, 400),
+        descansoSegs: Math.max(15, Math.min(600, parseInt(ex.descansoSegs, 10) || 90)),
+        series: Array.isArray(ex.series) && ex.series.length > 0 ? ex.series.slice(0, 20).map((s) => ({
+          tipo: String(s.tipo || 'normal').slice(0, 32),
+          insignia: String(s.insignia || 'SERIE').slice(0, 32),
+          repeticionesObjetivo: s.repeticionesObjetivo !== undefined && s.repeticionesObjetivo !== null ? s.repeticionesObjetivo : 10
+        })) : [{ tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 10 }]
+      })) : []
+    })) : [],
+    createdAt: r.createdAt || ahora,
+    updatedAt: ahora
+  };
+}
+
+// =============================================================================
+// GESTIÓN DE CLIENTES (PROFILES + USER_LOOKUP + AUTH_LINKS)
+// =============================================================================
+async function listarClientes() {
+  if (!estadoAdmin.esAdminVerificado) return [];
+  const snap = await getDocs(collection(db, 'profiles'));
+  const lista = [];
+  snap.forEach((d) => lista.push(d.data()));
+  lista.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+  return lista;
+}
+
+async function crearCliente({ username, displayName, password, notes, routineObj, trainerWhatsapp }) {
+  if (!estadoAdmin.esAdminVerificado) throw new Error('Sesión de entrenador requerida.');
+  const userNorm = normalizarNombreUsuario(username);
+  if (!userNorm || userNorm.length < 3 || userNorm.length > 32) {
+    throw new Error('El nombre de usuario debe tener entre 3 y 32 caracteres (letras, números, . _ -).');
+  }
+  if (!password || password.length < 6) {
+    throw new Error('La contraseña inicial debe tener al menos 6 caracteres.');
+  }
+
+  const existente = await getDoc(doc(db, 'profiles', userNorm));
+  if (existente.exists()) {
+    throw new Error('Ya existe un cliente con el usuario "' + userNorm + '". Elige otro.');
+  }
+
+  const authEmail = construirEmailInterno(userNorm);
+  let nuevoUid = null;
+  try {
+    const cred = await createUserWithEmailAndPassword(secondaryAuth, authEmail, password);
+    nuevoUid = cred.user.uid;
+  } catch (errAuth) {
+    if (errAuth.code === 'auth/email-already-in-use') {
+      // Si el usuario existió anteriormente en Auth, generar un correo interno único manteniendo su username limpio
+      const emailUnico = construirEmailInterno(userNorm, Date.now().toString(36));
+      const cred2 = await createUserWithEmailAndPassword(secondaryAuth, emailUnico, password);
+      nuevoUid = cred2.user.uid;
+      return await finalizarAltaClienteFirestore({
+        userNorm,
+        authEmail: emailUnico,
+        nuevoUid,
+        displayName,
+        notes,
+        routineObj,
+        trainerWhatsapp
+      });
+    }
+    throw errAuth;
+  } finally {
+    await signOut(secondaryAuth).catch(() => {});
+  }
+
+  return await finalizarAltaClienteFirestore({
+    userNorm,
+    authEmail,
+    nuevoUid,
+    displayName,
+    notes,
+    routineObj,
+    trainerWhatsapp
+  });
+}
+
+async function finalizarAltaClienteFirestore({ userNorm, authEmail, nuevoUid, displayName, notes, routineObj, trainerWhatsapp }) {
+  const ahora = new Date().toISOString();
+  const perfil = {
+    id: userNorm,
+    username: userNorm,
+    displayName: String(displayName || userNorm).trim().slice(0, 80) || userNorm,
+    role: 'client',
+    active: true,
+    authUid: nuevoUid,
+    authEmail: authEmail,
+    notes: String(notes || '').trim().slice(0, 400),
+    trainerWhatsapp: String(trainerWhatsapp || '').replace(/[^0-9]/g, '').slice(0, 20),
+    createdAt: ahora,
+    updatedAt: ahora
+  };
+
+  await setDoc(doc(db, 'profiles', userNorm), perfil);
+  await setDoc(doc(db, 'user_lookup', userNorm), {
+    authEmail: authEmail,
+    clientId: userNorm,
+    active: true,
+    updatedAt: ahora
+  });
+  await setDoc(doc(db, 'auth_links', nuevoUid), {
+    clientId: userNorm,
+    active: true,
+    updatedAt: ahora
+  });
+
+  if (routineObj) {
+    await asignarRutinaACliente(userNorm, routineObj, {
+      notes: perfil.notes,
+      trainerWhatsapp: perfil.trainerWhatsapp
+    });
+  }
+  return perfil;
+}
+
+async function actualizarDatosCliente(clientId, cambios) {
+  if (!estadoAdmin.esAdminVerificado) throw new Error('Sesión de entrenador requerida.');
+  const ref = doc(db, 'profiles', clientId);
+  const snap = await getDoc(ref);
+  if (!snap.exists()) throw new Error('Cliente no encontrado.');
+  const actual = snap.data();
+  const ahora = new Date().toISOString();
+
+  const payload = {
+    displayName: cambios.displayName !== undefined ? String(cambios.displayName).trim().slice(0, 80) || actual.displayName : actual.displayName,
+    notes: cambios.notes !== undefined ? String(cambios.notes).trim().slice(0, 400) : (actual.notes || ''),
+    trainerWhatsapp: cambios.trainerWhatsapp !== undefined ? String(cambios.trainerWhatsapp).replace(/[^0-9]/g, '').slice(0, 20) : (actual.trainerWhatsapp || ''),
+    updatedAt: ahora
+  };
+  await updateDoc(ref, payload);
+  return Object.assign({}, actual, payload);
+}
+
+async function cambiarEstadoActivoCliente(clientId, active) {
+  if (!estadoAdmin.esAdminVerificado) throw new Error('Sesión de entrenador requerida.');
+  const ref = doc(db, 'profiles', clientId);
+  const snap = await getDoc(ref);
+  if (!snap.exists()) throw new Error('Cliente no encontrado.');
+  const actual = snap.data();
+  const ahora = new Date().toISOString();
+
+  await updateDoc(ref, { active: Boolean(active), updatedAt: ahora });
+  await updateDoc(doc(db, 'user_lookup', clientId), { active: Boolean(active), updatedAt: ahora });
+  if (actual.authUid) {
+    await setDoc(doc(db, 'auth_links', actual.authUid), {
+      clientId: clientId,
+      active: Boolean(active),
+      updatedAt: ahora
+    });
+  }
+  return true;
+}
+
+async function restablecerContrasenaCliente(clientId, nuevaPassword) {
+  if (!estadoAdmin.esAdminVerificado) throw new Error('Sesión de entrenador requerida.');
+  if (!nuevaPassword || nuevaPassword.length < 6) {
+    throw new Error('La nueva contraseña debe tener al menos 6 caracteres.');
+  }
+  const ref = doc(db, 'profiles', clientId);
+  const snap = await getDoc(ref);
+  if (!snap.exists()) throw new Error('Cliente no encontrado.');
+  const actual = snap.data();
+
+  const nuevoEmailInterno = construirEmailInterno(clientId, Date.now().toString(36));
+  let nuevoUid = null;
+  try {
+    const cred = await createUserWithEmailAndPassword(secondaryAuth, nuevoEmailInterno, nuevaPassword);
+    nuevoUid = cred.user.uid;
+  } finally {
+    await signOut(secondaryAuth).catch(() => {});
+  }
+
+  const ahora = new Date().toISOString();
+  if (actual.authUid) {
+    await setDoc(doc(db, 'auth_links', actual.authUid), {
+      clientId: clientId,
+      active: false,
+      updatedAt: ahora
+    });
+  }
+  await setDoc(doc(db, 'auth_links', nuevoUid), {
+    clientId: clientId,
+    active: actual.active !== false,
+    updatedAt: ahora
+  });
+  await updateDoc(doc(db, 'user_lookup', clientId), {
+    authEmail: nuevoEmailInterno,
+    active: actual.active !== false,
+    updatedAt: ahora
+  });
+  await updateDoc(ref, {
+    authUid: nuevoUid,
+    authEmail: nuevoEmailInterno,
+    updatedAt: ahora
+  });
+  return true;
+}
+
+async function eliminarClienteCompleto(clientId) {
+  if (!estadoAdmin.esAdminVerificado) throw new Error('Sesión de entrenador requerida.');
+  const profSnap = await getDoc(doc(db, 'profiles', clientId));
+  const actual = profSnap.exists() ? profSnap.data() : null;
+
+  // Archivar/eliminar asignaciones y desactivar auth_link + lookup
+  const qAsig = query(collection(db, 'client_routines'), where('clientId', '==', clientId));
+  const snapAsig = await getDocs(qAsig);
+  for (const d of snapAsig.docs) {
+    await deleteDoc(doc(db, 'client_routines', d.id));
+  }
+  if (actual && actual.authUid) {
+    await deleteDoc(doc(db, 'auth_links', actual.authUid)).catch(() => {});
+  }
+  await deleteDoc(doc(db, 'user_lookup', clientId)).catch(() => {});
+  await deleteDoc(doc(db, 'profiles', clientId));
+  return true;
+}
+
+// =============================================================================
+// GESTIÓN DE RUTINAS MAESTRAS Y ASIGNACIONES (routines + client_routines)
+// =============================================================================
+async function listarRutinasMaestras() {
+  if (!estadoAdmin.esAdminVerificado) return [];
+  const snap = await getDocs(collection(db, 'routines'));
+  const lista = [];
+  snap.forEach((d) => lista.push(d.data()));
+  lista.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+  return lista;
+}
+
+async function guardarRutinaMaestra(rutina) {
+  if (!estadoAdmin.esAdminVerificado) throw new Error('Sesión de entrenador requerida.');
+  const limpia = sanitizarRutina(rutina);
+  await setDoc(doc(db, 'routines', limpia.id), limpia);
+  return limpia;
+}
+
+async function eliminarRutinaMaestra(routineId) {
+  if (!estadoAdmin.esAdminVerificado) throw new Error('Sesión de entrenador requerida.');
+  await deleteDoc(doc(db, 'routines', routineId));
+  return true;
+}
+
+async function listarAsignacionesClientes() {
+  if (!estadoAdmin.esAdminVerificado) return [];
+  const snap = await getDocs(collection(db, 'client_routines'));
+  const lista = [];
+  snap.forEach((d) => lista.push(d.data()));
+  return lista;
+}
+
+async function asignarRutinaACliente(clientId, rutinaBase, opciones = {}) {
+  if (!estadoAdmin.esAdminVerificado) throw new Error('Sesión de entrenador requerida.');
+  const limpia = sanitizarRutina(rutinaBase);
+  const ahora = new Date().toISOString();
+
+  // Marcar asignaciones previas de ese cliente como archivadas
+  const qPrev = query(collection(db, 'client_routines'), where('clientId', '==', clientId));
+  const snapPrev = await getDocs(qPrev);
+  for (const d of snapPrev.docs) {
+    if (d.data().status === 'active') {
+      await updateDoc(doc(db, 'client_routines', d.id), { status: 'archived', updatedAt: ahora });
+    }
+  }
+
+  // Usar ID estable para actualización limpia o nuevo documento por asignación activa
+  const assignId = 'asig_' + clientId + '_' + Date.now().toString(36);
+  const asig = {
+    id: assignId,
+    clientId: clientId,
+    routineId: limpia.id,
+    titulo: limpia.titulo,
+    descripcion: limpia.descripcion || '',
+    dias: limpia.dias,
+    status: 'active',
+    notes: String(opciones.notes || '').trim().slice(0, 500),
+    trainerWhatsapp: String(opciones.trainerWhatsapp || '').replace(/[^0-9]/g, '').slice(0, 20),
+    assignedAt: ahora,
+    updatedAt: ahora
+  };
+  await setDoc(doc(db, 'client_routines', assignId), asig);
+  return asig;
+}
+
+async function actualizarRutinaAsignadaDirecta(assignmentId, rutinaEditada) {
+  if (!estadoAdmin.esAdminVerificado) throw new Error('Sesión de entrenador requerida.');
+  const limpia = sanitizarRutina(rutinaEditada);
+  await updateDoc(doc(db, 'client_routines', assignmentId), {
+    titulo: limpia.titulo,
+    descripcion: limpia.descripcion || '',
+    dias: limpia.dias,
+    updatedAt: new Date().toISOString()
+  });
+  return true;
+}
+
+// =============================================================================
+// HISTORIAL DE SESIONES (workout_logs) Y CATÁLOGO DE EJERCICIOS (exercises)
+// =============================================================================
+async function listarLogsCliente(clientId) {
+  if (!estadoAdmin.esAdminVerificado) return [];
+  const qLogs = query(collection(db, 'workout_logs'), where('clientId', '==', clientId));
+  const snap = await getDocs(qLogs);
+  const lista = [];
+  snap.forEach((d) => lista.push(d.data()));
+  lista.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+  return lista.slice(0, 30);
+}
+
+async function listarTodosLosLogsRecientes() {
+  if (!estadoAdmin.esAdminVerificado) return [];
+  const snap = await getDocs(collection(db, 'workout_logs'));
+  const lista = [];
+  snap.forEach((d) => lista.push(d.data()));
+  lista.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+  return lista.slice(0, 100);
+}
+
+async function listarEjerciciosNube() {
+  if (!estadoAdmin.esAdminVerificado) return [];
+  const snap = await getDocs(collection(db, 'exercises'));
+  const lista = [];
+  snap.forEach((d) => lista.push(d.data()));
+  return lista;
+}
+
+async function guardarEjercicioNube(ej) {
+  if (!estadoAdmin.esAdminVerificado) throw new Error('Sesión de entrenador requerida.');
+  const ahora = new Date().toISOString();
+  const id = String(ej.id || ('ex_custom_' + Date.now().toString(36))).slice(0, 80);
+  const payload = {
+    id: id,
+    nombre: String(ej.nombre || '').trim().slice(0, 120),
+    grupo: String(ej.grupo || 'General').trim().slice(0, 80),
+    driveUrl: String(ej.driveUrl || '').trim().slice(0, 400),
+    driveId: String(ej.driveId || '').trim().slice(0, 120),
+    youtubeId: String(ej.youtubeId || '').trim().slice(0, 64),
+    notas: String(ej.notas || '').trim().slice(0, 400),
+    createdAt: ej.createdAt || ahora,
+    updatedAt: ahora
+  };
+  await setDoc(doc(db, 'exercises', id), payload);
+  return payload;
+}
+
+window.CGM_FIREBASE_ADMIN = {
+  obtenerEstado: () => Object.assign({}, estadoAdmin),
+  alCambiarEstado: (fn) => { callbackEstado = fn; },
+  loginEntrenador,
+  cerrarSesion,
+  listarClientes,
+  crearCliente,
+  actualizarDatosCliente,
+  cambiarEstadoActivoCliente,
+  restablecerContrasenaCliente,
+  eliminarClienteCompleto,
+  listarRutinasMaestras,
+  guardarRutinaMaestra,
+  eliminarRutinaMaestra,
+  listarAsignacionesClientes,
+  asignarRutinaACliente,
+  actualizarRutinaAsignadaDirecta,
+  listarLogsCliente,
+  listarTodosLosLogsRecientes,
+  listarEjerciciosNube,
+  guardarEjercicioNube
+};
+
+window.dispatchEvent(new CustomEvent('cgm-admin-ready'));

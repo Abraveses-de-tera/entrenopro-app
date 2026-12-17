@@ -1,0 +1,1532 @@
+// =============================================================================
+// CGM PERFORMANCE · PANEL DE ADMINISTRACIÓN (COACH / RBAC)
+// Completamente separado de la App de Cliente (index.html).
+// =============================================================================
+
+(function(global) {
+  'use strict';
+
+  var DB = global.ENTRENO_DB;
+  var PdfParser = global.ENTRENO_PDF_PARSER;
+
+  var CLAVE_SINONIMOS_PDF = 'cgm_admin_sinonimos_pdf_v1';
+  var CLAVE_WA_ADMIN = 'cgm_admin_wa_v1';
+
+  // Exponer sinónimos aprendidos para pdf-parser.js sin tocar storage.js ni cliente
+  function obtenerSinonimosPdfAdmin() {
+    try {
+      var raw = global.localStorage.getItem(CLAVE_SINONIMOS_PDF);
+      return raw ? JSON.parse(raw) : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function guardarSinonimoPdfAdmin(textoPdf, dbId) {
+    if (!textoPdf || !dbId || !DB) return;
+    try {
+      var norm = DB.normalizar(textoPdf);
+      if (!norm) return;
+      var mapa = obtenerSinonimosPdfAdmin();
+      mapa[norm] = dbId;
+      global.localStorage.setItem(CLAVE_SINONIMOS_PDF, JSON.stringify(mapa));
+    } catch (e) {}
+  }
+
+  global.CGM_ADMIN_SYNONYMS = obtenerSinonimosPdfAdmin;
+
+  function obtenerWaAdmin() {
+    try {
+      return String(global.localStorage.getItem(CLAVE_WA_ADMIN) || '').replace(/[^0-9]/g, '');
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function guardarWaAdmin(tel) {
+    try {
+      global.localStorage.setItem(CLAVE_WA_ADMIN, String(tel || '').replace(/[^0-9]/g, ''));
+    } catch (e) {}
+  }
+
+  function AdminCloud() {
+    return global.CGM_FIREBASE_ADMIN || null;
+  }
+
+  function $(id) {
+    return document.getElementById(id);
+  }
+
+  function escuchar(el, ev, fn) {
+    if (el) el.addEventListener(ev, fn);
+  }
+
+  function escaparHTML(str) {
+    return String(str === undefined || str === null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  var toastTimer = null;
+  function mostrarToast(msg) {
+    var t = $('appToast');
+    if (!t) return;
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function() { t.classList.remove('show'); }, 2800);
+  }
+
+  var SVG = {
+    copy: '<svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>',
+    trash: '<svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>'
+  };
+
+  // Estado local del panel admin
+  var clientesCache = [];
+  var asignacionesCache = [];
+  var rutinasMaestrasCache = [];
+  var logsRecientesCache = [];
+  var ejerciciosNubeCache = [];
+
+  var clienteEditandoId = null;
+  var clienteResetPassId = null;
+  var clienteAsignandoId = null;
+
+  // Contexto del constructor:
+  // modo: 'master' (guardar en routines) | 'client_direct' (guardar en client_routines) | 'client_assign' (asignar nueva a cliente)
+  var builderContext = { modo: 'master', clientId: null, assignmentId: null };
+  var rutinaEnConstruccion = null;
+  var destinoPicker = { modo: 'builder', dayIdx: 0, exIdx: 0 };
+  var pdfDestinoClienteId = null;
+  var historialClienteWaTexto = '';
+
+  function traducirErrorFirebase(err) {
+    var msg = (err && err.message) ? String(err.message) : 'Error inesperado';
+    if (msg.indexOf('auth/invalid-credential') !== -1 || msg.indexOf('auth/wrong-password') !== -1 || msg.indexOf('auth/user-not-found') !== -1) {
+      return 'Correo o contraseña incorrectos.';
+    }
+    if (msg.indexOf('auth/too-many-requests') !== -1) {
+      return 'Demasiados intentos seguidos. Espera unos segundos e inténtalo de nuevo.';
+    }
+    if (msg.indexOf('auth/weak-password') !== -1) {
+      return 'La contraseña debe tener al menos 6 caracteres.';
+    }
+    if (msg.indexOf('permission-denied') !== -1 || msg.indexOf('Missing or insufficient permissions') !== -1) {
+      return 'Permiso denegado en Firestore. Verifica que tu cuenta tiene rol de administrador.';
+    }
+    return msg;
+  }
+
+  function sugerirUsernameDesdeNombre(nombre) {
+    return String(nombre || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '')
+      .slice(0, 16);
+  }
+
+  function generarClaveLegible() {
+    var chars = 'abcdefghijkmnpqrstuvwxyz23456789';
+    var res = 'cgm';
+    for (var i = 0; i < 5; i++) {
+      res += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return res;
+  }
+
+  function obtenerUrlAppCliente() {
+    try {
+      return new URL('./index.html', global.location.href).href;
+    } catch (e) {
+      return 'https://abraveses-de-tera.github.io/entrenopro-app/';
+    }
+  }
+
+  function abrirModalCredenciales(nombre, username, password, tituloRutina) {
+    var url = obtenerUrlAppCliente();
+    var texto = [
+      '¡Hola ' + (nombre || username) + '! Ya tienes listo tu acceso personal a CGM Performance (Carlos Graña).',
+      '',
+      'Enlace de acceso: ' + url,
+      'Usuario: ' + username,
+      'Contraseña: ' + password,
+      tituloRutina ? ('Plan asignado: ' + tituloRutina) : '',
+      '',
+      'Puedes cambiar tu contraseña dentro de la pestaña Cuenta cuando quieras.'
+    ].filter(Boolean).join('\n');
+
+    if ($('credModalTitle')) $('credModalTitle').textContent = 'Acceso de ' + (nombre || username);
+    if ($('credShareTextarea')) $('credShareTextarea').value = texto;
+    if ($('btnSendCredWhatsApp')) {
+      $('btnSendCredWhatsApp').href = 'https://wa.me/?text=' + encodeURIComponent(texto);
+    }
+    if ($('clientCredentialsModal')) $('clientCredentialsModal').classList.add('open');
+  }
+
+  function cambiarPestanaAdmin(tabId) {
+    var btns = document.querySelectorAll('.admin-nav-btn');
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].classList.toggle('active', btns[i].dataset.adminTab === tabId);
+    }
+    var vistas = document.querySelectorAll('#adminMainApp .tab-view');
+    for (var j = 0; j < vistas.length; j++) {
+      vistas[j].classList.toggle('active', vistas[j].id === tabId);
+    }
+    if (tabId === 'admin-tab-exercises') renderizarCatalogoAdmin();
+    if (tabId === 'admin-tab-routines') renderizarRutinasMaestras();
+  }
+
+  // ===========================================================================
+  // SINCRONIZACIÓN DE ESTADO DE AUTENTICACIÓN ADMIN
+  // ===========================================================================
+  async function esperarAdminCloud() {
+    if (AdminCloud()) return AdminCloud();
+    return await new Promise(function(resolve) {
+      var timer = setTimeout(function() { resolve(AdminCloud()); }, 5000);
+      global.addEventListener('cgm-admin-ready', function() {
+        clearTimeout(timer);
+        resolve(AdminCloud());
+      }, { once: true });
+    });
+  }
+
+  function actualizarVistaPorEstadoAdmin(estado) {
+    var loginView = $('adminLoginView');
+    var mainApp = $('adminMainApp');
+    var unauthBox = $('adminUnauthorizedBox');
+    var errBox = $('adminLoginErrorBox');
+
+    if (!estado) return;
+
+    if (estado.cargando) {
+      return;
+    }
+
+    if (estado.autenticado && estado.esAdminVerificado) {
+      if (loginView) loginView.style.display = 'none';
+      if (mainApp) mainApp.style.display = 'block';
+      if ($('adminLoggedEmail')) $('adminLoggedEmail').textContent = estado.email || '';
+      if ($('adminTrainerWaInput')) $('adminTrainerWaInput').value = obtenerWaAdmin();
+      cargarTodosLosDatosAdmin();
+      return;
+    }
+
+    if (loginView) loginView.style.display = 'flex';
+    if (mainApp) mainApp.style.display = 'none';
+
+    if (estado.autenticado && !estado.esAdminVerificado) {
+      if (unauthBox) unauthBox.style.display = 'block';
+      if ($('adminUnauthorizedUid')) $('adminUnauthorizedUid').textContent = estado.uid || '---';
+    } else {
+      if (unauthBox) unauthBox.style.display = 'none';
+    }
+
+    if (estado.errorMensaje && errBox) {
+      errBox.style.display = 'block';
+      errBox.textContent = estado.errorMensaje;
+    }
+  }
+
+  async function cargarTodosLosDatosAdmin() {
+    var c = AdminCloud();
+    if (!c || !c.obtenerEstado().esAdminVerificado) return;
+
+    try {
+      var res = await Promise.all([
+        c.listarClientes(),
+        c.listarAsignacionesClientes(),
+        c.listarRutinasMaestras(),
+        c.listarTodosLosLogsRecientes(),
+        c.listarEjerciciosNube()
+      ]);
+
+      clientesCache = res[0] || [];
+      asignacionesCache = res[1] || [];
+      rutinasMaestrasCache = res[2] || [];
+      logsRecientesCache = res[3] || [];
+      ejerciciosNubeCache = res[4] || [];
+      global.CGM_CUSTOM_EXERCISES = ejerciciosNubeCache;
+
+      renderizarDashboardClientes();
+      renderizarRutinasMaestras();
+      renderizarCatalogoAdmin();
+    } catch (err) {
+      mostrarToast('Error cargando datos: ' + traducirErrorFirebase(err));
+    }
+  }
+
+  // ===========================================================================
+  // DASHBOARD DE CLIENTES
+  // ===========================================================================
+  function obtenerAsignacionActivaCliente(clientId) {
+    for (var i = 0; i < asignacionesCache.length; i++) {
+      if (asignacionesCache[i].clientId === clientId && asignacionesCache[i].status === 'active') {
+        return asignacionesCache[i];
+      }
+    }
+    return null;
+  }
+
+  function obtenerStatsLogsCliente(clientId) {
+    var logs = logsRecientesCache.filter(function(l) { return l.clientId === clientId; });
+    return {
+      total: logs.length,
+      ultimo: logs[0] || null
+    };
+  }
+
+  function formatearFechaCorta(iso) {
+    if (!iso) return 'Sin registros';
+    try {
+      return new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    } catch (e) {
+      return iso;
+    }
+  }
+
+  function renderizarDashboardClientes() {
+    var activos = clientesCache.filter(function(c) { return c.active !== false; }).length;
+    var conRutina = clientesCache.filter(function(c) { return !!obtenerAsignacionActivaCliente(c.id); }).length;
+
+    if ($('kpiTotalClients')) $('kpiTotalClients').textContent = clientesCache.length;
+    if ($('kpiActiveClients')) $('kpiActiveClients').textContent = activos;
+    if ($('kpiAssignedClients')) $('kpiAssignedClients').textContent = conRutina;
+    if ($('kpiTotalLogs')) $('kpiTotalLogs').textContent = logsRecientesCache.length;
+
+    var cont = $('adminClientsContainer');
+    if (!cont) return;
+
+    var q = DB ? DB.normalizar(($('adminClientsSearch') && $('adminClientsSearch').value) || '') : '';
+    var filtroEstado = $('adminClientsStatusFilter') ? $('adminClientsStatusFilter').value : 'all';
+
+    var filtrados = clientesCache.filter(function(cl) {
+      var estaActivo = cl.active !== false;
+      if (filtroEstado === 'active' && !estaActivo) return false;
+      if (filtroEstado === 'inactive' && estaActivo) return false;
+      if (!q) return true;
+      var asig = obtenerAsignacionActivaCliente(cl.id);
+      var blob = DB.normalizar((cl.displayName || '') + ' ' + (cl.username || '') + ' ' + (asig ? asig.titulo : '') + ' ' + (cl.notes || ''));
+      return blob.indexOf(q) !== -1;
+    });
+
+    if (filtrados.length === 0) {
+      cont.innerHTML = '<div class="empty-routines-card"><h3>Sin clientes que coincidan</h3><p>Pulsa "+ Nuevo Cliente" para crear una cuenta por usuario y asignarle su rutina.</p></div>';
+      return;
+    }
+
+    var html = '<div class="admin-clients-grid">';
+    for (var i = 0; i < filtrados.length; i++) {
+      var cl = filtrados[i];
+      var asig = obtenerAsignacionActivaCliente(cl.id);
+      var stats = obtenerStatsLogsCliente(cl.id);
+      var estaActivo = cl.active !== false;
+      var numDias = asig && Array.isArray(asig.dias) ? asig.dias.length : 0;
+
+      html += '<article class="admin-client-card' + (estaActivo ? '' : ' is-disabled') + '">';
+      html += '  <div class="admin-client-head">';
+      html += '    <div style="display:flex; align-items:center; gap:10px; min-width:0;">';
+      html += '      <span class="profile-avatar-badge">' + escaparHTML((cl.displayName || cl.username || 'C').charAt(0).toUpperCase()) + '</span>';
+      html += '      <div style="min-width:0;">';
+      html += '        <div class="admin-client-name">' + escaparHTML(cl.displayName || cl.username) + '</div>';
+      html += '        <div class="admin-client-username">Usuario: <strong>' + escaparHTML(cl.username || cl.id) + '</strong></div>';
+      html += '      </div>';
+      html += '    </div>';
+      html += '    <span class="status-pill ' + (estaActivo ? 'status-active' : 'status-inactive') + '">' + (estaActivo ? 'Activo' : 'De baja') + '</span>';
+      html += '  </div>';
+
+      html += '  <div class="admin-client-meta">';
+      if (asig) {
+        html += '    <div class="meta-line"><span>Rutina activa:</span> <strong style="color:var(--accent-light);">' + escaparHTML(asig.titulo) + ' (' + numDias + ' días)</strong></div>';
+      } else {
+        html += '    <div class="meta-line"><span>Rutina activa:</span> <strong style="color:#f59e0b;">Sin rutina asignada</strong></div>';
+      }
+      if (stats.ultimo) {
+        html += '    <div class="meta-line"><span>Último entreno:</span> <span>' + formatearFechaCorta(stats.ultimo.date) + ' · ' + escaparHTML(stats.ultimo.dayTitle || '') + ' (' + (stats.ultimo.volumeKg || 0) + ' kg)</span></div>';
+      } else {
+        html += '    <div class="meta-line"><span>Último entreno:</span> <span>Aún no ha registrado sesiones</span></div>';
+      }
+      if (cl.notes) {
+        html += '    <div class="meta-line"><span>Nota:</span> <span>' + escaparHTML(cl.notes) + '</span></div>';
+      }
+      html += '  </div>';
+
+      html += '  <div class="admin-client-actions">';
+      if (asig) {
+        html += '    <button type="button" class="btn-primary-sm btn-cl-edit-routine" data-cid="' + escaparHTML(cl.id) + '">Editar rutina</button>';
+      }
+      html += '    <button type="button" class="btn-secondary-sm btn-cl-assign" data-cid="' + escaparHTML(cl.id) + '">' + (asig ? 'Cambiar rutina' : 'Asignar rutina') + '</button>';
+      html += '    <button type="button" class="btn-secondary-sm btn-cl-logs" data-cid="' + escaparHTML(cl.id) + '">Sesiones (' + stats.total + ')</button>';
+      html += '    <button type="button" class="btn-secondary-sm btn-cl-pass" data-cid="' + escaparHTML(cl.id) + '">Clave</button>';
+      html += '    <button type="button" class="btn-secondary-sm btn-cl-edit" data-cid="' + escaparHTML(cl.id) + '">Datos</button>';
+      html += '    <button type="button" class="btn-secondary-sm btn-cl-toggle" data-cid="' + escaparHTML(cl.id) + '">' + (estaActivo ? 'Dar baja' : 'Reactivar') + '</button>';
+      html += '    <button type="button" class="btn-danger-ghost btn-cl-delete" data-cid="' + escaparHTML(cl.id) + '" title="Eliminar cliente">✕</button>';
+      html += '  </div>';
+      html += '</article>';
+    }
+    html += '</div>';
+    cont.innerHTML = html;
+
+    // Eventos tarjetas de clientes
+    enlazarEventosClientes(cont);
+  }
+
+  function enlazarEventosClientes(cont) {
+    function buscarCl(cid) {
+      return clientesCache.filter(function(x) { return x.id === cid; })[0];
+    }
+
+    cont.querySelectorAll('.btn-cl-edit-routine').forEach(function(b) {
+      b.addEventListener('click', function() {
+        var cid = b.dataset.cid;
+        var cl = buscarCl(cid);
+        var asig = obtenerAsignacionActivaCliente(cid);
+        if (!cl || !asig) return;
+        builderContext = { modo: 'client_direct', clientId: cid, assignmentId: asig.id };
+        abrirConstructorRutina(asig, 'Editando rutina asignada de ' + (cl.displayName || cl.username));
+      });
+    });
+
+    cont.querySelectorAll('.btn-cl-assign').forEach(function(b) {
+      b.addEventListener('click', function() {
+        abrirModalAsignarRutina(b.dataset.cid);
+      });
+    });
+
+    cont.querySelectorAll('.btn-cl-logs').forEach(function(b) {
+      b.addEventListener('click', function() {
+        abrirModalHistorialCliente(b.dataset.cid);
+      });
+    });
+
+    cont.querySelectorAll('.btn-cl-pass').forEach(function(b) {
+      b.addEventListener('click', function() {
+        var cl = buscarCl(b.dataset.cid);
+        if (!cl) return;
+        clienteResetPassId = cl.id;
+        if ($('resetPassClientLabel')) $('resetPassClientLabel').textContent = (cl.displayName || cl.username) + ' (@' + cl.username + ')';
+        if ($('resetPassNewInput')) $('resetPassNewInput').value = generarClaveLegible();
+        if ($('resetPassErrorBox')) $('resetPassErrorBox').style.display = 'none';
+        if ($('resetPasswordModal')) $('resetPasswordModal').classList.add('open');
+      });
+    });
+
+    cont.querySelectorAll('.btn-cl-edit').forEach(function(b) {
+      b.addEventListener('click', function() {
+        var cl = buscarCl(b.dataset.cid);
+        if (!cl) return;
+        clienteEditandoId = cl.id;
+        if ($('editClientUsernameReadonly')) $('editClientUsernameReadonly').value = cl.username || cl.id;
+        if ($('editClientNameInput')) $('editClientNameInput').value = cl.displayName || '';
+        if ($('editClientNotesInput')) $('editClientNotesInput').value = cl.notes || '';
+        if ($('editClientWaInput')) $('editClientWaInput').value = cl.trainerWhatsapp || obtenerWaAdmin();
+        if ($('editClientModal')) $('editClientModal').classList.add('open');
+      });
+    });
+
+    cont.querySelectorAll('.btn-cl-toggle').forEach(function(b) {
+      b.addEventListener('click', async function() {
+        var cl = buscarCl(b.dataset.cid);
+        if (!cl) return;
+        var nuevoEstado = cl.active === false;
+        var msg = nuevoEstado
+          ? ('¿Reactivar el acceso de "' + (cl.displayName || cl.username) + '"?')
+          : ('¿Dar de baja a "' + (cl.displayName || cl.username) + '"? No podrá iniciar sesión hasta que le reactives.');
+        if (!global.confirm(msg)) return;
+        try {
+          await AdminCloud().cambiarEstadoActivoCliente(cl.id, nuevoEstado);
+          mostrarToast(nuevoEstado ? 'Cliente reactivado' : 'Cliente dado de baja');
+          await cargarTodosLosDatosAdmin();
+        } catch (err) {
+          global.alert('Error: ' + traducirErrorFirebase(err));
+        }
+      });
+    });
+
+    cont.querySelectorAll('.btn-cl-delete').forEach(function(b) {
+      b.addEventListener('click', async function() {
+        var cl = buscarCl(b.dataset.cid);
+        if (!cl) return;
+        if (!global.confirm('¿Eliminar definitivamente la ficha de "' + (cl.displayName || cl.username) + '" y su rutina asignada?')) return;
+        try {
+          await AdminCloud().eliminarClienteCompleto(cl.id);
+          mostrarToast('Cliente eliminado');
+          await cargarTodosLosDatosAdmin();
+        } catch (err) {
+          global.alert('Error: ' + traducirErrorFirebase(err));
+        }
+      });
+    });
+  }
+
+  // ===========================================================================
+  // ALTA DE NUEVO CLIENTE
+  // ===========================================================================
+  function rellenarSelectorRutinaInicial() {
+    var sel = $('newClientRoutineSelect');
+    if (!sel) return;
+    var html = '<option value="">-- Sin rutina de momento (asignar luego) --</option>';
+
+    if (rutinasMaestrasCache.length > 0) {
+      html += '<optgroup label="Tus Rutinas Guardadas">';
+      for (var i = 0; i < rutinasMaestrasCache.length; i++) {
+        var r = rutinasMaestrasCache[i];
+        html += '<option value="master:' + escaparHTML(r.id) + '">' + escaparHTML(r.titulo) + ' (' + ((r.dias && r.dias.length) || 0) + ' días)</option>';
+      }
+      html += '</optgroup>';
+    }
+
+    var tpls = (DB && DB.plantillas) || [];
+    if (tpls.length > 0) {
+      html += '<optgroup label="Plantillas CGM Listas">';
+      for (var t = 0; t < tpls.length; t++) {
+        html += '<option value="tpl:' + t + '">' + escaparHTML(tpls[t].nombre) + ' (' + tpls[t].dias.length + ' días)</option>';
+      }
+      html += '</optgroup>';
+    }
+    sel.innerHTML = html;
+  }
+
+  function resolverRutinaDeSelect(valor) {
+    if (!valor) return null;
+    if (valor.indexOf('master:') === 0) {
+      var id = valor.slice(7);
+      var encontrada = rutinasMaestrasCache.filter(function(r) { return r.id === id; })[0];
+      return encontrada ? JSON.parse(JSON.stringify(encontrada)) : null;
+    }
+    if (valor.indexOf('tpl:') === 0) {
+      var idx = parseInt(valor.slice(4), 10);
+      var tpl = (DB && DB.plantillas && DB.plantillas[idx]) ? DB.plantillas[idx] : null;
+      return tpl ? { id: 'rut_tpl_' + idx, titulo: tpl.nombre, descripcion: tpl.descripcion, dias: JSON.parse(JSON.stringify(tpl.dias)) } : null;
+    }
+    return null;
+  }
+
+  async function manejarCrearCliente() {
+    var nombre = ($('newClientNameInput') && $('newClientNameInput').value || '').trim();
+    var username = ($('newClientUsernameInput') && $('newClientUsernameInput').value || '').trim();
+    var password = ($('newClientPasswordInput') && $('newClientPasswordInput').value || '').trim();
+    var notes = ($('newClientNotesInput') && $('newClientNotesInput').value || '').trim();
+    var rutVal = $('newClientRoutineSelect') ? $('newClientRoutineSelect').value : '';
+    var errBox = $('newClientErrorBox');
+    var btn = $('btnSubmitNewClient');
+
+    if (errBox) errBox.style.display = 'none';
+    var routineObj = resolverRutinaDeSelect(rutVal);
+
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Creando cuenta...';
+    }
+    try {
+      var creado = await AdminCloud().crearCliente({
+        username: username,
+        displayName: nombre || username,
+        password: password,
+        notes: notes,
+        routineObj: routineObj,
+        trainerWhatsapp: obtenerWaAdmin()
+      });
+
+      if ($('newClientModal')) $('newClientModal').classList.remove('open');
+      mostrarToast('Cliente creado sin cerrar tu sesión');
+      await cargarTodosLosDatosAdmin();
+      abrirModalCredenciales(creado.displayName, creado.username, password, routineObj ? routineObj.titulo : '');
+    } catch (err) {
+      if (errBox) {
+        errBox.style.display = 'block';
+        errBox.textContent = traducirErrorFirebase(err);
+      }
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Crear cliente';
+      }
+    }
+  }
+
+  // ===========================================================================
+  // ASIGNAR RUTINA A CLIENTE
+  // ===========================================================================
+  function abrirModalAsignarRutina(clientId) {
+    var cl = clientesCache.filter(function(c) { return c.id === clientId; })[0];
+    if (!cl) return;
+    clienteAsignandoId = clientId;
+    if ($('assignRoutineClientTitle')) $('assignRoutineClientTitle').textContent = 'Rutina para ' + (cl.displayName || cl.username);
+
+    var cont = $('assignRoutineOptionsList');
+    var html = '';
+
+    if (rutinasMaestrasCache.length > 0) {
+      html += '<div style="font-size:11px; color:var(--accent-light); font-weight:800; margin-top:4px;">TUS RUTINAS MAESTRAS</div>';
+      for (var i = 0; i < rutinasMaestrasCache.length; i++) {
+        var r = rutinasMaestrasCache[i];
+        html += '<div class="routine-item-card" style="padding:10px 12px;">';
+        html += '  <div class="routine-card-top">';
+        html += '    <div><div class="routine-card-title" style="font-size:14px;">' + escaparHTML(r.titulo) + '</div><div class="routine-card-meta">' + ((r.dias && r.dias.length) || 0) + ' días</div></div>';
+        html += '    <button type="button" class="btn-primary-sm btn-pick-assign-master" data-rid="' + escaparHTML(r.id) + '">Asignar</button>';
+        html += '  </div>';
+        html += '</div>';
+      }
+    }
+
+    var tpls = (DB && DB.plantillas) || [];
+    if (tpls.length > 0) {
+      html += '<div style="font-size:11px; color:var(--text-dim); font-weight:800; margin-top:8px;">PLANTILLAS CGM</div>';
+      for (var t = 0; t < tpls.length; t++) {
+        var tp = tpls[t];
+        html += '<div class="routine-item-card" style="padding:10px 12px;">';
+        html += '  <div class="routine-card-top">';
+        html += '    <div><div class="routine-card-title" style="font-size:14px;">' + escaparHTML(tp.nombre) + '</div><div class="routine-card-meta">' + tp.dias.length + ' días · ' + escaparHTML(tp.nivel || '') + '</div></div>';
+        html += '    <button type="button" class="btn-secondary-sm btn-pick-assign-tpl" data-tidx="' + t + '">Asignar</button>';
+        html += '  </div>';
+        html += '</div>';
+      }
+    }
+
+    cont.innerHTML = html;
+    cont.querySelectorAll('.btn-pick-assign-master').forEach(function(b) {
+      b.addEventListener('click', async function() {
+        var rut = rutinasMaestrasCache.filter(function(x) { return x.id === b.dataset.rid; })[0];
+        if (!rut) return;
+        await confirmarAsignacionCliente(clientId, rut);
+      });
+    });
+    cont.querySelectorAll('.btn-pick-assign-tpl').forEach(function(b) {
+      b.addEventListener('click', async function() {
+        var tp = tpls[parseInt(b.dataset.tidx, 10)];
+        if (!tp) return;
+        await confirmarAsignacionCliente(clientId, { id: 'tpl_' + b.dataset.tidx, titulo: tp.nombre, descripcion: tp.descripcion, dias: tp.dias });
+      });
+    });
+
+    if ($('assignRoutineModal')) $('assignRoutineModal').classList.add('open');
+  }
+
+  async function confirmarAsignacionCliente(clientId, rutObj) {
+    var cl = clientesCache.filter(function(c) { return c.id === clientId; })[0];
+    try {
+      await AdminCloud().asignarRutinaACliente(clientId, rutObj, {
+        notes: cl ? (cl.notes || '') : '',
+        trainerWhatsapp: (cl && cl.trainerWhatsapp) || obtenerWaAdmin()
+      });
+      if ($('assignRoutineModal')) $('assignRoutineModal').classList.remove('open');
+      mostrarToast('Rutina asignada a ' + (cl ? cl.displayName : clientId));
+      await cargarTodosLosDatosAdmin();
+    } catch (err) {
+      global.alert('Error al asignar: ' + traducirErrorFirebase(err));
+    }
+  }
+
+  // ===========================================================================
+  // BIBLIOTECA DE RUTINAS MAESTRAS Y CONSTRUCTOR VISUAL + REVISIÓN PDF
+  // ===========================================================================
+  function renderizarRutinasMaestras() {
+    var cont = $('adminMasterRoutinesList');
+    if (!cont) return;
+
+    if (rutinasMaestrasCache.length === 0) {
+      cont.innerHTML = '<div class="empty-routines-card"><h3>Sin rutinas maestras todavía</h3><p>Crea una manualmente o sube un PDF con "Crear desde PDF" para guardarla aquí y asignarla a cualquier cliente.</p></div>';
+      return;
+    }
+
+    var html = '';
+    for (var i = 0; i < rutinasMaestrasCache.length; i++) {
+      var r = rutinasMaestrasCache[i];
+      var numDias = Array.isArray(r.dias) ? r.dias.length : 0;
+      var totalEx = 0;
+      for (var d = 0; d < numDias; d++) totalEx += (r.dias[d].ejercicios || []).length;
+
+      html += '<div class="routine-item-card">';
+      html += '  <div class="routine-card-top">';
+      html += '    <div>';
+      html += '      <div class="routine-card-title">' + escaparHTML(r.titulo) + '</div>';
+      html += '      <div class="routine-card-meta">' + numDias + ' días · ' + totalEx + ' ejercicios' + (r.descripcion ? ' · ' + escaparHTML(r.descripcion) : '') + '</div>';
+      html += '    </div>';
+      html += '  </div>';
+      html += '  <div class="routine-card-actions">';
+      html += '    <button type="button" class="btn-primary-sm btn-mr-edit" data-rid="' + escaparHTML(r.id) + '">Editar</button>';
+      html += '    <button type="button" class="btn-secondary-sm btn-mr-dup" data-rid="' + escaparHTML(r.id) + '">Duplicar</button>';
+      html += '    <button type="button" class="btn-secondary-sm btn-mr-export" data-rid="' + escaparHTML(r.id) + '">Exportar JSON</button>';
+      html += '    <button type="button" class="btn-danger-ghost btn-mr-del" data-rid="' + escaparHTML(r.id) + '">Eliminar</button>';
+      html += '  </div>';
+      html += '</div>';
+    }
+    cont.innerHTML = html;
+
+    cont.querySelectorAll('.btn-mr-edit').forEach(function(b) {
+      b.addEventListener('click', function() {
+        var r = rutinasMaestrasCache.filter(function(x) { return x.id === b.dataset.rid; })[0];
+        if (!r) return;
+        builderContext = { modo: 'master', clientId: null, assignmentId: null };
+        abrirConstructorRutina(r, null);
+      });
+    });
+
+    cont.querySelectorAll('.btn-mr-dup').forEach(function(b) {
+      b.addEventListener('click', async function() {
+        var r = rutinasMaestrasCache.filter(function(x) { return x.id === b.dataset.rid; })[0];
+        if (!r) return;
+        var copia = JSON.parse(JSON.stringify(r));
+        copia.id = 'rut_' + Date.now().toString(36);
+        copia.createdAt = new Date().toISOString();
+        copia.titulo = (copia.titulo || 'Rutina') + ' (Copia)';
+        try {
+          await AdminCloud().guardarRutinaMaestra(copia);
+          mostrarToast('Rutina duplicada');
+          await cargarTodosLosDatosAdmin();
+        } catch (err) {
+          global.alert('Error: ' + traducirErrorFirebase(err));
+        }
+      });
+    });
+
+    cont.querySelectorAll('.btn-mr-export').forEach(function(b) {
+      b.addEventListener('click', function() {
+        var r = rutinasMaestrasCache.filter(function(x) { return x.id === b.dataset.rid; })[0];
+        if (!r) return;
+        descargarJSON(r, 'rutina-cgm-' + sugerirUsernameDesdeNombre(r.titulo || 'plan') + '.json');
+      });
+    });
+
+    cont.querySelectorAll('.btn-mr-del').forEach(function(b) {
+      b.addEventListener('click', async function() {
+        if (!global.confirm('¿Eliminar esta rutina de tu biblioteca? (No borra rutinas ya asignadas a clientes)')) return;
+        try {
+          await AdminCloud().eliminarRutinaMaestra(b.dataset.rid);
+          mostrarToast('Rutina eliminada');
+          await cargarTodosLosDatosAdmin();
+        } catch (err) {
+          global.alert('Error: ' + traducirErrorFirebase(err));
+        }
+      });
+    });
+  }
+
+  function descargarJSON(obj, nombreArchivo) {
+    var blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = nombreArchivo;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function abrirConstructorRutina(rutinaBase, bannerTexto) {
+    if (rutinaBase) {
+      rutinaEnConstruccion = JSON.parse(JSON.stringify(rutinaBase));
+      if ($('builderModalTitle')) $('builderModalTitle').textContent = rutinaBase.id ? 'Revisar / Editar Rutina' : 'Revisar y Guardar Rutina';
+    } else {
+      rutinaEnConstruccion = {
+        id: null,
+        titulo: '',
+        descripcion: '',
+        dias: [{ id: 'D1', numero: 1, titulo: 'DÍA 1', nombre: 'Día 1', ejercicios: [] }]
+      };
+      if ($('builderModalTitle')) $('builderModalTitle').textContent = 'Crear Nueva Rutina';
+    }
+
+    if ($('builderContextBadge')) {
+      $('builderContextBadge').textContent = builderContext.modo === 'master' ? 'Biblioteca Maestra' : 'Plan de Cliente';
+    }
+    var banner = $('builderTargetClientBanner');
+    if (banner) {
+      if (bannerTexto) {
+        banner.style.display = 'block';
+        banner.textContent = bannerTexto;
+      } else {
+        banner.style.display = 'none';
+      }
+    }
+
+    if ($('builderRoutineTitle')) $('builderRoutineTitle').value = rutinaEnConstruccion.titulo || '';
+    if ($('builderRoutineDesc')) $('builderRoutineDesc').value = rutinaEnConstruccion.descripcion || '';
+    renderizarDiasConstructor();
+    if ($('routineBuilderModal')) $('routineBuilderModal').classList.add('open');
+  }
+
+  function cerrarConstructorRutina() {
+    if ($('routineBuilderModal')) $('routineBuilderModal').classList.remove('open');
+    rutinaEnConstruccion = null;
+    builderContext = { modo: 'master', clientId: null, assignmentId: null };
+  }
+
+  function renderizarDiasConstructor() {
+    var cont = $('builderDaysContainer');
+    if (!cont || !rutinaEnConstruccion) return;
+
+    var html = '';
+    for (var d = 0; d < rutinaEnConstruccion.dias.length; d++) {
+      var dia = rutinaEnConstruccion.dias[d];
+      html += '<div class="builder-day-card" data-day-idx="' + d + '">';
+      html += '  <div class="builder-day-header">';
+      html += '    <span class="badge-gold">DÍA ' + (d + 1) + '</span>';
+      html += '    <input type="text" class="form-input builder-day-name" data-day-idx="' + d + '" value="' + escaparHTML(dia.nombre || '') + '" placeholder="Nombre del día (ej. Torso, Pierna...)">';
+      html += '    <button type="button" class="btn-secondary-sm btn-builder-dup-day" data-day-idx="' + d + '" title="Duplicar día">' + SVG.copy + '</button>';
+      html += '    <button type="button" class="btn-danger-ghost btn-builder-del-day" data-day-idx="' + d + '" title="Eliminar día">' + SVG.trash + '</button>';
+      html += '  </div>';
+
+      for (var e = 0; e < (dia.ejercicios || []).length; e++) {
+        var ex = dia.ejercicios[e];
+        var numSeries = Array.isArray(ex.series) ? ex.series.length : 3;
+        var repsObj = (ex.series && ex.series[0]) ? ex.series[0].repeticionesObjetivo : 10;
+        var dbMatch = (DB && ex.dbId) ? DB.buscar(ex.dbId) : null;
+        var tieneVideo = !!(dbMatch && ((dbMatch.driveId && dbMatch.estado !== 'rehacer') || dbMatch.youtubeId));
+        var badgeEstado = tieneVideo
+          ? '<span style="font-size:10px; color:#4ade80; font-weight:700;">Vídeo listo</span>'
+          : (dbMatch ? '<span style="font-size:10px; color:#f59e0b; font-weight:700;">En BD (rehacer vídeo)</span>' : '<span style="font-size:10px; color:#f87171; font-weight:700;">Sin vídeo enlazado</span>');
+
+        html += '  <div class="builder-ex-row">';
+        html += '    <div class="builder-ex-top" style="gap:8px;">';
+        html += '      <div style="flex:1; min-width:0;">';
+        html += '        <div style="display:flex; align-items:center; gap:6px; margin-bottom:4px;">';
+        html += '          <span style="font-size:11px; color:var(--text-dim); font-weight:800;">#' + (e + 1) + '</span>';
+        html += '          <input type="text" class="form-input b-ex-name" data-d="' + d + '" data-e="' + e + '" value="' + escaparHTML(ex.nombre) + '" style="padding:5px 8px; font-size:13px; font-weight:700;">';
+        html += '        </div>';
+        html += '        <div>' + badgeEstado + (ex.nombreOriginalPdf && ex.nombreOriginalPdf !== ex.nombre ? ' <span style="font-size:10px; color:var(--text-dim);">· PDF: ' + escaparHTML(ex.nombreOriginalPdf) + '</span>' : '') + '</div>';
+        html += '      </div>';
+        html += '      <div style="display:flex; gap:4px; flex-wrap:wrap; justify-content:flex-end;">';
+        html += '        <button type="button" class="btn-secondary-sm btn-b-swap" data-d="' + d + '" data-e="' + e + '">Asociar BD</button>';
+        if (e > 0) html += '<button type="button" class="btn-secondary-sm btn-b-up" data-d="' + d + '" data-e="' + e + '">▲</button>';
+        if (e < dia.ejercicios.length - 1) html += '<button type="button" class="btn-secondary-sm btn-b-down" data-d="' + d + '" data-e="' + e + '">▼</button>';
+        html += '        <button type="button" class="btn-secondary-sm btn-b-del" data-d="' + d + '" data-e="' + e + '" style="color:#f87171;">✕</button>';
+        html += '      </div>';
+        html += '    </div>';
+        html += '    <div class="builder-ex-controls">';
+        html += '      <div><label class="input-label">Series</label><input type="number" min="1" max="15" class="form-input b-series-count" data-d="' + d + '" data-e="' + e + '" value="' + numSeries + '"></div>';
+        html += '      <div><label class="input-label">Reps Obj.</label><input type="text" class="form-input b-reps-target" data-d="' + d + '" data-e="' + e + '" value="' + escaparHTML(repsObj) + '"></div>';
+        html += '      <div><label class="input-label">Descanso (s)</label><input type="number" step="15" min="15" class="form-input b-rest-secs" data-d="' + d + '" data-e="' + e + '" value="' + (ex.descansoSegs || 90) + '"></div>';
+        html += '    </div>';
+        html += '    <div class="builder-ex-notes-row"><input type="text" class="form-input b-ex-notes" data-d="' + d + '" data-e="' + e + '" value="' + escaparHTML(ex.indicaciones || '') + '" placeholder="Indicaciones / RIR / RPE para el cliente..."></div>';
+        html += '  </div>';
+      }
+
+      html += '  <button type="button" class="btn-secondary-sm btn-builder-add-ex" data-day-idx="' + d + '" style="width:100%; padding:8px;">+ Añadir Ejercicio al Día ' + (d + 1) + '</button>';
+      html += '</div>';
+    }
+    cont.innerHTML = html;
+
+    cont.querySelectorAll('.builder-day-name').forEach(function(inp) {
+      inp.addEventListener('input', function() {
+        rutinaEnConstruccion.dias[inp.dataset.dayIdx].nombre = inp.value;
+      });
+    });
+
+    cont.querySelectorAll('.b-ex-name').forEach(function(inp) {
+      inp.addEventListener('input', function() {
+        rutinaEnConstruccion.dias[inp.dataset.d].ejercicios[inp.dataset.e].nombre = inp.value;
+      });
+    });
+
+    cont.querySelectorAll('.btn-builder-dup-day').forEach(function(b) {
+      b.addEventListener('click', function() {
+        var idxD = parseInt(b.dataset.dayIdx, 10);
+        var origDia = rutinaEnConstruccion.dias[idxD];
+        if (!origDia) return;
+        var copiaDia = JSON.parse(JSON.stringify(origDia));
+        copiaDia.id = 'D' + (rutinaEnConstruccion.dias.length + 1);
+        copiaDia.numero = rutinaEnConstruccion.dias.length + 1;
+        copiaDia.titulo = 'DÍA ' + copiaDia.numero;
+        copiaDia.nombre = (origDia.nombre || ('Día ' + (idxD + 1))) + ' (Copia)';
+        rutinaEnConstruccion.dias.splice(idxD + 1, 0, copiaDia);
+        renderizarDiasConstructor();
+      });
+    });
+
+    cont.querySelectorAll('.btn-builder-del-day').forEach(function(b) {
+      b.addEventListener('click', function() {
+        if (rutinaEnConstruccion.dias.length <= 1) return mostrarToast('La rutina debe tener al menos 1 día');
+        rutinaEnConstruccion.dias.splice(parseInt(b.dataset.dayIdx, 10), 1);
+        renderizarDiasConstructor();
+      });
+    });
+
+    cont.querySelectorAll('.btn-builder-add-ex').forEach(function(b) {
+      b.addEventListener('click', function() {
+        abrirBuscadorEjercicios('builder', parseInt(b.dataset.dayIdx, 10), 0);
+      });
+    });
+
+    cont.querySelectorAll('.btn-b-up').forEach(function(b) {
+      b.addEventListener('click', function() {
+        var arr = rutinaEnConstruccion.dias[b.dataset.d].ejercicios;
+        var idx = parseInt(b.dataset.e, 10);
+        var tmp = arr[idx - 1]; arr[idx - 1] = arr[idx]; arr[idx] = tmp;
+        renderizarDiasConstructor();
+      });
+    });
+
+    cont.querySelectorAll('.btn-b-down').forEach(function(b) {
+      b.addEventListener('click', function() {
+        var arr = rutinaEnConstruccion.dias[b.dataset.d].ejercicios;
+        var idx = parseInt(b.dataset.e, 10);
+        var tmp = arr[idx + 1]; arr[idx + 1] = arr[idx]; arr[idx] = tmp;
+        renderizarDiasConstructor();
+      });
+    });
+
+    cont.querySelectorAll('.btn-b-del').forEach(function(b) {
+      b.addEventListener('click', function() {
+        rutinaEnConstruccion.dias[b.dataset.d].ejercicios.splice(parseInt(b.dataset.e, 10), 1);
+        renderizarDiasConstructor();
+      });
+    });
+
+    cont.querySelectorAll('.b-series-count').forEach(function(inp) {
+      inp.addEventListener('change', function() {
+        var ex = rutinaEnConstruccion.dias[inp.dataset.d].ejercicios[inp.dataset.e];
+        var cant = Math.min(15, Math.max(1, parseInt(inp.value, 10) || 3));
+        var repObj = (ex.series[0] ? ex.series[0].repeticionesObjetivo : 10);
+        while (ex.series.length < cant) ex.series.push({ tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: repObj });
+        if (ex.series.length > cant) ex.series.length = cant;
+      });
+    });
+
+    cont.querySelectorAll('.b-reps-target').forEach(function(inp) {
+      inp.addEventListener('input', function() {
+        var ex = rutinaEnConstruccion.dias[inp.dataset.d].ejercicios[inp.dataset.e];
+        for (var s = 0; s < ex.series.length; s++) ex.series[s].repeticionesObjetivo = inp.value;
+      });
+    });
+
+    cont.querySelectorAll('.b-rest-secs').forEach(function(inp) {
+      inp.addEventListener('change', function() {
+        var ex = rutinaEnConstruccion.dias[inp.dataset.d].ejercicios[inp.dataset.e];
+        ex.descansoSegs = Math.max(15, parseInt(inp.value, 10) || 90);
+      });
+    });
+
+    cont.querySelectorAll('.b-ex-notes').forEach(function(inp) {
+      inp.addEventListener('input', function() {
+        var ex = rutinaEnConstruccion.dias[inp.dataset.d].ejercicios[inp.dataset.e];
+        ex.indicaciones = inp.value;
+      });
+    });
+
+    cont.querySelectorAll('.btn-b-swap').forEach(function(b) {
+      b.addEventListener('click', function() {
+        abrirBuscadorEjercicios('builder-swap', parseInt(b.dataset.d, 10), parseInt(b.dataset.e, 10));
+      });
+    });
+  }
+
+  async function guardarRutinaDesdeConstructor() {
+    if (!rutinaEnConstruccion) return;
+    var titulo = ($('builderRoutineTitle') && $('builderRoutineTitle').value || '').trim();
+    if (!titulo) return global.alert('Escribe un nombre para la rutina.');
+
+    rutinaEnConstruccion.titulo = titulo;
+    rutinaEnConstruccion.descripcion = ($('builderRoutineDesc') && $('builderRoutineDesc').value || '').trim();
+    for (var d = 0; d < rutinaEnConstruccion.dias.length; d++) {
+      rutinaEnConstruccion.dias[d].numero = d + 1;
+      rutinaEnConstruccion.dias[d].titulo = 'DÍA ' + (d + 1);
+      if (!rutinaEnConstruccion.dias[d].id) rutinaEnConstruccion.dias[d].id = 'D' + (d + 1);
+    }
+
+    var btn = $('btnSaveBuilder');
+    var btnTop = $('btnSaveBuilderTop');
+    if (btn) { btn.disabled = true; btn.textContent = 'Guardando...'; }
+    if (btnTop) btnTop.disabled = true;
+
+    try {
+      if (builderContext.modo === 'client_direct' && builderContext.assignmentId) {
+        await AdminCloud().actualizarRutinaAsignadaDirecta(builderContext.assignmentId, rutinaEnConstruccion);
+        mostrarToast('Rutina del cliente actualizada en la nube');
+      } else if (builderContext.modo === 'client_assign' && builderContext.clientId) {
+        // Guardar también en biblioteca maestra si es nueva y asignar al cliente
+        if (!rutinaEnConstruccion.id) {
+          rutinaEnConstruccion.id = 'rut_' + Date.now().toString(36);
+        }
+        await AdminCloud().guardarRutinaMaestra(rutinaEnConstruccion);
+        await confirmarAsignacionCliente(builderContext.clientId, rutinaEnConstruccion);
+      } else {
+        await AdminCloud().guardarRutinaMaestra(rutinaEnConstruccion);
+        mostrarToast('Rutina guardada en Biblioteca Maestra');
+      }
+
+      cerrarConstructorRutina();
+      await cargarTodosLosDatosAdmin();
+    } catch (err) {
+      global.alert('Error guardando rutina: ' + traducirErrorFirebase(err));
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = 'Guardar rutina'; }
+      if (btnTop) btnTop.disabled = false;
+    }
+  }
+
+  // ===========================================================================
+  // BUSCADOR DE EJERCICIOS, CATÁLOGO Y PDF
+  // ===========================================================================
+  function poblarGruposEnSelect(selectEl) {
+    if (!selectEl || !DB) return;
+    var grupos = DB.grupos();
+    var html = '<option value="">Todos los músculos</option>';
+    for (var i = 0; i < grupos.length; i++) {
+      html += '<option value="' + escaparHTML(grupos[i]) + '">' + escaparHTML(grupos[i]) + '</option>';
+    }
+    selectEl.innerHTML = html;
+  }
+
+  function abrirBuscadorEjercicios(modo, dayIdx, exIdx) {
+    destinoPicker = { modo: modo, dayIdx: dayIdx || 0, exIdx: exIdx || 0 };
+    poblarGruposEnSelect($('pickerGroupSelect'));
+    if ($('pickerSearchInput')) $('pickerSearchInput').value = '';
+    if ($('btnPickerCustomNoVideo')) {
+      $('btnPickerCustomNoVideo').style.display = (modo === 'builder-swap') ? 'inline-flex' : 'none';
+    }
+    renderizarResultadosPicker();
+    if ($('exercisePickerModal')) $('exercisePickerModal').classList.add('open');
+  }
+
+  function coincideBusquedaEjercicio(ex, textoNorm) {
+    if (!textoNorm || !DB) return true;
+    var nombreNorm = DB.normalizar(ex.nombre);
+    var grupoNorm = DB.normalizar(ex.grupo || '');
+    var palabras = textoNorm.split(' ').filter(Boolean);
+    for (var i = 0; i < palabras.length; i++) {
+      if (nombreNorm.indexOf(palabras[i]) === -1 && grupoNorm.indexOf(palabras[i]) === -1) return false;
+    }
+    return true;
+  }
+
+  function renderizarResultadosPicker() {
+    var cont = $('pickerResultsContainer');
+    if (!cont || !DB) return;
+    var txt = DB.normalizar(($('pickerSearchInput') && $('pickerSearchInput').value) || '');
+    var grp = ($('pickerGroupSelect') && $('pickerGroupSelect').value) || '';
+    var lista = DB.obtenerLista().filter(function(ex) {
+      if (grp && (ex.grupo || '').indexOf(grp) === -1) return false;
+      return coincideBusquedaEjercicio(ex, txt);
+    });
+
+    if (lista.length === 0) {
+      cont.innerHTML = '<div style="text-align:center; padding:20px; color:var(--text-dim);">No hay coincidencias. Usa "Marcar sin vídeo" o "+ Crear Ejercicio Nuevo".</div>';
+      return;
+    }
+
+    var html = '';
+    for (var i = 0; i < lista.length; i++) {
+      var ex = lista[i];
+      var tieneVid = (ex.driveId && ex.estado !== 'rehacer') || ex.youtubeId;
+      html += '<div class="catalog-ex-item" style="margin-bottom:6px; cursor:pointer;" data-db-id="' + escaparHTML(ex.id) + '">';
+      html += '  <div><strong>' + escaparHTML(ex.nombre) + '</strong><div style="font-size:11px; color:var(--text-dim);">' + escaparHTML(ex.grupo || 'General') + (tieneVid ? ' · Con vídeo' : ' · Sin vídeo') + '</div></div>';
+      html += '  <button type="button" class="btn-primary-sm">Elegir</button>';
+      html += '</div>';
+    }
+    cont.innerHTML = html;
+
+    cont.querySelectorAll('.catalog-ex-item').forEach(function(row) {
+      row.addEventListener('click', function() {
+        var ej = DB.buscar(row.dataset.dbId);
+        if (!ej || !rutinaEnConstruccion) return;
+        if (destinoPicker.modo === 'builder') {
+          var dia = rutinaEnConstruccion.dias[destinoPicker.dayIdx];
+          if (dia) {
+            dia.ejercicios.push({
+              id: 'ex_' + Date.now().toString(36) + '_' + dia.ejercicios.length,
+              dbId: ej.id,
+              nombre: ej.nombre,
+              indicaciones: '',
+              descansoSegs: 90,
+              series: [
+                { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 10 },
+                { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 10 },
+                { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 10 }
+              ]
+            });
+            renderizarDiasConstructor();
+          }
+        } else if (destinoPicker.modo === 'builder-swap') {
+          var diaSw = rutinaEnConstruccion.dias[destinoPicker.dayIdx];
+          var exSw = diaSw ? diaSw.ejercicios[destinoPicker.exIdx] : null;
+          if (exSw) {
+            var origPdf = exSw.nombreOriginalPdf || exSw.nombre;
+            exSw.dbId = ej.id;
+            exSw.nombre = ej.nombre;
+            if (origPdf) guardarSinonimoPdfAdmin(origPdf, ej.id);
+            renderizarDiasConstructor();
+            mostrarToast('Enlazado a "' + ej.nombre + '"');
+          }
+        }
+        if ($('exercisePickerModal')) $('exercisePickerModal').classList.remove('open');
+      });
+    });
+  }
+
+  function renderizarCatalogoAdmin() {
+    var cont = $('adminCatalogList');
+    if (!cont || !DB) return;
+    poblarGruposEnSelectPreservando($('adminCatalogGroup'));
+
+    var txt = DB.normalizar(($('adminCatalogSearch') && $('adminCatalogSearch').value) || '');
+    var grp = ($('adminCatalogGroup') && $('adminCatalogGroup').value) || '';
+    var lista = DB.obtenerLista().filter(function(ex) {
+      if (grp && (ex.grupo || '').indexOf(grp) === -1) return false;
+      return coincideBusquedaEjercicio(ex, txt);
+    });
+
+    if (lista.length === 0) {
+      cont.innerHTML = '<p class="helper-text">No hay ejercicios con ese filtro.</p>';
+      return;
+    }
+
+    var html = '';
+    for (var i = 0; i < lista.length; i++) {
+      var ex = lista[i];
+      var tieneVid = (ex.driveId && ex.estado !== 'rehacer') || ex.youtubeId;
+      html += '<div class="catalog-ex-item">';
+      html += '  <div><strong>' + escaparHTML(ex.nombre) + '</strong><div style="font-size:11px; color:var(--text-dim);">' + escaparHTML(ex.grupo || '') + (tieneVid ? ' · Vídeo activo' : ' · Sin vídeo') + '</div></div>';
+      html += '  <span class="badge-info">' + (ex.id.indexOf('ex_custom_') === 0 ? 'Nube' : 'CGM') + '</span>';
+      html += '</div>';
+    }
+    cont.innerHTML = html;
+  }
+
+  function poblarGruposEnSelectPreservando(selectEl) {
+    if (!selectEl || selectEl.options.length > 1) return;
+    poblarGruposEnSelect(selectEl);
+  }
+
+  async function procesarArchivoPDFAdmin(archivo) {
+    if (!archivo || !archivo.name.toLowerCase().endsWith('.pdf')) {
+      return global.alert('Selecciona un archivo PDF válido.');
+    }
+    if (!PdfParser) return global.alert('El lector PDF no se ha cargado.');
+    if ($('pdfStatusBox')) $('pdfStatusBox').style.display = 'block';
+    if ($('pdfStatusText')) $('pdfStatusText').textContent = 'Analizando PDF en tu navegador...';
+
+    try {
+      var rutina = await PdfParser.parsear(archivo);
+      if ($('pdfUploadModal')) $('pdfUploadModal').classList.remove('open');
+      if ($('pdfStatusBox')) $('pdfStatusBox').style.display = 'none';
+      abrirConstructorPostPdf(rutina);
+    } catch (err) {
+      if ($('pdfStatusText')) $('pdfStatusText').textContent = 'Error: ' + err.message;
+    }
+  }
+
+  function abrirConstructorPostPdf(rutina) {
+    if (pdfDestinoClienteId) {
+      var cl = clientesCache.filter(function(c) { return c.id === pdfDestinoClienteId; })[0];
+      builderContext = { modo: 'client_assign', clientId: pdfDestinoClienteId, assignmentId: null };
+      pdfDestinoClienteId = null;
+      abrirConstructorRutina(rutina, 'Se guardará en biblioteca y se asignará a ' + (cl ? (cl.displayName || cl.username) : 'este cliente'));
+    } else {
+      builderContext = { modo: 'master', clientId: null, assignmentId: null };
+      abrirConstructorRutina(rutina, 'Revisa los días, ejercicios y vídeos detectados antes de guardar');
+    }
+    mostrarToast('Rutina procesada: revisa las coincidencias y guarda');
+  }
+
+  // ===========================================================================
+  // HISTORIAL DE SESIONES DE CLIENTE
+  // ===========================================================================
+  async function abrirModalHistorialCliente(clientId) {
+    var cl = clientesCache.filter(function(c) { return c.id === clientId; })[0];
+    if ($('clientHistoryNameTitle')) $('clientHistoryNameTitle').textContent = cl ? (cl.displayName || cl.username) : clientId;
+    var body = $('clientHistoryBody');
+    if (body) body.innerHTML = '<p class="helper-text">Cargando sesiones...</p>';
+    if ($('clientHistoryModal')) $('clientHistoryModal').classList.add('open');
+
+    try {
+      var sesiones = await AdminCloud().listarLogsCliente(clientId);
+      if (!sesiones || sesiones.length === 0) {
+        historialClienteWaTexto = '';
+        body.innerHTML = '<p class="helper-text" style="text-align:center; padding:18px;">Este cliente todavía no ha registrado entrenamientos.</p>';
+        return;
+      }
+
+      var html = '';
+      var lineas = ['RESUMEN ' + ((cl ? cl.displayName : clientId) || '').toUpperCase() + ' · CGM PERFORMANCE', ''];
+      for (var i = 0; i < sesiones.length; i++) {
+        var s = sesiones[i];
+        var fStr = formatearFechaCorta(s.date);
+        lineas.push((s.dayTitle || s.routineTitle || 'Sesión') + ' (' + fStr + ') · ' + (s.volumeKg || 0) + ' kg' + (s.effort ? ' · ' + s.effort : ''));
+        html += '<div class="history-item-card">';
+        html += '  <div class="history-item-top"><strong>' + escaparHTML(s.dayTitle || s.routineTitle || 'Sesión') + '</strong><span style="font-size:11px; color:var(--text-dim);">' + escaparHTML(fStr) + '</span></div>';
+        html += '  <div style="font-size:11px; color:var(--accent-light); margin-bottom:4px;">' + (s.durationMinutes || 0) + ' min · ' + (s.completedSets || 0) + ' series · ' + (s.volumeKg || 0) + ' kg' + (s.effort ? ' · ' + escaparHTML(s.effort) : '') + '</div>';
+        var exs = s.exercises || [];
+        for (var e = 0; e < exs.length; e++) {
+          var hechas = (exs[e].series || []).filter(function(sr) { return sr.completada; });
+          if (hechas.length === 0) continue;
+          var lineTxt = exs[e].nombre + ': ' + hechas.map(function(sr) { return (sr.peso || '0') + 'kg×' + (sr.repeticiones || '-'); }).join(', ');
+          lineas.push('• ' + lineTxt);
+          html += '<div style="font-size:11px; color:var(--text-muted);">• ' + escaparHTML(lineTxt) + '</div>';
+        }
+        lineas.push('');
+        html += '</div>';
+      }
+      historialClienteWaTexto = lineas.join('\n');
+      body.innerHTML = html;
+    } catch (err) {
+      body.innerHTML = '<p class="helper-text" style="color:#f87171;">Error leyendo sesiones: ' + escaparHTML(traducirErrorFirebase(err)) + '</p>';
+    }
+  }
+
+  // ===========================================================================
+  // PLANTILLAS Y EJERCICIOS CUSTOM
+  // ===========================================================================
+  function abrirModalPlantillasAdmin() {
+    var cont = $('templatesListContainer');
+    var tpls = (DB && DB.plantillas) || [];
+    var html = '';
+    for (var i = 0; i < tpls.length; i++) {
+      var t = tpls[i];
+      html += '<div class="routine-item-card" style="margin-bottom:10px;">';
+      html += '  <div class="routine-card-title">' + escaparHTML(t.nombre) + '</div>';
+      html += '  <div class="routine-card-meta" style="margin:4px 0 8px;">' + escaparHTML(t.nivel || '') + ' · ' + escaparHTML(t.descripcion || '') + '</div>';
+      html += '  <button type="button" class="btn-primary-sm btn-use-tpl" data-idx="' + i + '">Editar / Guardar como Rutina</button>';
+      html += '</div>';
+    }
+    cont.innerHTML = html;
+    cont.querySelectorAll('.btn-use-tpl').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        var tpl = JSON.parse(JSON.stringify(tpls[parseInt(btn.dataset.idx, 10)]));
+        if ($('templatesModal')) $('templatesModal').classList.remove('open');
+        builderContext = { modo: 'master', clientId: null, assignmentId: null };
+        abrirConstructorRutina({ id: null, titulo: tpl.nombre, descripcion: tpl.descripcion, dias: tpl.dias }, null);
+      });
+    });
+    if ($('templatesModal')) $('templatesModal').classList.add('open');
+  }
+
+  function extraerIdsVideo(url) {
+    var res = { driveUrl: '', driveId: '', youtubeId: '' };
+    var u = String(url || '').trim();
+    if (!u) return res;
+    if (u.indexOf('drive.google.com') !== -1) {
+      res.driveUrl = u;
+      var m1 = u.match(/\/d\/([a-zA-Z0-9_-]+)/);
+      var m2 = u.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+      res.driveId = m1 ? m1[1] : (m2 ? m2[1] : '');
+    } else if (u.indexOf('youtu.be/') !== -1 || u.indexOf('youtube.com/') !== -1) {
+      var my1 = u.match(/youtu\.be\/([a-zA-Z0-9_-]{6,})/);
+      var my2 = u.match(/[?&]v=([a-zA-Z0-9_-]{6,})/);
+      var my3 = u.match(/\/shorts\/([a-zA-Z0-9_-]{6,})/);
+      res.youtubeId = my1 ? my1[1] : (my2 ? my2[1] : (my3 ? my3[1] : ''));
+    }
+    return res;
+  }
+
+  // ===========================================================================
+  // EVENTOS Y ARRANQUE
+  // ===========================================================================
+  function registrarEventosAdmin() {
+    // Login entrenador
+    escuchar($('adminLoginForm'), 'submit', async function(e) {
+      e.preventDefault();
+      var email = ($('adminLoginEmailInput') && $('adminLoginEmailInput').value || '').trim();
+      var pass = ($('adminLoginPasswordInput') && $('adminLoginPasswordInput').value) || '';
+      var errBox = $('adminLoginErrorBox');
+      var btn = $('btnAdminLoginSubmit');
+      if (errBox) errBox.style.display = 'none';
+      if (btn) { btn.disabled = true; btn.textContent = 'Entrando...'; }
+      try {
+        await AdminCloud().loginEntrenador(email, pass);
+      } catch (err) {
+        if (errBox) {
+          errBox.style.display = 'block';
+          errBox.textContent = traducirErrorFirebase(err);
+        }
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Entrar al Panel Admin'; }
+      }
+    });
+
+    escuchar($('btnCopyAdminUid'), 'click', function() {
+      var txt = $('adminUnauthorizedUid') ? $('adminUnauthorizedUid').textContent : '';
+      if (txt && navigator.clipboard) {
+        navigator.clipboard.writeText(txt).then(function() { mostrarToast('UID copiado'); });
+      }
+    });
+    escuchar($('btnAdminRetryAuth'), 'click', function() { global.location.reload(); });
+    escuchar($('btnAdminForceSignout'), 'click', function() { AdminCloud().cerrarSesion(); });
+    escuchar($('btnAdminLogout'), 'click', function() { AdminCloud().cerrarSesion(); });
+    escuchar($('btnAdminRefreshAll'), 'click', cargarTodosLosDatosAdmin);
+
+    // Navegación pestañas admin
+    document.querySelectorAll('.admin-nav-btn').forEach(function(btn) {
+      btn.addEventListener('click', function() { cambiarPestanaAdmin(btn.dataset.adminTab); });
+    });
+
+    // Filtros clientes
+    escuchar($('adminClientsSearch'), 'input', renderizarDashboardClientes);
+    escuchar($('adminClientsStatusFilter'), 'change', renderizarDashboardClientes);
+
+    // Nuevo cliente
+    escuchar($('btnOpenNewClientModal'), 'click', function() {
+      rellenarSelectorRutinaInicial();
+      if ($('newClientNameInput')) $('newClientNameInput').value = '';
+      if ($('newClientUsernameInput')) {
+        $('newClientUsernameInput').value = '';
+        $('newClientUsernameInput').dataset.editadoManual = '0';
+      }
+      if ($('newClientPasswordInput')) $('newClientPasswordInput').value = generarClaveLegible();
+      if ($('newClientNotesInput')) $('newClientNotesInput').value = '';
+      if ($('newClientErrorBox')) $('newClientErrorBox').style.display = 'none';
+      if ($('newClientModal')) $('newClientModal').classList.add('open');
+    });
+    escuchar($('newClientNameInput'), 'input', function(e) {
+      var uInp = $('newClientUsernameInput');
+      if (uInp && uInp.dataset.editadoManual !== '1') {
+        uInp.value = sugerirUsernameDesdeNombre(e.target.value);
+      }
+    });
+    escuchar($('newClientUsernameInput'), 'input', function(e) {
+      e.target.dataset.editadoManual = '1';
+    });
+    escuchar($('btnGenClientPass'), 'click', function() {
+      if ($('newClientPasswordInput')) $('newClientPasswordInput').value = generarClaveLegible();
+    });
+    escuchar($('closeNewClientBtn'), 'click', function() { $('newClientModal').classList.remove('open'); });
+    escuchar($('btnCancelNewClient'), 'click', function() { $('newClientModal').classList.remove('open'); });
+    escuchar($('btnSubmitNewClient'), 'click', manejarCrearCliente);
+
+    // Credenciales WhatsApp modal
+    escuchar($('closeCredModalBtn'), 'click', function() { $('clientCredentialsModal').classList.remove('open'); });
+    escuchar($('btnDoneCredModal'), 'click', function() { $('clientCredentialsModal').classList.remove('open'); });
+    escuchar($('btnCopyCredText'), 'click', function() {
+      var t = $('credShareTextarea') ? $('credShareTextarea').value : '';
+      if (t && navigator.clipboard) navigator.clipboard.writeText(t).then(function() { mostrarToast('Credenciales copiadas'); });
+    });
+
+    // Editar cliente
+    escuchar($('closeEditClientBtn'), 'click', function() { $('editClientModal').classList.remove('open'); });
+    escuchar($('btnCancelEditClient'), 'click', function() { $('editClientModal').classList.remove('open'); });
+    escuchar($('btnSaveEditClient'), 'click', async function() {
+      if (!clienteEditandoId) return;
+      try {
+        await AdminCloud().actualizarDatosCliente(clienteEditandoId, {
+          displayName: $('editClientNameInput').value,
+          notes: $('editClientNotesInput').value,
+          trainerWhatsapp: $('editClientWaInput').value
+        });
+        $('editClientModal').classList.remove('open');
+        mostrarToast('Datos del cliente guardados');
+        await cargarTodosLosDatosAdmin();
+      } catch (err) {
+        global.alert('Error: ' + traducirErrorFirebase(err));
+      }
+    });
+
+    // Restablecer contraseña
+    escuchar($('closeResetPassBtn'), 'click', function() { $('resetPasswordModal').classList.remove('open'); });
+    escuchar($('btnCancelResetPass'), 'click', function() { $('resetPasswordModal').classList.remove('open'); });
+    escuchar($('btnGenResetPass'), 'click', function() {
+      if ($('resetPassNewInput')) $('resetPassNewInput').value = generarClaveLegible();
+    });
+    escuchar($('btnSubmitResetPass'), 'click', async function() {
+      if (!clienteResetPassId) return;
+      var nuevaPass = ($('resetPassNewInput') && $('resetPassNewInput').value || '').trim();
+      var errBox = $('resetPassErrorBox');
+      if (errBox) errBox.style.display = 'none';
+      try {
+        await AdminCloud().restablecerContrasenaCliente(clienteResetPassId, nuevaPass);
+        var cl = clientesCache.filter(function(c) { return c.id === clienteResetPassId; })[0];
+        var asig = obtenerAsignacionActivaCliente(clienteResetPassId);
+        $('resetPasswordModal').classList.remove('open');
+        mostrarToast('Contraseña actualizada sin cerrar tu sesión');
+        if (cl) abrirModalCredenciales(cl.displayName, cl.username, nuevaPass, asig ? asig.titulo : '');
+      } catch (err) {
+        if (errBox) {
+          errBox.style.display = 'block';
+          errBox.textContent = traducirErrorFirebase(err);
+        }
+      }
+    });
+
+    // Asignar rutina
+    escuchar($('closeAssignRoutineBtn'), 'click', function() { $('assignRoutineModal').classList.remove('open'); });
+    escuchar($('btnAssignFromPdf'), 'click', function() {
+      pdfDestinoClienteId = clienteAsignandoId;
+      $('assignRoutineModal').classList.remove('open');
+      if ($('pdfStatusBox')) $('pdfStatusBox').style.display = 'none';
+      if ($('pdfUploadModal')) $('pdfUploadModal').classList.add('open');
+    });
+    escuchar($('btnAssignNewBlank'), 'click', function() {
+      var cid = clienteAsignandoId;
+      var cl = clientesCache.filter(function(c) { return c.id === cid; })[0];
+      $('assignRoutineModal').classList.remove('open');
+      builderContext = { modo: 'client_assign', clientId: cid, assignmentId: null };
+      abrirConstructorRutina(null, 'Nueva rutina para ' + (cl ? (cl.displayName || cl.username) : cid));
+    });
+
+    // Biblioteca de rutinas y constructor
+    escuchar($('btnAdminNewRoutine'), 'click', function() {
+      builderContext = { modo: 'master', clientId: null, assignmentId: null };
+      abrirConstructorRutina(null, null);
+    });
+    escuchar($('btnAdminOpenTemplates'), 'click', abrirModalPlantillasAdmin);
+    escuchar($('closeTemplatesBtn'), 'click', function() { $('templatesModal').classList.remove('open'); });
+
+    escuchar($('btnAdminImportPdf'), 'click', function() {
+      pdfDestinoClienteId = null;
+      if ($('pdfStatusBox')) $('pdfStatusBox').style.display = 'none';
+      if ($('pdfFileInput')) $('pdfFileInput').value = '';
+      if ($('pdfUploadModal')) $('pdfUploadModal').classList.add('open');
+    });
+    escuchar($('closePdfUploadBtn'), 'click', function() { $('pdfUploadModal').classList.remove('open'); });
+    escuchar($('pdfDropZone'), 'click', function() { if ($('pdfFileInput')) $('pdfFileInput').click(); });
+    escuchar($('pdfFileInput'), 'change', function(e) {
+      if (e.target.files && e.target.files[0]) procesarArchivoPDFAdmin(e.target.files[0]);
+    });
+    if ($('pdfDropZone')) {
+      $('pdfDropZone').addEventListener('dragover', function(e) { e.preventDefault(); $('pdfDropZone').classList.add('dragover'); });
+      $('pdfDropZone').addEventListener('dragleave', function() { $('pdfDropZone').classList.remove('dragover'); });
+      $('pdfDropZone').addEventListener('drop', function(e) {
+        e.preventDefault();
+        $('pdfDropZone').classList.remove('dragover');
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) procesarArchivoPDFAdmin(e.dataTransfer.files[0]);
+      });
+    }
+    escuchar($('btnParsePastedRoutine'), 'click', function() {
+      var txt = ($('pasteRoutineTextarea') && $('pasteRoutineTextarea').value || '').trim();
+      if (!txt) return global.alert('Pega primero el texto de la rutina.');
+      try {
+        var rutina = PdfParser.parsearTexto(txt, 'Rutina importada');
+        $('pdfUploadModal').classList.remove('open');
+        abrirConstructorPostPdf(rutina);
+      } catch (err) {
+        if ($('pdfStatusBox')) $('pdfStatusBox').style.display = 'block';
+        if ($('pdfStatusText')) $('pdfStatusText').textContent = 'Error: ' + err.message;
+      }
+    });
+
+    // Importar JSON rutina maestra
+    escuchar($('btnAdminImportJsonRoutine'), 'click', function() { $('adminImportRoutineJsonInput').click(); });
+    escuchar($('adminImportRoutineJsonInput'), 'change', async function(e) {
+      var f = e.target.files && e.target.files[0];
+      if (!f) return;
+      try {
+        var txt = await f.text();
+        var obj = JSON.parse(txt);
+        if (!obj || !Array.isArray(obj.dias)) throw new Error('El JSON no tiene estructura de rutina válida.');
+        obj.id = 'rut_' + Date.now().toString(36);
+        obj.createdAt = new Date().toISOString();
+        await AdminCloud().guardarRutinaMaestra(obj);
+        mostrarToast('Rutina JSON importada a la biblioteca');
+        await cargarTodosLosDatosAdmin();
+      } catch (err) {
+        global.alert('Error importando JSON: ' + err.message);
+      }
+      e.target.value = '';
+    });
+
+    // Constructor guardar / añadir día / cerrar
+    escuchar($('closeBuilderModalBtn'), 'click', cerrarConstructorRutina);
+    escuchar($('btnCancelBuilder'), 'click', cerrarConstructorRutina);
+    escuchar($('btnSaveBuilder'), 'click', guardarRutinaDesdeConstructor);
+    escuchar($('btnSaveBuilderTop'), 'click', guardarRutinaDesdeConstructor);
+    escuchar($('btnBuilderAddDay'), 'click', function() {
+      if (!rutinaEnConstruccion) return;
+      var n = rutinaEnConstruccion.dias.length + 1;
+      rutinaEnConstruccion.dias.push({ id: 'D' + n, numero: n, titulo: 'DÍA ' + n, nombre: 'Día ' + n, ejercicios: [] });
+      renderizarDiasConstructor();
+    });
+
+    // Picker de ejercicios
+    escuchar($('closeExercisePickerBtn'), 'click', function() { $('exercisePickerModal').classList.remove('open'); });
+    escuchar($('btnPickerCloseFooter'), 'click', function() { $('exercisePickerModal').classList.remove('open'); });
+    escuchar($('pickerSearchInput'), 'input', renderizarResultadosPicker);
+    escuchar($('pickerGroupSelect'), 'change', renderizarResultadosPicker);
+    escuchar($('btnPickerCustomNoVideo'), 'click', function() {
+      if (!rutinaEnConstruccion || destinoPicker.modo !== 'builder-swap') return;
+      var dia = rutinaEnConstruccion.dias[destinoPicker.dayIdx];
+      var ex = dia ? dia.ejercicios[destinoPicker.exIdx] : null;
+      if (ex) {
+        ex.dbId = null;
+        renderizarDiasConstructor();
+        mostrarToast('Marcado como ejercicio personalizado sin vídeo');
+      }
+      $('exercisePickerModal').classList.remove('open');
+    });
+    escuchar($('btnPickerCreateCustom'), 'click', function() {
+      if ($('customExNameInput')) $('customExNameInput').value = ($('pickerSearchInput') && $('pickerSearchInput').value) || '';
+      if ($('customExVideoInput')) $('customExVideoInput').value = '';
+      if ($('customExerciseModal')) $('customExerciseModal').classList.add('open');
+    });
+
+    // Catálogo & crear ejercicio nuevo en Firestore
+    escuchar($('adminCatalogSearch'), 'input', renderizarCatalogoAdmin);
+    escuchar($('adminCatalogGroup'), 'change', renderizarCatalogoAdmin);
+    escuchar($('btnAdminOpenNewExercise'), 'click', function() {
+      if ($('customExNameInput')) $('customExNameInput').value = '';
+      if ($('customExVideoInput')) $('customExVideoInput').value = '';
+      if ($('customExerciseModal')) $('customExerciseModal').classList.add('open');
+    });
+    escuchar($('closeCustomExerciseBtn'), 'click', function() { $('customExerciseModal').classList.remove('open'); });
+    escuchar($('btnCancelCustomEx'), 'click', function() { $('customExerciseModal').classList.remove('open'); });
+    escuchar($('btnSaveCustomEx'), 'click', async function() {
+      var nombre = ($('customExNameInput') && $('customExNameInput').value || '').trim();
+      var grupo = ($('customExGroupSelect') && $('customExGroupSelect').value) || 'Pecho';
+      var videoUrl = ($('customExVideoInput') && $('customExVideoInput').value || '').trim();
+      if (!nombre) return global.alert('Escribe el nombre del ejercicio.');
+      var idsVid = extraerIdsVideo(videoUrl);
+      try {
+        var guardado = await AdminCloud().guardarEjercicioNube({
+          id: 'ex_custom_' + Date.now().toString(36),
+          nombre: nombre,
+          grupo: grupo,
+          driveUrl: idsVid.driveUrl,
+          driveId: idsVid.driveId,
+          youtubeId: idsVid.youtubeId,
+          notas: ''
+        });
+        ejerciciosNubeCache.unshift(guardado);
+        global.CGM_CUSTOM_EXERCISES = ejerciciosNubeCache;
+        $('customExerciseModal').classList.remove('open');
+        mostrarToast('Ejercicio guardado en Firebase');
+        renderizarCatalogoAdmin();
+        if ($('exercisePickerModal') && $('exercisePickerModal').classList.contains('open')) {
+          renderizarResultadosPicker();
+        }
+      } catch (err) {
+        global.alert('Error guardando ejercicio: ' + traducirErrorFirebase(err));
+      }
+    });
+
+    // Ajustes WhatsApp
+    escuchar($('btnSaveAdminWa'), 'click', function() {
+      var tel = ($('adminTrainerWaInput') && $('adminTrainerWaInput').value || '').replace(/[^0-9]/g, '');
+      guardarWaAdmin(tel);
+      if ($('adminTrainerWaInput')) $('adminTrainerWaInput').value = tel;
+      mostrarToast(tel ? 'WhatsApp guardado: +' + tel : 'WhatsApp borrado');
+    });
+
+    // Historial cliente
+    escuchar($('closeClientHistoryBtn'), 'click', function() { $('clientHistoryModal').classList.remove('open'); });
+    escuchar($('btnCopyClientHistoryWa'), 'click', function() {
+      if (!historialClienteWaTexto) return mostrarToast('No hay sesiones para copiar');
+      navigator.clipboard.writeText(historialClienteWaTexto).then(function() {
+        mostrarToast('Resumen copiado para WhatsApp');
+      }).catch(function() {
+        global.prompt('Copia este resumen:', historialClienteWaTexto);
+      });
+    });
+  }
+
+  async function iniciarAdminApp() {
+    registrarEventosAdmin();
+    var c = await esperarAdminCloud();
+    if (!c) {
+      if ($('adminLoginErrorBox')) {
+        $('adminLoginErrorBox').style.display = 'block';
+        $('adminLoginErrorBox').textContent = 'No se pudo cargar el módulo Firebase Admin. Comprueba tu conexión.';
+      }
+      return;
+    }
+    c.alCambiarEstado(actualizarVistaPorEstadoAdmin);
+    actualizarVistaPorEstadoAdmin(c.obtenerEstado());
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', iniciarAdminApp);
+  } else {
+    iniciarAdminApp();
+  }
+})(window);

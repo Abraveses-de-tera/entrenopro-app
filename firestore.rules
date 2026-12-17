@@ -5,44 +5,98 @@ rules_version = '2';
 // ===============================================================
 //
 // This security rules file assumes the following Cloud Firestore
-// (Standard Edition) data structures for CGM Performance:
+// (Standard Edition) normalized RBAC data structures for cgmapp-1900b:
 //
 // Collection: admins
 // Document ID: {uid} (Firebase Auth UID of authorized trainer)
 // Fields:
-//   - activo: bool (optional; empty doc {} or { activo: true } grants admin)
+//   - activo: bool (optional; defaults to true when doc exists)
 //
-// Collection: clientes
-// Document ID: {clienteId} (unguessable random ID, 16..128 chars)
+// Collection: user_lookup
+// Document ID: {username} (normalized lowercase username, 3..40 chars)
+// Fields (no PII - public get only for internal login email resolution):
+//   - authEmail: string (required, 5..120 chars, valid email)
+//   - clientId: string (required, 3..40 chars)
+//   - active: bool (required)
+//   - updatedAt: string | timestamp (required)
+//
+// Collection: auth_links
+// Document ID: {authUid} (Firebase Auth UID of client, 1..128 chars)
+// Fields (authoritative Auth UID -> clientId binding, Admin-managed):
+//   - clientId: string (required, 3..40 chars)
+//   - active: bool (required)
+//   - updatedAt: string | timestamp (required)
+//
+// Collection: profiles
+// Document ID: {clientId} (normalized username, 3..40 chars)
 // Fields:
-//   - nombre: string (required, 1..80 chars) - immutable for clients
-//   - nota: string (optional, 0..300 chars) - immutable for clients
-//   - accessKey: string (required, 16..64 chars) - secret claim token, immutable for clients
-//   - ownerUid: string | null (required, 1..128 chars when string) - null until claimed by client Auth UID
-//   - rutina: map (required, contains titulo, dias, optional descripcion/id/nombre/nivel) - immutable for clients
-//   - totalEntrenos: int (required, 0..100000)
-//   - ultimaActividad: string | null (optional, <= 64 chars)
-//   - ultimoEsfuerzo: string | null (optional, <= 64 chars)
-//   - resumenUltimaSesion: map | null (optional, bounded summary map)
-//   - fechaCreacion: string | timestamp (required, immutable on update)
-//   - fechaActualizacion: string | timestamp (required)
+//   - id: string (required, 3..40 chars, == clientId)
+//   - username: string (required, 3..40 chars)
+//   - displayName: string (required, 1..80 chars)
+//   - role: string (required, == 'client')
+//   - active: bool (required)
+//   - authUid: string (required, 1..128 chars)
+//   - authEmail: string (required, 5..120 chars, valid email)
+//   - notes: string | null (optional, <= 400 chars)
+//   - trainerWhatsapp: string | null (optional, <= 24 chars)
+//   - createdAt: string | timestamp (required, immutable on update)
+//   - updatedAt: string | timestamp (required)
 //
-// Subcollection: clientes/{clienteId}/sesiones
-// Document ID: {sesionId}
+// Collection: exercises
+// Document ID: {exerciseId} (1..80 chars)
 // Fields:
 //   - id: string (required, 1..80 chars, immutable on update)
-//   - fecha: string | timestamp (required, 8..64 chars if string)
-//   - diaTitulo: string (required, 1..120 chars)
-//   - rutinaId: string | null (optional, <= 80 chars)
-//   - rutinaTitulo: string | null (optional, <= 120 chars)
-//   - volumenKg: number (required, 0..1000000)
-//   - seriesCompletadas: int (required, 0..1000)
-//   - duracionMinutos: number (required, 0..1440)
-//   - esfuerzo: string | null (optional, <= 64 chars)
-//   - prs: list (optional, <= 50 items)
-//   - ejercicios: list (required, <= 40 items)
-//   - fechaCreacion: string | timestamp (optional)
-//   - fechaActualizacion: string | timestamp (optional)
+//   - nombre: string (required, 1..120 chars)
+//   - grupo: string (required, 1..80 chars)
+//   - driveUrl: string | null (optional, <= 400 chars, valid http(s) URL or '')
+//   - driveId: string | null (optional, <= 120 chars)
+//   - youtubeId: string | null (optional, <= 64 chars)
+//   - notas: string | null (optional, <= 400 chars)
+//   - createdAt: string | timestamp (required, immutable on update)
+//   - updatedAt: string | timestamp (required)
+//
+// Collection: routines
+// Document ID: {routineId} (1..80 chars)
+// Fields (Admin-only master templates):
+//   - id: string (required, 1..80 chars, immutable on update)
+//   - titulo: string (required, 1..120 chars)
+//   - descripcion: string | null (optional, <= 1000 chars)
+//   - dias: list (required, <= 14 map items)
+//   - createdAt: string | timestamp (required, immutable on update)
+//   - updatedAt: string | timestamp (required)
+//
+// Collection: client_routines
+// Document ID: {assignmentId} (1..80 chars)
+// Fields (Client-assigned routines, read-only for active owning client):
+//   - id: string (required, 1..80 chars, immutable on update)
+//   - clientId: string (required, 3..40 chars, immutable on update)
+//   - routineId: string | null (optional, <= 80 chars)
+//   - titulo: string (required, 1..120 chars)
+//   - descripcion: string | null (optional, <= 1000 chars)
+//   - dias: list (required, <= 14 map items)
+//   - status: string (required, 'active' or 'archived')
+//   - notes: string | null (optional, <= 500 chars)
+//   - trainerWhatsapp: string | null (optional, <= 24 chars)
+//   - assignedAt: string | timestamp (required, immutable on update)
+//   - updatedAt: string | timestamp (required)
+//
+// Collection: workout_logs
+// Document ID: {logId} (1..80 chars)
+// Fields (Completed client workouts):
+//   - id: string (required, 1..80 chars, immutable on update)
+//   - clientId: string (required, 3..40 chars, immutable on client update)
+//   - routineId: string | null (optional, <= 80 chars)
+//   - routineTitle: string | null (optional, <= 120 chars)
+//   - dayTitle: string (required, 1..120 chars)
+//   - date: string | timestamp (required)
+//   - durationMinutes: number (required, 0..1440)
+//   - volumeKg: number (required, 0..1000000)
+//   - completedSets: int (required, 0..1000)
+//   - effort: string | null (optional, <= 64 chars)
+//   - prs: list | null (optional, <= 50 items)
+//   - exercises: list (required, <= 40 map items)
+//   - createdAt: string | timestamp (required, immutable on update)
+//   - updatedAt: string | timestamp (required)
 //
 // ===============================================================
 
@@ -53,12 +107,17 @@ service cloud.firestore {
     // Helper Functions
     // ===============================================================
 
-    // Check if the user is authenticated (including Anonymous Auth for clients)
+    // Check if the user is authenticated
     function isAuthenticated() {
       return request.auth != null;
     }
 
-    // Check if the authenticated user is the primary trainer UID or an authorized trainer in admins/{uid}
+    // Check if the authenticated user's UID matches the path UID
+    function isOwner(uid) {
+      return isAuthenticated() && request.auth.uid == uid;
+    }
+
+    // Check if the authenticated user is the primary trainer UID or an active trainer in admins/{uid}
     function isAdmin() {
       return isAuthenticated() && (
         request.auth.uid == 'W3XiZZZsR1gA0cXxwaXOfuFrFox2' ||
@@ -69,152 +128,240 @@ service cloud.firestore {
       );
     }
 
-    // Check if user owns the resource (for user-owned documents)
-    function isOwner(userId) {
-      return isAuthenticated() && request.auth.uid == userId;
+    // Check if the authenticated user has an active client auth_link
+    function isActiveClient() {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/auth_links/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/auth_links/$(request.auth.uid)).data.active == true;
     }
 
-    // Validate optional nullable string length on a given data map
+    // Check if the authenticated user is the active linked client for clientId
+    function isActiveClientOf(clientId) {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/auth_links/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/auth_links/$(request.auth.uid)).data.active == true &&
+        get(/databases/$(database)/documents/auth_links/$(request.auth.uid)).data.clientId == clientId;
+    }
+
+    // Validate normalized clientId / username (3..40 chars)
+    function isValidClientId(clientId) {
+      return clientId is string &&
+        clientId.size() >= 3 &&
+        clientId.size() <= 40;
+    }
+
+    // Validate standard document ID (1..80 chars)
+    function isValidDocId(docId) {
+      return docId is string &&
+        docId.size() >= 1 &&
+        docId.size() <= 80;
+    }
+
+    // Validate Firebase Auth UID length (1..128 chars)
+    function isValidUid(uid) {
+      return uid is string &&
+        uid.size() >= 1 &&
+        uid.size() <= 128;
+    }
+
+    // Validate Firestore timestamp or bounded ISO/date string
+    function isValidDateOrTimestamp(val) {
+      return val is timestamp ||
+        (val is string && val.size() >= 8 && val.size() <= 64);
+    }
+
+    // Validate email format (supports internal domains like .local)
+    function isValidEmail(email) {
+      return email is string &&
+        email.matches('^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$');
+    }
+
+    // Validate optional nullable string length on a given map
     function isValidOptionalNullableString(data, field, maxLen) {
       return !(field in data) ||
         data[field] == null ||
         (data[field] is string && data[field].size() <= maxLen);
     }
 
-    // Validate timestamp or bounded ISO/date string
-    function isValidDateOrTimestamp(val) {
-      return val is timestamp ||
-        (val is string && val.size() >= 8 && val.size() <= 64);
+    // Validate optional nullable URL (empty string, null, or http(s) URL)
+    function isValidOptionalNullableUrl(data, field, maxLen) {
+      return !(field in data) ||
+        data[field] == null ||
+        data[field] == '' ||
+        (
+          data[field] is string &&
+          data[field].size() <= maxLen &&
+          (data[field].matches('^https://.*') || data[field].matches('^http://.*'))
+        );
     }
 
-    // Validate non-sequential, high-entropy client document ID
-    function isValidClienteId(clienteId) {
-      return clienteId is string &&
-        clienteId.size() >= 16 &&
-        clienteId.size() <= 128;
-    }
-
-    // Verify parent clientes/{clienteId} exists
-    function parentClienteExists(clienteId) {
-      return exists(/databases/$(database)/documents/clientes/$(clienteId));
-    }
-
-    // Check if the authenticated user owns the parent cliente document
-    function isClienteOwner(clienteId) {
-      return isAuthenticated() &&
-        parentClienteExists(clienteId) &&
-        get(/databases/$(database)/documents/clientes/$(clienteId)).data.ownerUid == request.auth.uid;
+    // Validate routine days list (<= 14 day maps)
+    function isValidDaysList(dias) {
+      return dias is list &&
+        dias.size() <= 14 &&
+        (dias.size() == 0 || (dias[0] is map && dias[0].keys().size() <= 15));
     }
 
     // ===============================================================
-    // Domain Validators (Used in BOTH create and update)
+    // Domain Validators (Called in BOTH create and update)
     // ===============================================================
 
-    function isValidRutina(rutina) {
-      return rutina is map &&
-        rutina.keys().size() <= 15 &&
-        rutina.keys().hasAll(['titulo', 'dias']) &&
-        rutina.titulo is string &&
-        rutina.titulo.size() >= 1 &&
-        rutina.titulo.size() <= 120 &&
-        (!('descripcion' in rutina) || rutina.descripcion == null || (rutina.descripcion is string && rutina.descripcion.size() <= 1000)) &&
-        (!('id' in rutina) || (rutina.id is string && rutina.id.size() <= 80)) &&
-        (!('nombre' in rutina) || (rutina.nombre is string && rutina.nombre.size() <= 120)) &&
-        (!('nivel' in rutina) || (rutina.nivel is string && rutina.nivel.size() <= 120)) &&
-        rutina.dias is list &&
-        rutina.dias.size() <= 14;
+    function isValidUserLookup(data) {
+      return data.keys().hasOnly(['authEmail', 'clientId', 'active', 'updatedAt']) &&
+        data.keys().hasAll(['authEmail', 'clientId', 'active', 'updatedAt']) &&
+        data.authEmail is string &&
+        data.authEmail.size() >= 5 &&
+        data.authEmail.size() <= 120 &&
+        isValidEmail(data.authEmail) &&
+        isValidClientId(data.clientId) &&
+        data.active is bool &&
+        isValidDateOrTimestamp(data.updatedAt);
     }
 
-    function isValidResumenUltimaSesion(resumen) {
-      return resumen == null || (
-        resumen is map &&
-        resumen.keys().hasOnly([
-          'id', 'fecha', 'diaTitulo', 'rutinaTitulo',
-          'volumenKg', 'seriesCompletadas', 'duracionMinutos',
-          'esfuerzo', 'prs', 'ejerciciosCompletados'
-        ]) &&
-        isValidOptionalNullableString(resumen, 'id', 80) &&
-        (!('fecha' in resumen) || resumen.fecha == null || isValidDateOrTimestamp(resumen.fecha)) &&
-        isValidOptionalNullableString(resumen, 'diaTitulo', 120) &&
-        isValidOptionalNullableString(resumen, 'rutinaTitulo', 120) &&
-        (!('volumenKg' in resumen) || (resumen.volumenKg is number && resumen.volumenKg >= 0 && resumen.volumenKg <= 1000000)) &&
-        (!('seriesCompletadas' in resumen) || (resumen.seriesCompletadas is int && resumen.seriesCompletadas >= 0 && resumen.seriesCompletadas <= 1000)) &&
-        (!('duracionMinutos' in resumen) || (resumen.duracionMinutos is number && resumen.duracionMinutos >= 0 && resumen.duracionMinutos <= 1440)) &&
-        isValidOptionalNullableString(resumen, 'esfuerzo', 64) &&
-        (!('prs' in resumen) || (resumen.prs is list && resumen.prs.size() <= 30)) &&
-        (!('ejerciciosCompletados' in resumen) || (resumen.ejerciciosCompletados is int && resumen.ejerciciosCompletados >= 0 && resumen.ejerciciosCompletados <= 100))
-      );
+    function isValidAuthLink(data) {
+      return data.keys().hasOnly(['clientId', 'active', 'updatedAt']) &&
+        data.keys().hasAll(['clientId', 'active', 'updatedAt']) &&
+        isValidClientId(data.clientId) &&
+        data.active is bool &&
+        isValidDateOrTimestamp(data.updatedAt);
     }
 
-    function isValidCliente(data) {
+    function isValidProfile(data, clientId) {
       return data.keys().hasOnly([
-          'nombre', 'nota', 'accessKey', 'ownerUid', 'rutina',
-          'totalEntrenos', 'ultimaActividad', 'ultimoEsfuerzo',
-          'resumenUltimaSesion', 'fechaCreacion', 'fechaActualizacion'
+          'id', 'username', 'displayName', 'role', 'active',
+          'authUid', 'authEmail', 'notes', 'trainerWhatsapp',
+          'createdAt', 'updatedAt'
         ]) &&
         data.keys().hasAll([
-          'nombre', 'accessKey', 'ownerUid', 'rutina',
-          'totalEntrenos', 'fechaCreacion', 'fechaActualizacion'
+          'id', 'username', 'displayName', 'role', 'active',
+          'authUid', 'authEmail', 'createdAt', 'updatedAt'
         ]) &&
+        isValidClientId(data.id) &&
+        data.id == clientId &&
+        isValidClientId(data.username) &&
+        data.displayName is string &&
+        data.displayName.size() >= 1 &&
+        data.displayName.size() <= 80 &&
+        data.role == 'client' &&
+        data.active is bool &&
+        isValidUid(data.authUid) &&
+        data.authEmail is string &&
+        data.authEmail.size() >= 5 &&
+        data.authEmail.size() <= 120 &&
+        isValidEmail(data.authEmail) &&
+        isValidOptionalNullableString(data, 'notes', 400) &&
+        isValidOptionalNullableString(data, 'trainerWhatsapp', 24) &&
+        isValidDateOrTimestamp(data.createdAt) &&
+        isValidDateOrTimestamp(data.updatedAt);
+    }
+
+    function isValidExercise(data) {
+      return data.keys().hasOnly([
+          'id', 'nombre', 'grupo', 'driveUrl', 'driveId',
+          'youtubeId', 'notas', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasAll([
+          'id', 'nombre', 'grupo', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidDocId(data.id) &&
         data.nombre is string &&
         data.nombre.size() >= 1 &&
-        data.nombre.size() <= 80 &&
-        (!('nota' in data) || (data.nota is string && data.nota.size() <= 300)) &&
-        data.accessKey is string &&
-        data.accessKey.size() >= 16 &&
-        data.accessKey.size() <= 64 &&
-        (data.ownerUid == null || (data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128)) &&
-        isValidRutina(data.rutina) &&
-        data.totalEntrenos is int &&
-        data.totalEntrenos >= 0 &&
-        data.totalEntrenos <= 100000 &&
-        isValidOptionalNullableString(data, 'ultimaActividad', 64) &&
-        isValidOptionalNullableString(data, 'ultimoEsfuerzo', 64) &&
-        (!('resumenUltimaSesion' in data) || isValidResumenUltimaSesion(data.resumenUltimaSesion)) &&
-        isValidDateOrTimestamp(data.fechaCreacion) &&
-        isValidDateOrTimestamp(data.fechaActualizacion);
+        data.nombre.size() <= 120 &&
+        data.grupo is string &&
+        data.grupo.size() >= 1 &&
+        data.grupo.size() <= 80 &&
+        isValidOptionalNullableUrl(data, 'driveUrl', 400) &&
+        isValidOptionalNullableString(data, 'driveId', 120) &&
+        isValidOptionalNullableString(data, 'youtubeId', 64) &&
+        isValidOptionalNullableString(data, 'notas', 400) &&
+        isValidDateOrTimestamp(data.createdAt) &&
+        isValidDateOrTimestamp(data.updatedAt);
     }
 
-    function isValidSesion(data) {
+    function isValidRoutine(data) {
       return data.keys().hasOnly([
-          'id', 'fecha', 'diaTitulo', 'rutinaId', 'rutinaTitulo',
-          'volumenKg', 'seriesCompletadas', 'duracionMinutos',
-          'esfuerzo', 'prs', 'ejercicios',
-          'fechaCreacion', 'fechaActualizacion'
+          'id', 'titulo', 'descripcion', 'dias', 'createdAt', 'updatedAt'
         ]) &&
         data.keys().hasAll([
-          'id', 'fecha', 'diaTitulo', 'volumenKg',
-          'seriesCompletadas', 'duracionMinutos', 'ejercicios'
+          'id', 'titulo', 'dias', 'createdAt', 'updatedAt'
         ]) &&
-        data.id is string &&
-        data.id.size() >= 1 &&
-        data.id.size() <= 80 &&
-        isValidDateOrTimestamp(data.fecha) &&
-        data.diaTitulo is string &&
-        data.diaTitulo.size() >= 1 &&
-        data.diaTitulo.size() <= 120 &&
-        isValidOptionalNullableString(data, 'rutinaId', 80) &&
-        isValidOptionalNullableString(data, 'rutinaTitulo', 120) &&
-        data.volumenKg is number &&
-        data.volumenKg >= 0 &&
-        data.volumenKg <= 1000000 &&
-        data.seriesCompletadas is int &&
-        data.seriesCompletadas >= 0 &&
-        data.seriesCompletadas <= 1000 &&
-        data.duracionMinutos is number &&
-        data.duracionMinutos >= 0 &&
-        data.duracionMinutos <= 1440 &&
-        isValidOptionalNullableString(data, 'esfuerzo', 64) &&
-        (!('prs' in data) || (
-          data.prs is list &&
-          data.prs.size() <= 50 &&
-          (data.prs.size() == 0 || (data.prs[0] is string && data.prs[0].size() <= 120))
-        )) &&
-        data.ejercicios is list &&
-        data.ejercicios.size() <= 40 &&
-        (data.ejercicios.size() == 0 || data.ejercicios[0] is map) &&
-        (!('fechaCreacion' in data) || isValidDateOrTimestamp(data.fechaCreacion)) &&
-        (!('fechaActualizacion' in data) || isValidDateOrTimestamp(data.fechaActualizacion));
+        isValidDocId(data.id) &&
+        data.titulo is string &&
+        data.titulo.size() >= 1 &&
+        data.titulo.size() <= 120 &&
+        isValidOptionalNullableString(data, 'descripcion', 1000) &&
+        isValidDaysList(data.dias) &&
+        isValidDateOrTimestamp(data.createdAt) &&
+        isValidDateOrTimestamp(data.updatedAt);
+    }
+
+    function isValidClientRoutine(data) {
+      return data.keys().hasOnly([
+          'id', 'clientId', 'routineId', 'titulo', 'descripcion',
+          'dias', 'status', 'notes', 'trainerWhatsapp',
+          'assignedAt', 'updatedAt'
+        ]) &&
+        data.keys().hasAll([
+          'id', 'clientId', 'titulo', 'dias', 'status',
+          'assignedAt', 'updatedAt'
+        ]) &&
+        isValidDocId(data.id) &&
+        isValidClientId(data.clientId) &&
+        isValidOptionalNullableString(data, 'routineId', 80) &&
+        data.titulo is string &&
+        data.titulo.size() >= 1 &&
+        data.titulo.size() <= 120 &&
+        isValidOptionalNullableString(data, 'descripcion', 1000) &&
+        isValidDaysList(data.dias) &&
+        data.status in ['active', 'archived'] &&
+        isValidOptionalNullableString(data, 'notes', 500) &&
+        isValidOptionalNullableString(data, 'trainerWhatsapp', 24) &&
+        isValidDateOrTimestamp(data.assignedAt) &&
+        isValidDateOrTimestamp(data.updatedAt);
+    }
+
+    function isValidWorkoutLog(data) {
+      return data.keys().hasOnly([
+          'id', 'clientId', 'routineId', 'routineTitle', 'dayTitle',
+          'date', 'durationMinutes', 'volumeKg', 'completedSets',
+          'effort', 'prs', 'exercises', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasAll([
+          'id', 'clientId', 'dayTitle', 'date', 'durationMinutes',
+          'volumeKg', 'completedSets', 'exercises', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidDocId(data.id) &&
+        isValidClientId(data.clientId) &&
+        isValidOptionalNullableString(data, 'routineId', 80) &&
+        isValidOptionalNullableString(data, 'routineTitle', 120) &&
+        data.dayTitle is string &&
+        data.dayTitle.size() >= 1 &&
+        data.dayTitle.size() <= 120 &&
+        isValidDateOrTimestamp(data.date) &&
+        data.durationMinutes is number &&
+        data.durationMinutes >= 0 &&
+        data.durationMinutes <= 1440 &&
+        data.volumeKg is number &&
+        data.volumeKg >= 0 &&
+        data.volumeKg <= 1000000 &&
+        data.completedSets is int &&
+        data.completedSets >= 0 &&
+        data.completedSets <= 1000 &&
+        isValidOptionalNullableString(data, 'effort', 64) &&
+        (
+          !('prs' in data) ||
+          data.prs == null ||
+          (
+            data.prs is list &&
+            data.prs.size() <= 50 &&
+            (data.prs.size() == 0 || (data.prs[0] is string && data.prs[0].size() <= 120))
+          )
+        ) &&
+        data.exercises is list &&
+        data.exercises.size() <= 40 &&
+        (data.exercises.size() == 0 || (data.exercises[0] is map && data.exercises[0].keys().size() <= 15)) &&
+        isValidDateOrTimestamp(data.createdAt) &&
+        isValidDateOrTimestamp(data.updatedAt);
     }
 
     // ===============================================================
@@ -224,80 +371,114 @@ service cloud.firestore {
     // 1. Authorized trainers (managed exclusively via Firebase Console / Admin SDK)
     match /admins/{uid} {
       allow get: if isOwner(uid);
-      allow list: if false;
-      allow create, update, delete: if false;
+      allow list, create, update, delete: if false;
     }
 
-    // 2. Client profiles & assigned routines
-    match /clientes/{clienteId} {
-      // Only the trainer or the already-claimed client owner can read a document.
-      // Unclaimed docs (ownerUid == null) cannot be read to prevent leaking accessKey/PII.
-      allow get: if isAdmin() ||
-        (isAuthenticated() && resource.data.ownerUid == request.auth.uid);
-
-      // Clients can never enumerate or list other clients.
+    // 2. Public username -> internal authEmail lookup (no PII, no list for non-admins)
+    match /user_lookup/{username} {
+      allow get: if true;
       allow list: if isAdmin();
-
-      // Only the trainer can create or delete clients; requires unguessable >= 16-char ID.
       allow create: if isAdmin() &&
-        isValidClienteId(clienteId) &&
-        isValidCliente(request.resource.data);
-
+        isValidClientId(username) &&
+        isValidUserLookup(request.resource.data);
+      allow update: if isAdmin() &&
+        isValidClientId(username) &&
+        isValidUserLookup(request.resource.data);
       allow delete: if isAdmin();
-
-      // Update rules:
-      // - Admin: full validated update (preserving fechaCreacion)
-      // - Client Case A (Initial device claim): ownerUid null -> request.auth.uid,
-      //   matching accessKey, modifying ONLY ownerUid & fechaActualizacion
-      // - Client Case B (Claimed owner progress sync): modifying ONLY summary fields
-      allow update: if isValidCliente(request.resource.data) && (
-        (
-          isAdmin() &&
-          request.resource.data.fechaCreacion == resource.data.fechaCreacion
-        ) ||
-        (
-          isAuthenticated() &&
-          isValidClienteId(clienteId) &&
-          resource.data.ownerUid == null &&
-          request.resource.data.ownerUid == request.auth.uid &&
-          request.resource.data.accessKey == resource.data.accessKey &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ownerUid', 'fechaActualizacion'])
-        ) ||
-        (
-          isAuthenticated() &&
-          resource.data.ownerUid == request.auth.uid &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'totalEntrenos', 'ultimaActividad', 'ultimoEsfuerzo',
-            'resumenUltimaSesion', 'fechaActualizacion'
-          ])
-        )
-      );
-
-      // 3. Completed workout sessions subcollection
-      match /sesiones/{sesionId} {
-        allow read: if isAdmin() || isClienteOwner(clienteId);
-
-        allow create: if (isAdmin() || isClienteOwner(clienteId)) &&
-          parentClienteExists(clienteId) &&
-          isValidSesion(request.resource.data);
-
-        allow update: if isValidSesion(request.resource.data) &&
-          parentClienteExists(clienteId) && (
-          (
-            isAdmin() &&
-            request.resource.data.id == resource.data.id
-          ) ||
-          (
-            isClienteOwner(clienteId) &&
-            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['esfuerzo', 'fechaActualizacion'])
-          )
-        );
-
-        allow delete: if isAdmin();
-      }
     }
 
-    // 4. Default deny for all other paths
+    // 3. Authoritative Auth UID -> clientId mapping (Admin-managed)
+    match /auth_links/{authUid} {
+      allow get: if isAdmin() || isOwner(authUid);
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidUid(authUid) &&
+        isValidAuthLink(request.resource.data);
+      allow update: if isAdmin() &&
+        isValidUid(authUid) &&
+        isValidAuthLink(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // 4. Client profiles (Admin full access; active linked client can get own profile)
+    match /profiles/{clientId} {
+      allow get: if isAdmin() || isActiveClientOf(clientId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidClientId(clientId) &&
+        isValidProfile(request.resource.data, clientId);
+      allow update: if isAdmin() &&
+        isValidClientId(clientId) &&
+        isValidProfile(request.resource.data, clientId) &&
+        request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAdmin();
+    }
+
+    // 5. Extensible exercise catalog (readable by Admin & active clients; Admin-managed)
+    match /exercises/{exerciseId} {
+      allow read: if isAdmin() || isActiveClient();
+      allow create: if isAdmin() &&
+        isValidDocId(exerciseId) &&
+        isValidExercise(request.resource.data);
+      allow update: if isAdmin() &&
+        isValidDocId(exerciseId) &&
+        isValidExercise(request.resource.data) &&
+        request.resource.data.id == resource.data.id &&
+        request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAdmin();
+    }
+
+    // 6. Master routine templates (Admin-only)
+    match /routines/{routineId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidDocId(routineId) &&
+        isValidRoutine(request.resource.data);
+      allow update: if isAdmin() &&
+        isValidDocId(routineId) &&
+        isValidRoutine(request.resource.data) &&
+        request.resource.data.id == resource.data.id &&
+        request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAdmin();
+    }
+
+    // 7. Client-assigned routines (read-only for active owning client; Admin-managed)
+    match /client_routines/{assignmentId} {
+      allow read: if isAdmin() || isActiveClientOf(resource.data.clientId);
+      allow create: if isAdmin() &&
+        isValidDocId(assignmentId) &&
+        isValidClientRoutine(request.resource.data);
+      allow update: if isAdmin() &&
+        isValidDocId(assignmentId) &&
+        isValidClientRoutine(request.resource.data) &&
+        request.resource.data.id == resource.data.id &&
+        request.resource.data.clientId == resource.data.clientId &&
+        request.resource.data.assignedAt == resource.data.assignedAt;
+      allow delete: if isAdmin();
+    }
+
+    // 8. Completed workout logs (Admin or active owning client; client updates limited to effort + updatedAt)
+    match /workout_logs/{logId} {
+      allow read: if isAdmin() || isActiveClientOf(resource.data.clientId);
+      allow create: if isValidDocId(logId) &&
+        isValidWorkoutLog(request.resource.data) &&
+        (isAdmin() || isActiveClientOf(request.resource.data.clientId));
+      allow update: if (
+          isAdmin() &&
+          isValidWorkoutLog(request.resource.data) &&
+          request.resource.data.id == resource.data.id &&
+          request.resource.data.createdAt == resource.data.createdAt
+        ) || (
+          isActiveClientOf(resource.data.clientId) &&
+          isValidWorkoutLog(request.resource.data) &&
+          request.resource.data.clientId == resource.data.clientId &&
+          request.resource.data.id == resource.data.id &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['effort', 'updatedAt'])
+        );
+      allow delete: if isAdmin() || isActiveClientOf(resource.data.clientId);
+    }
+
+    // 9. Default deny for all other paths
     match /{document=**} {
       allow read, write: if false;
     }

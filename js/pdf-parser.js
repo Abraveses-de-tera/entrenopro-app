@@ -81,8 +81,15 @@
     var normOriginal = normalizar(nombreOriginal);
 
     // 0. Comprobar sinónimos aprendidos por el entrenador en sesiones previas
-    if (global.ENTRENO_STORAGE && typeof global.ENTRENO_STORAGE.obtenerSinonimosPdf === 'function') {
-      var aprendidos = global.ENTRENO_STORAGE.obtenerSinonimosPdf();
+    var aprendidos = null;
+    if (typeof global.CGM_ADMIN_SYNONYMS === 'function') {
+      aprendidos = global.CGM_ADMIN_SYNONYMS();
+    } else if (global.CGM_ADMIN_SYNONYMS && typeof global.CGM_ADMIN_SYNONYMS === 'object') {
+      aprendidos = global.CGM_ADMIN_SYNONYMS;
+    } else if (global.ENTRENO_STORAGE && typeof global.ENTRENO_STORAGE.obtenerSinonimosPdf === 'function') {
+      aprendidos = global.ENTRENO_STORAGE.obtenerSinonimosPdf();
+    }
+    if (aprendidos) {
       var dbIdAprendido = aprendidos[normOriginal];
       if (dbIdAprendido) {
         var halladoAprendido = global.ENTRENO_DB.buscar(dbIdAprendido);
