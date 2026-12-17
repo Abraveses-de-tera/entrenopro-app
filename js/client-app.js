@@ -495,7 +495,8 @@
       var todosCompletos = ex.series.length > 0 && ex.series.every(function(s) { return s.completada; });
       var notaMaquina = (datos.notasEjercicios && datos.notasEjercicios[ex.dbId || ex.id]) || '';
       var matchVid = DB ? DB.buscar(ex.dbId || ex.id || ex.nombre) : null;
-      var tieneVideo = !!(matchVid && ((matchVid.driveId && matchVid.estado !== 'rehacer') || matchVid.youtubeId));
+      var vidInfo = global.CGM_VIDEO_UTILS ? global.CGM_VIDEO_UTILS.resolverVideoDeEjercicio(matchVid) : null;
+      var tieneVideo = !!(vidInfo ? vidInfo.tieneVideo : (matchVid && ((matchVid.driveId && matchVid.estado !== 'rehacer') || matchVid.youtubeId)));
       var tienePrevios = ex.series.some(function(s) { return s.pesoAnterior !== null; });
 
       html += '<div class="exercise-card' + (todosCompletos ? ' completed' : '') + '" data-ex-idx="' + exIdx + '">';
@@ -506,9 +507,7 @@
       html += '    </div>';
       html += '    <div class="exercise-tools-btns">';
       if (tieneVideo) {
-        html += '      <button type="button" class="btn-video-trigger" data-ex-idx="' + exIdx + '" title="Ver cómo se hace">' + SVG.play + ' Cómo se hace</button>';
-      } else {
-        html += '      <span style="font-size:10px; color:var(--text-dim); padding:6px 4px;">Sin vídeo</span>';
+        html += '      <button type="button" class="btn-video-trigger" data-ex-idx="' + exIdx + '" title="Ver vídeo demostrativo">' + SVG.play + ' Ver técnica</button>';
       }
       html += '      <button type="button" class="icon-btn btn-ex-history" data-ex-idx="' + exIdx + '" title="Ver última vez">' + SVG.history + '</button>';
       html += '      <button type="button" class="icon-btn btn-ex-plates" data-ex-idx="' + exIdx + '" title="Ver discos para la barra">' + SVG.weights + '</button>';
@@ -1186,7 +1185,8 @@
     var html = '';
     for (var k = 0; k < lista.length; k++) {
       var ex = lista[k];
-      var tieneVid = (ex.driveId && ex.estado !== 'rehacer') || ex.youtubeId;
+      var vidCatalog = global.CGM_VIDEO_UTILS ? global.CGM_VIDEO_UTILS.resolverVideoDeEjercicio(ex) : null;
+      var tieneVid = !!(vidCatalog ? vidCatalog.tieneVideo : ((ex.driveId && ex.estado !== 'rehacer') || ex.youtubeId));
       html += '<div class="catalog-ex-item">';
       html += '  <div><strong>' + escaparHTML(ex.nombre) + '</strong><div style="font-size:11px; color:var(--text-dim);">' + escaparHTML(ex.grupo || '') + '</div></div>';
       if (tieneVid) {
@@ -1276,21 +1276,50 @@
   }
 
   // ===========================================================================
-  // MODALES DE VÍDEO MINIMALISTA E HISTORIAL POR EJERCICIO
+  // MODALES DE VÍDEO MINIMALISTA CON LAZY LOADING ESTRICTO Y DESTRUCCIÓN LIMPIA
   // ===========================================================================
   function abrirModalVideo(exIdOrDbId, exNombre) {
     var match = DB ? DB.buscar(exIdOrDbId || exNombre) : null;
-    if ($('videoModalTitle')) $('videoModalTitle').textContent = exNombre || (match ? match.nombre : 'Técnica del Ejercicio');
+    var vidInfo = global.CGM_VIDEO_UTILS
+      ? global.CGM_VIDEO_UTILS.resolverVideoDeEjercicio(match)
+      : { tieneVideo: false, video_type: 'none', video_url: '', driveId: '', driveUrl: '', youtubeId: '', vimeoId: '' };
 
-    var driveId = (match && match.estado !== 'rehacer' && match.driveId) ? match.driveId : '';
-    var ytId = (match && match.youtubeId) ? match.youtubeId : 'eGo4IYlbE5g';
-    videoActual = { driveId: driveId, youtubeId: ytId, fuente: driveId ? 'drive' : 'youtube' };
+    if (!vidInfo.tieneVideo) {
+      mostrarToast('Este ejercicio no tiene vídeo asignado');
+      return;
+    }
+
+    if ($('videoModalTitle')) $('videoModalTitle').textContent = exNombre || (match ? match.nombre : 'Técnica del Ejercicio');
+    var notesEl = $('videoModalNotes');
+    if (notesEl) {
+      var notasTxt = match && match.notas ? String(match.notas).trim() : '';
+      if (notasTxt) {
+        notesEl.textContent = notasTxt;
+        notesEl.style.display = 'block';
+      } else {
+        notesEl.textContent = '';
+        notesEl.style.display = 'none';
+      }
+    }
+
+    videoActual = {
+      video_type: vidInfo.video_type,
+      video_url: vidInfo.video_url,
+      driveId: vidInfo.driveId || '',
+      driveUrl: vidInfo.driveUrl || '',
+      youtubeId: vidInfo.youtubeId || '',
+      vimeoId: vidInfo.vimeoId || '',
+      fuente: vidInfo.video_type || 'mp4'
+    };
 
     var btnSwitch = $('btnVideoSwitchSource');
     var btnExt = $('btnVideoExternalLink');
-    if (btnSwitch) btnSwitch.style.display = driveId ? 'inline-block' : 'none';
-    if (btnExt && match && match.driveUrl) {
-      btnExt.href = match.driveUrl;
+    if (btnSwitch) {
+      btnSwitch.style.display = (videoActual.driveId && videoActual.youtubeId) ? 'inline-block' : 'none';
+    }
+    var urlExterna = videoActual.driveUrl || videoActual.video_url;
+    if (btnExt && urlExterna) {
+      btnExt.href = urlExterna;
       btnExt.style.display = 'inline-block';
     } else if (btnExt) {
       btnExt.style.display = 'none';
@@ -1300,31 +1329,103 @@
     if ($('videoModal')) $('videoModal').classList.add('open');
   }
 
-  function cargarFuenteVideo(fuente) {
-    var vid = $('videoNativePlayer');
-    var ifr = $('videoIframe');
-    if (fuente === 'drive' && videoActual.driveId) {
-      vid.style.display = 'block';
-      ifr.style.display = 'none';
-      ifr.src = '';
-      vid.src = 'https://drive.usercontent.google.com/download?id=' + videoActual.driveId + '&export=download';
-      vid.onerror = function() { cargarFuenteVideo('youtube'); };
-      try { vid.play().catch(function() {}); } catch (e) {}
-      if ($('btnVideoSwitchSource')) $('btnVideoSwitchSource').textContent = 'Ver en YouTube';
-    } else {
-      vid.pause(); vid.src = ''; vid.style.display = 'none';
-      ifr.style.display = 'block';
-      ifr.src = 'https://www.youtube-nocookie.com/embed/' + (videoActual.youtubeId || 'eGo4IYlbE5g') + '?autoplay=1&controls=0&rel=0&playsinline=1&loop=1&playlist=' + (videoActual.youtubeId || 'eGo4IYlbE5g');
-      if ($('btnVideoSwitchSource')) $('btnVideoSwitchSource').textContent = 'Ver vídeo de Carlos Graña';
+  function desmontarReproductorVideo() {
+    var mount = $('videoPlayerMount');
+    if (!mount) return;
+    var vid = mount.querySelector('video');
+    if (vid) {
+      try {
+        vid.pause();
+        vid.removeAttribute('src');
+        vid.load();
+      } catch (e) {}
     }
+    var ifr = mount.querySelector('iframe');
+    if (ifr) {
+      ifr.src = 'about:blank';
+    }
+    mount.innerHTML = '';
+  }
+
+  function cargarFuenteVideo(fuente) {
+    var mount = $('videoPlayerMount');
+    if (!mount) return;
+    desmontarReproductorVideo();
+
+    if (fuente === 'mp4' && videoActual.video_url) {
+      var vidMp4 = document.createElement('video');
+      vidMp4.id = 'videoNativePlayer';
+      vidMp4.preload = 'none';
+      vidMp4.autoplay = true;
+      vidMp4.loop = true;
+      vidMp4.muted = true;
+      vidMp4.playsInline = true;
+      vidMp4.setAttribute('playsinline', '');
+      vidMp4.setAttribute('disablePictureInPicture', '');
+      vidMp4.src = videoActual.video_url;
+      mount.appendChild(vidMp4);
+      try { vidMp4.play().catch(function() {}); } catch (e) {}
+    } else if (fuente === 'drive' && videoActual.driveId) {
+      var vidDrive = document.createElement('video');
+      vidDrive.id = 'videoNativePlayer';
+      vidDrive.preload = 'none';
+      vidDrive.autoplay = true;
+      vidDrive.loop = true;
+      vidDrive.muted = true;
+      vidDrive.playsInline = true;
+      vidDrive.setAttribute('playsinline', '');
+      vidDrive.setAttribute('disablePictureInPicture', '');
+      vidDrive.src = 'https://drive.usercontent.google.com/download?id=' + videoActual.driveId + '&export=download';
+      vidDrive.onerror = function() {
+        if (videoActual.youtubeId) {
+          cargarFuenteVideo('youtube');
+        } else {
+          cargarFuenteVideo('drive_iframe');
+        }
+      };
+      mount.appendChild(vidDrive);
+      try { vidDrive.play().catch(function() {}); } catch (e) {}
+      if ($('btnVideoSwitchSource')) $('btnVideoSwitchSource').textContent = 'Ver en YouTube';
+    } else if (fuente === 'drive_iframe' && videoActual.driveId) {
+      var ifrDr = document.createElement('iframe');
+      ifrDr.id = 'videoIframe';
+      ifrDr.allow = 'autoplay; encrypted-media';
+      ifrDr.allowFullscreen = true;
+      ifrDr.src = 'https://drive.google.com/file/d/' + videoActual.driveId + '/preview';
+      mount.appendChild(ifrDr);
+    } else if (fuente === 'vimeo' && videoActual.vimeoId) {
+      var ifrVim = document.createElement('iframe');
+      ifrVim.id = 'videoIframe';
+      ifrVim.allow = 'autoplay; fullscreen; picture-in-picture';
+      ifrVim.allowFullscreen = true;
+      ifrVim.src = 'https://player.vimeo.com/video/' + videoActual.vimeoId + '?autoplay=1&loop=1&muted=1&dnt=1&title=0&byline=0&portrait=0';
+      mount.appendChild(ifrVim);
+    } else if (fuente === 'youtube' && videoActual.youtubeId) {
+      var ifrYt = document.createElement('iframe');
+      ifrYt.id = 'videoIframe';
+      ifrYt.allow = 'autoplay; encrypted-media';
+      ifrYt.allowFullscreen = true;
+      ifrYt.src = 'https://www.youtube-nocookie.com/embed/' + videoActual.youtubeId + '?autoplay=1&controls=0&rel=0&playsinline=1&loop=1&playlist=' + videoActual.youtubeId;
+      mount.appendChild(ifrYt);
+      if ($('btnVideoSwitchSource')) $('btnVideoSwitchSource').textContent = 'Ver vídeo directo';
+    } else if (videoActual.video_url) {
+      var ifrExt = document.createElement('iframe');
+      ifrExt.id = 'videoIframe';
+      ifrExt.allow = 'autoplay; encrypted-media';
+      ifrExt.allowFullscreen = true;
+      ifrExt.src = videoActual.video_url;
+      mount.appendChild(ifrExt);
+    }
+
     videoActual.fuente = fuente;
   }
 
   function cerrarModalVideo() {
-    var vid = $('videoNativePlayer');
-    var ifr = $('videoIframe');
-    if (vid) { vid.pause(); vid.src = ''; }
-    if (ifr) ifr.src = '';
+    desmontarReproductorVideo();
+    if ($('videoModalNotes')) {
+      $('videoModalNotes').textContent = '';
+      $('videoModalNotes').style.display = 'none';
+    }
     if ($('videoModal')) $('videoModal').classList.remove('open');
   }
 
@@ -1620,6 +1721,9 @@
     escuchar($('btnCloseInstallGuideFooter'), 'click', function() { $('installGuideModal').classList.remove('open'); });
 
     escuchar($('closeVideoModalBtn'), 'click', cerrarModalVideo);
+    escuchar($('videoModal'), 'click', function(e) {
+      if (e.target === $('videoModal')) cerrarModalVideo();
+    });
     escuchar($('btnVideoSwitchSource'), 'click', function() {
       cargarFuenteVideo(videoActual.fuente === 'drive' ? 'youtube' : 'drive');
     });
@@ -1688,7 +1792,7 @@
 
     // Service Worker & PWA install banner
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js?v=17').then(function(reg) {
+      navigator.serviceWorker.register('./sw.js?v=18').then(function(reg) {
         reg.addEventListener('updatefound', function() {
           var nuevoSw = reg.installing;
           if (!nuevoSw) return;

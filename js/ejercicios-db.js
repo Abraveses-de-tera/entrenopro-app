@@ -151,7 +151,7 @@
       .trim();
   }
 
-  // Obtiene la lista base + ejercicios personalizados cargados desde Firestore/caché
+  // Obtiene la lista base + ejercicios personalizados/Excel desde Firestore sin duplicar IDs
   function obtenerListaCompleta() {
     var propios = [];
     try {
@@ -166,7 +166,24 @@
         propios = global.ENTRENO_STORAGE.obtenerEjerciciosPropios();
       }
     } catch (e) {}
-    return propios.concat(EJERCICIOS_BASE);
+
+    if (!propios || propios.length === 0) return EJERCICIOS_BASE;
+
+    var resultado = [];
+    var vistos = {};
+    for (var i = 0; i < propios.length; i++) {
+      var p = propios[i];
+      if (!p || !p.id || vistos[p.id]) continue;
+      vistos[p.id] = true;
+      resultado.push(p);
+    }
+    for (var j = 0; j < EJERCICIOS_BASE.length; j++) {
+      var b = EJERCICIOS_BASE[j];
+      if (!b || !b.id || vistos[b.id]) continue;
+      vistos[b.id] = true;
+      resultado.push(b);
+    }
+    return resultado;
   }
 
   function buscarEjercicio(nombreOId) {
@@ -392,6 +409,7 @@
 
   global.ENTRENO_DB = {
     listaBase: EJERCICIOS_BASE,
+    sinonimos: SINONIMOS,
     obtenerLista: obtenerListaCompleta,
     buscar: buscarEjercicio,
     normalizar: normalizar,

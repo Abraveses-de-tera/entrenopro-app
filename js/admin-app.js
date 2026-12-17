@@ -776,10 +776,11 @@
         var numSeries = Array.isArray(ex.series) ? ex.series.length : 3;
         var repsObj = (ex.series && ex.series[0]) ? ex.series[0].repeticionesObjetivo : 10;
         var dbMatch = (DB && ex.dbId) ? DB.buscar(ex.dbId) : null;
-        var tieneVideo = !!(dbMatch && ((dbMatch.driveId && dbMatch.estado !== 'rehacer') || dbMatch.youtubeId));
+        var vidInfo = global.CGM_VIDEO_UTILS && dbMatch ? global.CGM_VIDEO_UTILS.resolverVideoDeEjercicio(dbMatch) : null;
+        var tieneVideo = !!(vidInfo ? vidInfo.tieneVideo : (dbMatch && ((dbMatch.driveId && dbMatch.estado !== 'rehacer') || dbMatch.youtubeId)));
         var badgeEstado = tieneVideo
-          ? '<span style="font-size:10px; color:#4ade80; font-weight:700;">Vídeo listo</span>'
-          : (dbMatch ? '<span style="font-size:10px; color:#f59e0b; font-weight:700;">En BD (rehacer vídeo)</span>' : '<span style="font-size:10px; color:#f87171; font-weight:700;">Sin vídeo enlazado</span>');
+          ? '<span style="font-size:10px; color:#4ade80; font-weight:700;">Vídeo listo' + (vidInfo && vidInfo.video_type ? ' (' + vidInfo.video_type.toUpperCase() + ')' : '') + '</span>'
+          : (dbMatch ? '<span style="font-size:10px; color:#f59e0b; font-weight:700;">En BD (sin vídeo)</span>' : '<span style="font-size:10px; color:#f87171; font-weight:700;">Sin vídeo enlazado</span>');
 
         html += '  <div class="builder-ex-row">';
         html += '    <div class="builder-ex-top" style="gap:8px;">';
@@ -1012,7 +1013,8 @@
     var html = '';
     for (var i = 0; i < lista.length; i++) {
       var ex = lista[i];
-      var tieneVid = (ex.driveId && ex.estado !== 'rehacer') || ex.youtubeId;
+      var vidP = global.CGM_VIDEO_UTILS ? global.CGM_VIDEO_UTILS.resolverVideoDeEjercicio(ex) : null;
+      var tieneVid = !!(vidP ? vidP.tieneVideo : ((ex.driveId && ex.estado !== 'rehacer') || ex.youtubeId));
       html += '<div class="catalog-ex-item" style="margin-bottom:6px; cursor:pointer;" data-db-id="' + escaparHTML(ex.id) + '">';
       html += '  <div><strong>' + escaparHTML(ex.nombre) + '</strong><div style="font-size:11px; color:var(--text-dim);">' + escaparHTML(ex.grupo || 'General') + (tieneVid ? ' · Con vídeo' : ' · Sin vídeo') + '</div></div>';
       html += '  <button type="button" class="btn-primary-sm">Elegir</button>';
@@ -1078,10 +1080,12 @@
     var html = '';
     for (var i = 0; i < lista.length; i++) {
       var ex = lista[i];
-      var tieneVid = (ex.driveId && ex.estado !== 'rehacer') || ex.youtubeId;
+      var vidInfo = global.CGM_VIDEO_UTILS ? global.CGM_VIDEO_UTILS.resolverVideoDeEjercicio(ex) : null;
+      var tieneVid = !!(vidInfo ? vidInfo.tieneVideo : ((ex.driveId && ex.estado !== 'rehacer') || ex.youtubeId));
+      var etiquetaVid = tieneVid ? ('Vídeo ' + ((vidInfo && vidInfo.video_type ? vidInfo.video_type.toUpperCase() : 'activo'))) : 'Sin vídeo';
       html += '<div class="catalog-ex-item">';
-      html += '  <div><strong>' + escaparHTML(ex.nombre) + '</strong><div style="font-size:11px; color:var(--text-dim);">' + escaparHTML(ex.grupo || '') + (tieneVid ? ' · Vídeo activo' : ' · Sin vídeo') + '</div></div>';
-      html += '  <span class="badge-info">' + (ex.id.indexOf('ex_custom_') === 0 ? 'Nube' : 'CGM') + '</span>';
+      html += '  <div><strong>' + escaparHTML(ex.nombre) + '</strong><div style="font-size:11px; color:var(--text-dim);">' + escaparHTML(ex.grupo || '') + ' · ' + escaparHTML(etiquetaVid) + '</div></div>';
+      html += '  <span class="badge-info">' + (ex.video_url ? 'Excel/Nube' : (ex.id.indexOf('ex_custom_') === 0 ? 'Nube' : 'CGM')) + '</span>';
       html += '</div>';
     }
     cont.innerHTML = html;
@@ -1195,22 +1199,114 @@
     if ($('templatesModal')) $('templatesModal').classList.add('open');
   }
 
-  function extraerIdsVideo(url) {
-    var res = { driveUrl: '', driveId: '', youtubeId: '' };
-    var u = String(url || '').trim();
-    if (!u) return res;
-    if (u.indexOf('drive.google.com') !== -1) {
-      res.driveUrl = u;
-      var m1 = u.match(/\/d\/([a-zA-Z0-9_-]+)/);
-      var m2 = u.match(/[?&]id=([a-zA-Z0-9_-]+)/);
-      res.driveId = m1 ? m1[1] : (m2 ? m2[1] : '');
-    } else if (u.indexOf('youtu.be/') !== -1 || u.indexOf('youtube.com/') !== -1) {
-      var my1 = u.match(/youtu\.be\/([a-zA-Z0-9_-]{6,})/);
-      var my2 = u.match(/[?&]v=([a-zA-Z0-9_-]{6,})/);
-      var my3 = u.match(/\/shorts\/([a-zA-Z0-9_-]{6,})/);
-      res.youtubeId = my1 ? my1[1] : (my2 ? my2[1] : (my3 ? my3[1] : ''));
+  // ===========================================================================
+  // IMPORTADOR IDEMPOTENTE DESDE EXCEL (.xlsx / .csv)
+  // ===========================================================================
+  var excelSyncPlanActual = null;
+
+  function abrirModalImportarExcel() {
+    excelSyncPlanActual = null;
+    if ($('excelPreviewWrap')) $('excelPreviewWrap').style.display = 'none';
+    if ($('excelPreviewWarnings')) $('excelPreviewWarnings').style.display = 'none';
+    if ($('excelPreviewList')) $('excelPreviewList').innerHTML = '';
+    if ($('btnConfirmExcelSync')) {
+      $('btnConfirmExcelSync').disabled = true;
+      $('btnConfirmExcelSync').textContent = 'Sincronizar catálogo';
     }
-    return res;
+    if ($('excelImportModal')) $('excelImportModal').classList.add('open');
+  }
+
+  function cerrarModalImportarExcel() {
+    excelSyncPlanActual = null;
+    if ($('excelImportModal')) $('excelImportModal').classList.remove('open');
+  }
+
+  async function procesarArchivoExcelAdmin(archivo) {
+    if (!global.CGM_EXCEL_IMPORTER) return;
+    try {
+      var res = await global.CGM_EXCEL_IMPORTER.leerArchivoExcel(archivo);
+      previsualizarFilasExcel(res.filas, archivo.name);
+    } catch (err) {
+      global.alert('Error leyendo el Excel: ' + err.message);
+    }
+  }
+
+  function previsualizarFilasExcel(filas, nombreFuente) {
+    if (!global.CGM_EXCEL_IMPORTER) return;
+    var plan = global.CGM_EXCEL_IMPORTER.prepararSincronizacionFilas(
+      filas,
+      ejerciciosNubeCache,
+      DB ? DB.listaBase : []
+    );
+    excelSyncPlanActual = plan;
+
+    if ($('excelPreviewWrap')) $('excelPreviewWrap').style.display = 'block';
+    if ($('excelPreviewStats')) {
+      $('excelPreviewStats').innerHTML =
+        '<div class="cloud-stat-chip"><strong>' + plan.total + '</strong><small>Total leídos</small></div>' +
+        '<div class="cloud-stat-chip"><strong>' + plan.nuevos + '</strong><small>Nuevos</small></div>' +
+        '<div class="cloud-stat-chip"><strong>' + plan.actualizados + '</strong><small>Actualizar</small></div>' +
+        '<div class="cloud-stat-chip"><strong>' + plan.conVideo + '</strong><small>Con vídeo</small></div>';
+    }
+
+    var warnBox = $('excelPreviewWarnings');
+    if (warnBox) {
+      if (plan.advertencias.length > 0) {
+        warnBox.style.display = 'block';
+        warnBox.innerHTML = plan.advertencias.map(function(w) { return escaparHTML(w); }).join('<br>');
+      } else {
+        warnBox.style.display = 'none';
+      }
+    }
+
+    var listEl = $('excelPreviewList');
+    if (listEl) {
+      if (plan.operaciones.length === 0) {
+        listEl.innerHTML = '<p class="helper-text">No se detectó ninguna fila con la columna <code>nombre_ejercicio</code>.</p>';
+      } else {
+        listEl.innerHTML = plan.operaciones.map(function(op) {
+          var badgeAcc = op.accion === 'actualizar'
+            ? '<span class="badge-info">Actualizar</span>'
+            : '<span class="badge-gold">Nuevo</span>';
+          var badgeVid = op.tieneVideo
+            ? ('<span style="color:#4ade80; font-size:11px; font-weight:700;">' + escaparHTML(op.video_type.toUpperCase()) + '</span>')
+            : '<span style="color:var(--text-dim); font-size:11px;">Sin vídeo</span>';
+          return '<div class="catalog-ex-item" style="padding:8px 10px;">' +
+            '<div style="min-width:0; flex:1;"><strong>' + escaparHTML(op.nombre) + '</strong>' +
+            '<div style="font-size:11px; color:var(--text-dim);">' + escaparHTML(op.grupo) + ' · ID: <code>' + escaparHTML(op.id) + '</code></div></div>' +
+            '<div style="display:flex; gap:6px; align-items:center;">' + badgeVid + ' ' + badgeAcc + '</div>' +
+            '</div>';
+        }).join('');
+      }
+    }
+
+    if ($('btnConfirmExcelSync')) {
+      $('btnConfirmExcelSync').disabled = plan.operaciones.length === 0;
+      $('btnConfirmExcelSync').textContent = 'Sincronizar ' + plan.operaciones.length + ' ejercicios (' + (nombreFuente || 'Excel') + ')';
+    }
+  }
+
+  async function ejecutarSincronizacionExcelAdmin() {
+    if (!excelSyncPlanActual || excelSyncPlanActual.operaciones.length === 0) return;
+    var btn = $('btnConfirmExcelSync');
+    if (btn) { btn.disabled = true; btn.textContent = 'Sincronizando en Firebase...'; }
+
+    try {
+      var res = await AdminCloud().sincronizarCatalogoEjerciciosExcel(excelSyncPlanActual.operaciones);
+      cerrarModalImportarExcel();
+      mostrarToast('Catálogo sincronizado: ' + res.procesados + ' ejercicios actualizados');
+      await cargarTodosLosDatosAdmin();
+    } catch (err) {
+      global.alert('Error sincronizando Excel: ' + traducirErrorFirebase(err));
+      if (btn) { btn.disabled = false; btn.textContent = 'Reintentar sincronización'; }
+    }
+  }
+
+  function extraerIdsVideo(url) {
+    if (global.CGM_VIDEO_UTILS) {
+      return global.CGM_VIDEO_UTILS.detectarVideoDesdeUrl(url);
+    }
+    return { tieneVideo: false, video_url: '', video_type: 'none', driveUrl: '', driveId: '', youtubeId: '', vimeoId: '' };
   }
 
   // ===========================================================================
@@ -1472,9 +1568,12 @@
           id: 'ex_custom_' + Date.now().toString(36),
           nombre: nombre,
           grupo: grupo,
-          driveUrl: idsVid.driveUrl,
-          driveId: idsVid.driveId,
-          youtubeId: idsVid.youtubeId,
+          video_url: idsVid.video_url || '',
+          video_type: idsVid.video_type || 'none',
+          driveUrl: idsVid.driveUrl || '',
+          driveId: idsVid.driveId || '',
+          youtubeId: idsVid.youtubeId || '',
+          vimeoId: idsVid.vimeoId || '',
           notas: ''
         });
         ejerciciosNubeCache.unshift(guardado);
@@ -1490,7 +1589,35 @@
       }
     });
 
-    // Ajustes WhatsApp
+    // Ajustes WhatsApp y Excel
+    escuchar($('btnAdminOpenExcelImport'), 'click', abrirModalImportarExcel);
+    escuchar($('closeExcelImportBtn'), 'click', cerrarModalImportarExcel);
+    escuchar($('btnCancelExcelImport'), 'click', cerrarModalImportarExcel);
+    escuchar($('btnDownloadExcelTemplate'), 'click', function() {
+      if (global.CGM_EXCEL_IMPORTER) global.CGM_EXCEL_IMPORTER.descargarPlantillaExcel();
+    });
+    escuchar($('btnLoadMockExcel'), 'click', function() {
+      if (!global.CGM_EXCEL_IMPORTER) return;
+      previsualizarFilasExcel(global.CGM_EXCEL_IMPORTER.PLANTILLA_EJEMPLO_FILAS, 'datos-ejemplo-mock.xlsx');
+    });
+    escuchar($('excelDropZone'), 'click', function() {
+      if ($('excelFileInput')) $('excelFileInput').click();
+    });
+    escuchar($('excelFileInput'), 'change', function(e) {
+      if (e.target.files && e.target.files[0]) procesarArchivoExcelAdmin(e.target.files[0]);
+      e.target.value = '';
+    });
+    if ($('excelDropZone')) {
+      $('excelDropZone').addEventListener('dragover', function(e) { e.preventDefault(); $('excelDropZone').classList.add('dragover'); });
+      $('excelDropZone').addEventListener('dragleave', function() { $('excelDropZone').classList.remove('dragover'); });
+      $('excelDropZone').addEventListener('drop', function(e) {
+        e.preventDefault();
+        $('excelDropZone').classList.remove('dragover');
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) procesarArchivoExcelAdmin(e.dataTransfer.files[0]);
+      });
+    }
+    escuchar($('btnConfirmExcelSync'), 'click', ejecutarSincronizacionExcelAdmin);
+
     escuchar($('btnSaveAdminWa'), 'click', function() {
       var tel = ($('adminTrainerWaInput') && $('adminTrainerWaInput').value || '').replace(/[^0-9]/g, '');
       guardarWaAdmin(tel);

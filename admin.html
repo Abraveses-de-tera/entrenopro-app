@@ -191,9 +191,12 @@
           <div class="card-header-row">
             <div>
               <h2 class="card-title">Base de Datos de Ejercicios</h2>
-              <small style="font-size:11px; color:var(--text-dim);">Incluye el catálogo oficial de Carlos Graña y tus ejercicios añadidos en la nube.</small>
+              <small style="font-size:11px; color:var(--text-dim);">Alimenta todo tu catálogo y sus vídeos desde un único Excel maestro o añade uno suelto.</small>
             </div>
-            <button id="btnAdminOpenNewExercise" type="button" class="btn-primary-sm">+ Añadir ejercicio</button>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button id="btnAdminOpenExcelImport" type="button" class="btn-primary-sm">Importar Excel (.xlsx / .csv)</button>
+              <button id="btnAdminOpenNewExercise" type="button" class="btn-secondary-sm">+ Añadir ejercicio</button>
+            </div>
           </div>
           <div class="catalog-filters">
             <input type="text" id="adminCatalogSearch" class="form-input" placeholder="Buscar ejercicio (press, jalón, prensa...)">
@@ -541,15 +544,60 @@
     </div>
   </div>
 
+  <!-- Modal Importar Catálogo Maestro de Vídeos desde Excel (.xlsx / .csv) -->
+  <div id="excelImportModal" class="modal-overlay">
+    <div class="modal-content modal-lg" style="max-width:620px;">
+      <div class="modal-header">
+        <div>
+          <span class="badge-gold">Fuente Única Excel · Idempotente</span>
+          <h3 style="margin-top:4px;">Sincronizar Vídeos desde Excel</h3>
+        </div>
+        <button id="closeExcelImportBtn" type="button" class="modal-close-btn">✕</button>
+      </div>
+      <div class="modal-body-scroll">
+        <div class="exercise-notes-banner" style="margin-bottom:12px;">
+          <strong>Columnas exactas de tu Excel (1.ª fila):</strong>
+          <div style="margin-top:4px; font-size:11px; line-height:1.5;">
+            <code>nombre_ejercicio</code> (obligatoria) · <code>url_video</code> (MP4, YouTube, Vimeo o Drive) · <code>grupo_muscular</code> (opcional) · <code>notas_tecnicas</code> (opcional)
+          </div>
+        </div>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+          <button id="btnDownloadExcelTemplate" type="button" class="btn-secondary-sm">Descargar plantilla (.xlsx)</button>
+          <button id="btnLoadMockExcel" type="button" class="btn-secondary-sm">Probar con 3 ejemplos (Mock)</button>
+        </div>
+
+        <div id="excelDropZone" class="pdf-drop-zone" style="padding:18px 14px;">
+          <strong>Arrastra aquí tu Excel (.xlsx / .csv) o pulsa para elegirlo</strong>
+          <small>Si ya existen ejercicios, se actualizan sin duplicarse ni romper rutinas</small>
+          <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" style="display:none;">
+        </div>
+
+        <div id="excelPreviewWrap" style="display:none; margin-top:14px;">
+          <div id="excelPreviewStats" class="cloud-stats-row" style="margin-bottom:10px;"></div>
+          <div id="excelPreviewWarnings" class="auth-error-box" style="display:none; margin-bottom:10px;"></div>
+          <div id="excelPreviewList" style="display:flex; flex-direction:column; gap:6px; max-height:260px; overflow-y:auto;"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btnCancelExcelImport" type="button" class="btn-secondary">Cancelar</button>
+        <button id="btnConfirmExcelSync" type="button" class="btn-primary" disabled>Sincronizar catálogo</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast de Notificaciones -->
   <div id="appToast" class="app-toast"></div>
 
-  <!-- Scripts Exclusivos de Administración (incluye PDF.js y Parser PDF) -->
+  <!-- Scripts Exclusivos de Administración (incluye PDF.js y lector Excel local) -->
   <script src="lib/pdf.min.js"></script>
   <script src="lib/pdf.worker.min.js"></script>
-  <script src="js/ejercicios-db.js?v=17"></script>
-  <script src="js/pdf-parser.js?v=17"></script>
-  <script type="module" src="js/firebase-admin.js?v=17"></script>
-  <script src="js/admin-app.js?v=17"></script>
+  <script src="lib/xlsx.mini.min.js"></script>
+  <script src="js/video-utils.js?v=18"></script>
+  <script src="js/ejercicios-db.js?v=18"></script>
+  <script src="js/pdf-parser.js?v=18"></script>
+  <script src="js/excel-catalog-importer.js?v=18"></script>
+  <script type="module" src="js/firebase-admin.js?v=18"></script>
+  <script src="js/admin-app.js?v=18"></script>
 </body>
 </html>

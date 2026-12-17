@@ -47,11 +47,16 @@ rules_version = '2';
 // Fields:
 //   - id: string (required, 1..80 chars, immutable on update)
 //   - nombre: string (required, 1..120 chars)
+//   - nombreNorm: string | null (optional, <= 120 chars)
 //   - grupo: string (required, 1..80 chars)
 //   - driveUrl: string | null (optional, <= 400 chars, valid http(s) URL or '')
 //   - driveId: string | null (optional, <= 120 chars)
 //   - youtubeId: string | null (optional, <= 64 chars)
+//   - vimeoId: string | null (optional, <= 64 chars)
+//   - video_url: string | null (optional, <= 600 chars, valid http(s) URL or '')
+//   - video_type: string | null (optional, '', 'mp4', 'youtube', 'vimeo', 'drive', 'external', or 'none')
 //   - notas: string | null (optional, <= 400 chars)
+//   - activo: bool (optional)
 //   - createdAt: string | timestamp (required, immutable on update)
 //   - updatedAt: string | timestamp (required)
 //
@@ -257,8 +262,9 @@ service cloud.firestore {
 
     function isValidExercise(data) {
       return data.keys().hasOnly([
-          'id', 'nombre', 'grupo', 'driveUrl', 'driveId',
-          'youtubeId', 'notas', 'createdAt', 'updatedAt'
+          'id', 'nombre', 'nombreNorm', 'grupo', 'driveUrl', 'driveId',
+          'youtubeId', 'vimeoId', 'video_url', 'video_type', 'notas',
+          'activo', 'createdAt', 'updatedAt'
         ]) &&
         data.keys().hasAll([
           'id', 'nombre', 'grupo', 'createdAt', 'updatedAt'
@@ -267,13 +273,25 @@ service cloud.firestore {
         data.nombre is string &&
         data.nombre.size() >= 1 &&
         data.nombre.size() <= 120 &&
+        isValidOptionalNullableString(data, 'nombreNorm', 120) &&
         data.grupo is string &&
         data.grupo.size() >= 1 &&
         data.grupo.size() <= 80 &&
         isValidOptionalNullableUrl(data, 'driveUrl', 400) &&
         isValidOptionalNullableString(data, 'driveId', 120) &&
         isValidOptionalNullableString(data, 'youtubeId', 64) &&
+        isValidOptionalNullableString(data, 'vimeoId', 64) &&
+        isValidOptionalNullableUrl(data, 'video_url', 600) &&
+        (
+          !('video_type' in data) ||
+          data.video_type == null ||
+          (
+            data.video_type is string &&
+            data.video_type in ['', 'mp4', 'youtube', 'vimeo', 'drive', 'external', 'none']
+          )
+        ) &&
         isValidOptionalNullableString(data, 'notas', 400) &&
+        (!('activo' in data) || data.activo is bool) &&
         isValidDateOrTimestamp(data.createdAt) &&
         isValidDateOrTimestamp(data.updatedAt);
     }

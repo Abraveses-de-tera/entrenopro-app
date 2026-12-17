@@ -24,6 +24,7 @@ import {
   setDoc,
   updateDoc,
   deleteDoc,
+  writeBatch,
   query,
   where
 } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js';
@@ -497,23 +498,59 @@ async function listarEjerciciosNube() {
   return lista;
 }
 
-async function guardarEjercicioNube(ej) {
-  if (!estadoAdmin.esAdminVerificado) throw new Error('Sesión de entrenador requerida.');
-  const ahora = new Date().toISOString();
+function construirPayloadEjercicio(ej, ahora) {
   const id = String(ej.id || ('ex_custom_' + Date.now().toString(36))).slice(0, 80);
-  const payload = {
+  const nombre = String(ej.nombre || '').trim().slice(0, 120);
+  const nombreNorm = String(ej.nombreNorm || nombre.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()).slice(0, 120);
+  const videoUrl = String(ej.video_url || ej.driveUrl || '').trim().slice(0, 600);
+  const videoType = String(ej.video_type || (videoUrl ? 'external' : 'none')).trim().slice(0, 24);
+
+  return {
     id: id,
-    nombre: String(ej.nombre || '').trim().slice(0, 120),
+    nombre: nombre,
+    nombreNorm: nombreNorm,
     grupo: String(ej.grupo || 'General').trim().slice(0, 80),
+    video_url: videoUrl,
+    video_type: videoType,
     driveUrl: String(ej.driveUrl || '').trim().slice(0, 400),
     driveId: String(ej.driveId || '').trim().slice(0, 120),
     youtubeId: String(ej.youtubeId || '').trim().slice(0, 64),
+    vimeoId: String(ej.vimeoId || '').trim().slice(0, 64),
     notas: String(ej.notas || '').trim().slice(0, 400),
+    activo: ej.activo !== false,
     createdAt: ej.createdAt || ahora,
     updatedAt: ahora
   };
-  await setDoc(doc(db, 'exercises', id), payload);
+}
+
+async function guardarEjercicioNube(ej) {
+  if (!estadoAdmin.esAdminVerificado) throw new Error('Sesión de entrenador requerida.');
+  const payload = construirPayloadEjercicio(ej, new Date().toISOString());
+  await setDoc(doc(db, 'exercises', payload.id), payload);
   return payload;
+}
+
+async function sincronizarCatalogoEjerciciosExcel(operaciones) {
+  if (!estadoAdmin.esAdminVerificado) throw new Error('Sesión de entrenador requerida.');
+  const ops = Array.isArray(operaciones) ? operaciones : [];
+  if (ops.length === 0) return { procesados: 0, guardados: [] };
+
+  const ahora = new Date().toISOString();
+  const guardados = [];
+  const TAM_LOTE = 350;
+
+  for (let i = 0; i < ops.length; i += TAM_LOTE) {
+    const trozo = ops.slice(i, i + TAM_LOTE);
+    const batch = writeBatch(db);
+    for (const op of trozo) {
+      const payload = construirPayloadEjercicio(op, ahora);
+      batch.set(doc(db, 'exercises', payload.id), payload, { merge: true });
+      guardados.push(payload);
+    }
+    await batch.commit();
+  }
+
+  return { procesados: guardados.length, guardados };
 }
 
 window.CGM_FIREBASE_ADMIN = {
@@ -536,7 +573,8 @@ window.CGM_FIREBASE_ADMIN = {
   listarLogsCliente,
   listarTodosLosLogsRecientes,
   listarEjerciciosNube,
-  guardarEjercicioNube
+  guardarEjercicioNube,
+  sincronizarCatalogoEjerciciosExcel
 };
 
 window.dispatchEvent(new CustomEvent('cgm-admin-ready'));

@@ -629,10 +629,8 @@
         <h3 id="videoModalTitle" style="font-size:15px;">Técnica del Ejercicio</h3>
         <button id="closeVideoModalBtn" type="button" class="modal-close-btn">✕</button>
       </div>
-      <div class="video-player-frame">
-        <video id="videoNativePlayer" autoplay loop muted playsinline disablePictureInPicture></video>
-        <iframe id="videoIframe" allow="autoplay; encrypted-media" allowfullscreen style="display:none;"></iframe>
-      </div>
+      <div id="videoPlayerMount" class="video-player-frame"></div>
+      <div id="videoModalNotes" class="helper-text" style="display:none; margin:8px 0 0;"></div>
       <div id="videoModalFooterLinks" class="video-modal-footer">
         <button id="btnVideoSwitchSource" type="button" class="btn-secondary-sm" style="display:none;">Cambiar a YouTube</button>
         <a id="btnVideoExternalLink" href="#" target="_blank" rel="noopener noreferrer" class="btn-secondary-sm" style="display:none;">Abrir enlace ↗</a>
@@ -715,11 +713,12 @@
   <!-- Toast de Notificaciones -->
   <div id="appToast" class="app-toast"></div>
 
-  <!-- Scripts Exclusivos de Cliente (SIN parser PDF, SIN código ni módulos de Admin) -->
-  <script src="js/client-storage.js?v=17"></script>
-  <script src="js/ejercicios-db.js?v=17"></script>
-  <script src="js/charts.js?v=17"></script>
-  <script type="module" src="js/firebase-client.js?v=17"></script>
-  <script src="js/client-app.js?v=17"></script>
+  <!-- Scripts Exclusivos de Cliente (SIN parser PDF, SIN lector Excel, SIN Admin) -->
+  <script src="js/client-storage.js?v=18"></script>
+  <script src="js/video-utils.js?v=18"></script>
+  <script src="js/ejercicios-db.js?v=18"></script>
+  <script src="js/charts.js?v=18"></script>
+  <script type="module" src="js/firebase-client.js?v=18"></script>
+  <script src="js/client-app.js?v=18"></script>
 </body>
 </html>
