@@ -74,26 +74,68 @@ html, body {
   overflow-x: hidden;
 }
 
-/* Marca de agua fija con el emblema CGM Performance */
+/* Marca de agua centrada y con movimiento suave del emblema CGM Performance */
+@keyframes cgmEmblemDrift {
+  0%, 100% {
+    transform: translate(-50%, -50%) translateY(0px) scale(1);
+    opacity: 0.16;
+  }
+  50% {
+    transform: translate(-50%, -50%) translateY(-10px) scale(1.045);
+    opacity: 0.25;
+  }
+}
+
+@keyframes cgmLogoPulse {
+  0%, 100% {
+    transform: translateY(0px) scale(1);
+    box-shadow: 0 10px 28px rgba(223, 184, 91, 0.22);
+  }
+  50% {
+    transform: translateY(-4px) scale(1.03);
+    box-shadow: 0 14px 36px rgba(246, 220, 146, 0.42);
+  }
+}
+
+@keyframes cgmHeaderGlow {
+  0%, 100% {
+    box-shadow: 0 4px 12px rgba(223, 184, 91, 0.22);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 4px 18px rgba(246, 220, 146, 0.48);
+    transform: scale(1.04);
+  }
+}
+
 body::before {
   content: "";
   position: fixed;
   left: 50%;
-  top: 66%;
+  top: 56%;
   transform: translate(-50%, -50%);
   width: min(440px, 82vw);
   height: min(440px, 82vw);
   background: url("icon-512.png") center / contain no-repeat;
   mix-blend-mode: screen;
-  opacity: 0.19;
+  opacity: 0.20;
   pointer-events: none;
   z-index: 0;
   -webkit-mask-image: radial-gradient(circle, #000 54%, transparent 74%);
   mask-image: radial-gradient(circle, #000 54%, transparent 74%);
+  animation: cgmEmblemDrift 7s ease-in-out infinite;
+  will-change: transform, opacity;
 }
 
 body.admin-body::before {
   opacity: 0.08;
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body::before, .auth-logo-ring, .brand-logo-img {
+    animation: none !important;
+  }
 }
 
 #confettiCanvas {
@@ -148,6 +190,7 @@ body.admin-body::before {
   border-radius: 11px;
   border: 1px solid var(--border-accent);
   box-shadow: 0 4px 12px rgba(223, 184, 91, 0.22);
+  animation: cgmHeaderGlow 4.5s ease-in-out infinite;
 }
 
 .brand-info h1 {
@@ -2223,8 +2266,9 @@ body.admin-body::before {
 .auth-logo-ring {
   padding: 4px;
   border-radius: 22px;
-  background: linear-gradient(135deg, rgba(246, 220, 146, 0.48), rgba(223, 184, 91, 0.12));
-  box-shadow: 0 10px 28px rgba(223, 184, 91, 0.2);
+  background: linear-gradient(135deg, rgba(246, 220, 146, 0.56), rgba(223, 184, 91, 0.16));
+  box-shadow: 0 10px 28px rgba(223, 184, 91, 0.24);
+  animation: cgmLogoPulse 4.2s ease-in-out infinite;
 }
 
 .auth-logo-ring .auth-logo-img {

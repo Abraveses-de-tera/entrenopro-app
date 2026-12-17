@@ -1,5 +1,5 @@
-// Service Worker exclusivo App Cliente CGM Performance (v32)
-const NOMBRE_CACHE = 'cgm-performance-v32';
+// Service Worker exclusivo App Cliente CGM Performance (v33)
+const NOMBRE_CACHE = 'cgm-performance-v33';
 const ARCHIVOS_CACHE = [
   './',
   './index.html',
@@ -10,6 +10,7 @@ const ARCHIVOS_CACHE = [
   './icon-192.png',
   './icon-512.png',
   './og-preview.jpg',
+  './og-preview-wa.jpg',
   './js/firebase-config.js',
   './js/firebase-client.js',
   './js/client-storage.js',
