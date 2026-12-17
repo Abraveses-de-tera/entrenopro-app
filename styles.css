@@ -287,13 +287,85 @@ html, body {
 }
 
 .nav-icon {
-  font-size: 18px;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.16s var(--ease-ui), background 0.16s ease, box-shadow 0.16s ease;
+}
+
+.nav-btn.active .nav-icon {
+  transform: translateY(-1px) scale(1.06);
+  background: rgba(255, 255, 255, 0.06);
 }
 
 .nav-label {
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.2px;
+}
+
+/* Badges de iconos SVG a color */
+.ui-ico-badge {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: 1px solid transparent;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.ui-ico-badge-sm {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+}
+
+.ico-gold {
+  background: rgba(223, 184, 91, 0.16);
+  border-color: rgba(223, 184, 91, 0.42);
+  color: #f6dc92;
+}
+
+.ico-emerald {
+  background: rgba(34, 197, 94, 0.16);
+  border-color: rgba(34, 197, 94, 0.42);
+  color: #4ade80;
+}
+
+.ico-sky {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.42);
+  color: #38bdf8;
+}
+
+.ico-amber {
+  background: rgba(251, 146, 60, 0.16);
+  border-color: rgba(251, 146, 60, 0.42);
+  color: #fb923c;
+}
+
+.ico-purple {
+  background: rgba(192, 132, 252, 0.16);
+  border-color: rgba(192, 132, 252, 0.42);
+  color: #c084fc;
+}
+
+.ico-rose {
+  background: rgba(251, 113, 133, 0.16);
+  border-color: rgba(251, 113, 133, 0.42);
+  color: #fb7185;
+}
+
+.card-title-with-ico {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 /* =============================================================================
@@ -677,7 +749,8 @@ html, body {
   cursor: pointer;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  justify-content: space-between;
+  gap: 8px;
   box-shadow: var(--shadow-card);
   transition: transform 0.16s var(--ease-ui), border-color 0.16s ease, box-shadow 0.16s ease;
 }
@@ -693,24 +766,47 @@ html, body {
 
 .direct-day-card.suggested {
   border-color: var(--accent);
-  background: linear-gradient(145deg, rgba(223, 184, 91, 0.16) 0%, #1c1f29 65%);
-  box-shadow: 0 10px 26px rgba(223, 184, 91, 0.16), inset 0 1px 0 rgba(246, 220, 146, 0.25);
+  background: linear-gradient(145deg, rgba(223, 184, 91, 0.18) 0%, #1c1f29 65%);
+  box-shadow: 0 10px 26px rgba(223, 184, 91, 0.18), inset 0 1px 0 rgba(246, 220, 146, 0.25);
+}
+
+.direct-day-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
 }
 
 .direct-day-badge {
   font-size: 10px;
-  font-weight: 800;
+  font-weight: 900;
+  letter-spacing: 0.3px;
   color: var(--accent-light);
 }
 
 .direct-day-title {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 800;
+  color: #fff;
+  line-height: 1.25;
 }
 
 .direct-day-sub {
   font-size: 11px;
   color: var(--text-dim);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.direct-day-go {
+  font-weight: 800;
+  color: #38bdf8;
+}
+
+.direct-day-card.suggested .direct-day-go {
+  color: var(--accent-light);
 }
 
 /* =============================================================================
@@ -1249,6 +1345,8 @@ html, body {
 }
 
 .stat-box {
+  position: relative;
+  overflow: hidden;
   background: linear-gradient(180deg, var(--bg-card-top) 0%, var(--bg-card) 100%);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
@@ -1256,6 +1354,27 @@ html, body {
   text-align: center;
   box-shadow: var(--shadow-card);
 }
+
+.stat-box::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 16%;
+  right: 16%;
+  height: 3px;
+  border-radius: 0 0 4px 4px;
+  background: var(--accent);
+  opacity: 0.75;
+}
+
+.stat-box.stat-emerald::before { background: #22c55e; }
+.stat-box.stat-sky::before { background: #38bdf8; }
+.stat-box.stat-purple::before { background: #c084fc; }
+.stat-box.stat-gold::before { background: #dfb85b; }
+
+.stat-box.stat-emerald .stat-value { color: #4ade80; }
+.stat-box.stat-sky .stat-value { color: #38bdf8; }
+.stat-box.stat-purple .stat-value { color: #d8b4fe; }
 
 .stat-label { display: block; font-size: 10px; color: var(--text-dim); font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; }
 .stat-value { font-size: 16px; font-weight: 900; color: var(--accent-light); font-variant-numeric: tabular-nums; }
@@ -1778,13 +1897,31 @@ html, body {
 }
 
 .client-week-pill {
+  position: relative;
+  overflow: hidden;
   background: linear-gradient(180deg, var(--bg-card-top) 0%, var(--bg-card) 100%);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  padding: 10px 6px;
+  padding: 11px 6px;
   text-align: center;
   box-shadow: var(--shadow-card);
 }
+
+.client-week-pill::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 20%;
+  right: 20%;
+  height: 2.5px;
+  border-radius: 0 0 4px 4px;
+  background: var(--accent);
+}
+
+.client-week-pill.week-emerald::before { background: #22c55e; }
+.client-week-pill.week-emerald strong { color: #4ade80; }
+.client-week-pill.week-sky::before { background: #38bdf8; }
+.client-week-pill.week-sky strong { color: #38bdf8; }
 
 .client-week-pill strong {
   display: block;
@@ -2119,10 +2256,13 @@ html, body {
   font-size: 11px;
   font-weight: 700;
   color: var(--text-muted);
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(255, 255, 255, 0.045);
   border: 1px solid var(--border-subtle);
   border-radius: 999px;
-  padding: 4px 10px;
+  padding: 5px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 
 /* Estilos exclusivos del Panel Admin (desktop + móvil) */
@@ -2156,6 +2296,10 @@ html, body {
   font-size: 13px;
   font-weight: 800;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
   transition: transform 0.13s var(--ease-ui), color 0.16s ease, background 0.16s ease;
 }
 
@@ -2167,6 +2311,11 @@ html, body {
   background: linear-gradient(135deg, #f6dc92 0%, #dfb85b 52%, #c08f29 100%);
   color: #111216;
   box-shadow: 0 4px 14px rgba(223, 184, 91, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.admin-nav-btn.active svg {
+  color: #111216 !important;
+  stroke: #111216;
 }
 
 .admin-main-container {

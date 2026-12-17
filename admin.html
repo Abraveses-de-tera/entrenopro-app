@@ -9,7 +9,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=29">
+  <link rel="stylesheet" href="styles.css?v=30">
 </head>
 <body class="admin-body">
 
@@ -86,10 +86,22 @@
     <!-- Barra de Pestañas Admin -->
     <div class="admin-shell-wrap">
       <nav class="admin-top-nav" aria-label="Navegación de administración">
-        <button type="button" class="admin-nav-btn active" data-admin-tab="admin-tab-clients">Clientes</button>
-        <button type="button" class="admin-nav-btn" data-admin-tab="admin-tab-routines">Rutinas y PDF</button>
-        <button type="button" class="admin-nav-btn" data-admin-tab="admin-tab-exercises">Catálogo Vídeos</button>
-        <button type="button" class="admin-nav-btn" data-admin-tab="admin-tab-settings">Ajustes</button>
+        <button type="button" class="admin-nav-btn active" data-admin-tab="admin-tab-clients">
+          <svg class="svg-icon svg-icon-sm" style="color:#38bdf8;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          Clientes
+        </button>
+        <button type="button" class="admin-nav-btn" data-admin-tab="admin-tab-routines">
+          <svg class="svg-icon svg-icon-sm" style="color:#f6dc92;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
+          Rutinas y PDF
+        </button>
+        <button type="button" class="admin-nav-btn" data-admin-tab="admin-tab-exercises">
+          <svg class="svg-icon svg-icon-sm" style="color:#4ade80;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8" fill="currentColor" fill-opacity="0.25"/></svg>
+          Catálogo Vídeos
+        </button>
+        <button type="button" class="admin-nav-btn" data-admin-tab="admin-tab-settings">
+          <svg class="svg-icon svg-icon-sm" style="color:#c084fc;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
+          Ajustes
+        </button>
       </nav>
     </div>
 
@@ -100,19 +112,19 @@
            =============================================================== -->
       <section id="admin-tab-clients" class="tab-view active">
         <div class="stats-summary-grid" style="margin-bottom:14px;">
-          <div class="stat-box">
+          <div class="stat-box stat-sky">
             <span class="stat-label">Clientes</span>
             <strong id="kpiTotalClients" class="stat-value">0</strong>
           </div>
-          <div class="stat-box">
+          <div class="stat-box stat-emerald">
             <span class="stat-label">Activos</span>
             <strong id="kpiActiveClients" class="stat-value">0</strong>
           </div>
-          <div class="stat-box">
+          <div class="stat-box stat-gold">
             <span class="stat-label">Con rutina</span>
             <strong id="kpiAssignedClients" class="stat-value">0</strong>
           </div>
-          <div class="stat-box">
+          <div class="stat-box stat-purple">
             <span class="stat-label">Entrenos totales</span>
             <strong id="kpiTotalLogs" class="stat-value">0</strong>
           </div>
@@ -120,9 +132,14 @@
 
         <div class="card-block">
           <div class="card-header-row" style="gap:10px; flex-wrap:wrap;">
-            <div>
-              <h2 class="card-title">Seguimiento de Clientes</h2>
-              <small style="font-size:11px; color:var(--text-dim);">Alta de cuentas por usuario, asignación de rutinas y progreso real.</small>
+            <div class="card-title-with-ico">
+              <span class="ui-ico-badge ico-sky" aria-hidden="true">
+                <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+              </span>
+              <div>
+                <h2 class="card-title">Seguimiento de Clientes</h2>
+                <small style="font-size:11px; color:var(--text-dim);">Alta de cuentas por usuario, asignación de rutinas y progreso real.</small>
+              </div>
             </div>
             <button id="btnOpenNewClientModal" type="button" class="btn-primary">+ Nuevo Cliente</button>
           </div>
@@ -148,20 +165,20 @@
       <section id="admin-tab-routines" class="tab-view">
         <div class="routine-action-bar three-cols" style="margin-bottom:14px;">
           <button id="btnAdminNewRoutine" type="button" class="btn-action-tile primary">
-            <span class="tile-icon">
-              <svg class="svg-icon svg-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+            <span class="ui-ico-badge ico-gold">
+              <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
             </span>
             <span class="tile-text">Hacer rutina</span>
           </button>
           <button id="btnAdminImportPdf" type="button" class="btn-action-tile">
-            <span class="tile-icon">
-              <svg class="svg-icon svg-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
+            <span class="ui-ico-badge ico-rose">
+              <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/></svg>
             </span>
             <span class="tile-text">Crear desde PDF</span>
           </button>
           <button id="btnAdminOpenTemplates" type="button" class="btn-action-tile">
-            <span class="tile-icon">
-              <svg class="svg-icon svg-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6"/><path d="M9 16h6"/></svg>
+            <span class="ui-ico-badge ico-sky">
+              <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
             </span>
             <span class="tile-text">Plantillas CGM</span>
           </button>
@@ -635,11 +652,11 @@
   <script src="lib/pdf.min.js"></script>
   <script src="lib/pdf.worker.min.js"></script>
   <script src="lib/xlsx.mini.min.js"></script>
-  <script src="js/video-utils.js?v=29"></script>
-  <script src="js/ejercicios-db.js?v=29"></script>
-  <script src="js/pdf-parser.js?v=29"></script>
-  <script src="js/excel-catalog-importer.js?v=29"></script>
-  <script type="module" src="js/firebase-admin.js?v=29"></script>
-  <script src="js/admin-app.js?v=29"></script>
+  <script src="js/video-utils.js?v=30"></script>
+  <script src="js/ejercicios-db.js?v=30"></script>
+  <script src="js/pdf-parser.js?v=30"></script>
+  <script src="js/excel-catalog-importer.js?v=30"></script>
+  <script type="module" src="js/firebase-admin.js?v=30"></script>
+  <script src="js/admin-app.js?v=30"></script>
 </body>
 </html>

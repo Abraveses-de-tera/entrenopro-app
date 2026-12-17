@@ -53,11 +53,11 @@
   }
 
   var SVG = {
-    share: '<svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
-    trash: '<svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>',
-    play: '<svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></svg>',
-    history: '<svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>',
-    weights: '<svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6.5 6.5 11 11"/><path d="m21 21-1-1"/><path d="m3 3 1 1"/><path d="m18 22 4-4"/><path d="m2 6 4-4"/><path d="m3 10 7-7"/><path d="m14 21 7-7"/></svg>'
+    share: '<svg class="svg-icon svg-icon-sm" style="color:#4ade80;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+    trash: '<svg class="svg-icon svg-icon-sm" style="color:#fb7185;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>',
+    play: '<svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill="#dfb85b" fill-opacity="0.22" stroke="#f6dc92" stroke-width="1.8"/><polygon points="10 8 16 12 10 16 10 8" fill="#f6dc92"/></svg>',
+    history: '<svg class="svg-icon svg-icon-sm" style="color:#38bdf8;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>',
+    weights: '<svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6.5 6.5 11 11" stroke="#f6dc92"/><path d="m21 21-1-1" stroke="#38bdf8"/><path d="m3 3 1 1" stroke="#38bdf8"/><path d="m18 22 4-4" stroke="#38bdf8"/><path d="m2 6 4-4" stroke="#38bdf8"/><path d="m3 10 7-7" stroke="#f6dc92"/><path d="m14 21 7-7" stroke="#f6dc92"/></svg>'
   };
 
   function traducirErrorLogin(err) {
@@ -279,9 +279,9 @@
       }
       strip.style.display = 'grid';
       strip.innerHTML =
-        '<div class="client-week-pill"><strong>' + sesSem + '</strong><small>Esta semana</small></div>' +
+        '<div class="client-week-pill week-emerald"><strong>' + sesSem + '</strong><small>Esta semana</small></div>' +
         '<div class="client-week-pill"><strong>' + hist.length + '</strong><small>Total entrenos</small></div>' +
-        '<div class="client-week-pill"><strong>' + escaparHTML(ultTexto) + '</strong><small>Última sesión</small></div>';
+        '<div class="client-week-pill week-sky"><strong>' + escaparHTML(ultTexto) + '</strong><small>Última sesión</small></div>';
     } else if (strip) {
       strip.style.display = 'none';
     }
@@ -327,9 +327,12 @@
         var esSug = (d === idxSug);
         var numExs = Array.isArray(dia.ejercicios) ? dia.ejercicios.length : 0;
         gridHtml += '<div class="direct-day-card' + (esSug ? ' suggested' : '') + '" data-day-idx="' + d + '">';
-        gridHtml += '  <span class="direct-day-badge">' + escaparHTML(dia.titulo || ('DÍA ' + (d + 1))) + (esSug ? ' · TOCA HOY' : '') + '</span>';
+        gridHtml += '  <div class="direct-day-top">';
+        gridHtml += '    <span class="direct-day-badge">' + escaparHTML(dia.titulo || ('DÍA ' + (d + 1))) + (esSug ? ' · TOCA HOY' : '') + '</span>';
+        gridHtml += '    <span class="ui-ico-badge ui-ico-badge-sm ' + (esSug ? 'ico-gold' : 'ico-sky') + '">' + SVG.play + '</span>';
+        gridHtml += '  </div>';
         gridHtml += '  <div class="direct-day-title">' + escaparHTML(dia.nombre || ('Día ' + (d + 1))) + '</div>';
-        gridHtml += '  <div class="direct-day-sub">' + numExs + (numExs === 1 ? ' ejercicio' : ' ejercicios') + ' · Empezar</div>';
+        gridHtml += '  <div class="direct-day-sub"><span>' + numExs + (numExs === 1 ? ' ejercicio' : ' ejercicios') + '</span><span class="direct-day-go">Empezar →</span></div>';
         gridHtml += '</div>';
       }
       $('daysDirectGrid').innerHTML = gridHtml;
