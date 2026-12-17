@@ -1353,6 +1353,7 @@
     if (ifr) {
       ifr.src = 'about:blank';
     }
+    mount.style.backgroundImage = '';
     mount.innerHTML = '';
   }
 
@@ -1362,7 +1363,7 @@
     desmontarReproductorVideo();
 
     var hintEl = $('videoModalLoadingHint');
-    if (hintEl) hintEl.style.display = 'block';
+    if (hintEl) hintEl.style.display = 'inline-block';
     var ocultarHint = function() {
       if (hintEl) hintEl.style.display = 'none';
     };
@@ -1376,6 +1377,7 @@
       vidMp4.muted = true;
       vidMp4.playsInline = true;
       vidMp4.setAttribute('playsinline', '');
+      vidMp4.setAttribute('fetchpriority', 'high');
       vidMp4.setAttribute('disablePictureInPicture', '');
       vidMp4.onloadeddata = ocultarHint;
       vidMp4.onerror = ocultarHint;
@@ -1383,8 +1385,11 @@
       mount.appendChild(vidMp4);
       try { vidMp4.play().catch(function() {}); } catch (e) {}
     } else if ((fuente === 'drive' || fuente === 'drive_iframe') && videoActual.driveId) {
+      mount.style.backgroundImage = 'url("https://lh3.googleusercontent.com/d/' + encodeURIComponent(videoActual.driveId) + '=w600")';
       var ifrDr = document.createElement('iframe');
       ifrDr.id = 'videoIframe';
+      ifrDr.loading = 'eager';
+      ifrDr.setAttribute('fetchpriority', 'high');
       ifrDr.allow = 'autoplay; fullscreen; encrypted-media';
       ifrDr.allowFullscreen = true;
       ifrDr.onload = ocultarHint;

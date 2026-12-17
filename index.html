@@ -36,7 +36,15 @@
   <meta name="twitter:description" content="Accede a tu plan de entrenamiento personalizado, consulta la técnica de cada ejercicio y registra tus marcas desde tu móvil.">
   <meta name="twitter:image" content="https://cgmperformance.web.app/og-preview.jpg">
 
-  <link rel="stylesheet" href="styles.css?v=31">
+  <link rel="dns-prefetch" href="https://drive.google.com">
+  <link rel="dns-prefetch" href="https://drive.usercontent.google.com">
+  <link rel="dns-prefetch" href="https://lh3.googleusercontent.com">
+  <link rel="dns-prefetch" href="https://www.gstatic.com">
+  <link rel="preconnect" href="https://drive.google.com" crossorigin>
+  <link rel="preconnect" href="https://lh3.googleusercontent.com" crossorigin>
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+
+  <link rel="stylesheet" href="styles.css?v=32">
 </head>
 <body>
 
@@ -754,10 +762,12 @@
   <div id="videoModal" class="modal-overlay">
     <div class="modal-content video-modal-content">
       <div class="modal-header" style="padding-bottom:8px;">
-        <h3 id="videoModalTitle" style="font-size:15px;">Técnica del Ejercicio</h3>
+        <div style="display:flex; align-items:center; gap:8px; min-width:0; flex-wrap:wrap;">
+          <h3 id="videoModalTitle" style="font-size:15px;">Técnica del Ejercicio</h3>
+          <span id="videoModalLoadingHint" class="video-loading-pill" style="display:none;">Cargando...</span>
+        </div>
         <button id="closeVideoModalBtn" type="button" class="modal-close-btn">✕</button>
       </div>
-      <div id="videoModalLoadingHint" class="helper-text" style="display:none; text-align:center; padding:4px 0;">Cargando vídeo...</div>
       <div id="videoPlayerMount" class="video-player-frame"></div>
       <div id="videoModalNotes" class="helper-text" style="display:none; margin:8px 0 0;"></div>
       <div id="videoModalFooterLinks" class="video-modal-footer">
@@ -842,11 +852,11 @@
   <div id="appToast" class="app-toast"></div>
 
   <!-- Scripts Exclusivos de Cliente (SIN parser PDF, SIN lector Excel, SIN Admin) -->
-  <script src="js/client-storage.js?v=31"></script>
-  <script src="js/video-utils.js?v=31"></script>
-  <script src="js/ejercicios-db.js?v=31"></script>
-  <script src="js/charts.js?v=31"></script>
-  <script type="module" src="js/firebase-client.js?v=31"></script>
-  <script src="js/client-app.js?v=31"></script>
+  <script src="js/client-storage.js?v=32"></script>
+  <script src="js/video-utils.js?v=32"></script>
+  <script src="js/ejercicios-db.js?v=32"></script>
+  <script src="js/charts.js?v=32"></script>
+  <script type="module" src="js/firebase-client.js?v=32"></script>
+  <script src="js/client-app.js?v=32"></script>
 </body>
 </html>

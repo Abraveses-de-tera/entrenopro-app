@@ -1637,17 +1637,31 @@ body.admin-body::before {
   border-color: var(--border-accent);
 }
 
+.video-loading-pill {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent-light);
+  background: rgba(223, 184, 91, 0.14);
+  border: 1px solid rgba(223, 184, 91, 0.35);
+  border-radius: 999px;
+  padding: 2px 9px;
+  white-space: nowrap;
+}
+
 .video-player-frame {
   position: relative;
   width: 100%;
-  background: radial-gradient(circle at center, #14161e 0%, #050507 100%);
+  background-color: #07080b;
+  background-position: center;
+  background-size: contain;
+  background-repeat: no-repeat;
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: var(--radius-md);
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 320px;
+  min-height: 340px;
   max-height: 68vh;
   box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.65);
 }
@@ -1655,7 +1669,7 @@ body.admin-body::before {
 .video-player-frame video {
   width: 100%;
   height: 100%;
-  min-height: 320px;
+  min-height: 340px;
   max-height: 68vh;
   object-fit: contain;
   border: none;
@@ -1664,9 +1678,8 @@ body.admin-body::before {
 
 .video-player-frame iframe {
   width: 100%;
-  height: 60vh;
+  height: min(62vh, 540px);
   min-height: 340px;
-  max-height: 520px;
   border: none;
   pointer-events: auto;
 }
