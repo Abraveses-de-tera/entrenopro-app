@@ -44,7 +44,7 @@
   <link rel="preconnect" href="https://lh3.googleusercontent.com" crossorigin>
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 
-  <link rel="stylesheet" href="styles.css?v=33">
+  <link rel="stylesheet" href="styles.css?v=34">
 </head>
 <body>
 
@@ -511,18 +511,13 @@
         <div class="card-block">
           <div class="card-header-row">
             <div class="card-title-with-ico">
-              <span class="ui-ico-badge ico-sky" aria-hidden="true">
-                <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+              <span class="ui-ico-badge ico-emerald" aria-hidden="true">
+                <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
               </span>
-              <h2 class="card-title">Guardar una copia de tus marcas</h2>
+              <h2 class="card-title">Tus datos protegidos en la nube</h2>
             </div>
           </div>
-          <p class="helper-text">Descarga o recupera un archivo con tu historial y peso corporal:</p>
-          <div class="backup-buttons-grid">
-            <button id="btnExportActiveProfile" type="button" class="btn-secondary">Guardar mis datos</button>
-            <button id="btnImportProfileFile" type="button" class="btn-secondary">Recuperar mis datos</button>
-            <input type="file" id="importProfileFileInput" accept=".json" style="display:none;">
-          </div>
+          <p class="helper-text">Tu rutina, historial de entrenamientos y récords personales se sincronizan de forma automática y privada con tu cuenta personal.</p>
         </div>
 
       </section>
@@ -758,8 +753,8 @@
     </div>
   </div>
 
-  <!-- Modal de Vídeo Minimalista para Móvil (Sin barra de progreso ni pausa molesta) -->
-  <div id="videoModal" class="modal-overlay">
+  <!-- Modal de Vídeo Protegido y Minimalista para Móvil -->
+  <div id="videoModal" class="modal-overlay" oncontextmenu="return false;">
     <div class="modal-content video-modal-content">
       <div class="modal-header" style="padding-bottom:8px;">
         <div style="display:flex; align-items:center; gap:8px; min-width:0; flex-wrap:wrap;">
@@ -768,11 +763,11 @@
         </div>
         <button id="closeVideoModalBtn" type="button" class="modal-close-btn">✕</button>
       </div>
-      <div id="videoPlayerMount" class="video-player-frame"></div>
-      <div id="videoModalNotes" class="helper-text" style="display:none; margin:8px 0 0;"></div>
-      <div id="videoModalFooterLinks" class="video-modal-footer">
-        <a id="btnVideoExternalLink" href="#" target="_blank" rel="noopener noreferrer" class="btn-secondary-sm" style="display:none;">Abrir vídeo en otra pestaña ↗</a>
+      <div class="video-stage">
+        <div id="videoPlayerMount" class="video-player-frame"></div>
+        <div id="videoPopoutShield" class="video-popout-shield" aria-hidden="true" title="CGM Performance">CGM</div>
       </div>
+      <div id="videoModalNotes" class="helper-text" style="display:none; margin:8px 0 0;"></div>
     </div>
   </div>
 
@@ -851,12 +846,12 @@
   <!-- Toast de Notificaciones -->
   <div id="appToast" class="app-toast"></div>
 
-  <!-- Scripts Exclusivos de Cliente (SIN parser PDF, SIN lector Excel, SIN Admin) -->
-  <script src="js/client-storage.js?v=33"></script>
-  <script src="js/video-utils.js?v=33"></script>
-  <script src="js/ejercicios-db.js?v=33"></script>
-  <script src="js/charts.js?v=33"></script>
-  <script type="module" src="js/firebase-client.js?v=33"></script>
-  <script src="js/client-app.js?v=33"></script>
+  <!-- Scripts Exclusivos de Cliente (SIN parser PDF, SIN lector Excel, SIN Admin, SIN URLs públicas) -->
+  <script src="js/client-storage.js?v=34"></script>
+  <script src="js/video-utils.js?v=34"></script>
+  <script src="js/client-exercises.js?v=34"></script>
+  <script src="js/charts.js?v=34"></script>
+  <script type="module" src="js/firebase-client.js?v=34"></script>
+  <script src="js/client-app.js?v=34"></script>
 </body>
 </html>

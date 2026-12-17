@@ -345,7 +345,13 @@ async function loginConUsuario(usuario, password) {
 
 async function cerrarSesion() {
   detenerEscucha();
-  try { localStorage.removeItem('cgm_last_client_id'); } catch (e) {}
+  const prevClientId = estadoCliente.clientId;
+  window.CGM_CUSTOM_EXERCISES = [];
+  if (window.CGM_CLIENT_STORAGE && typeof window.CGM_CLIENT_STORAGE.limpiarCacheCliente === 'function') {
+    window.CGM_CLIENT_STORAGE.limpiarCacheCliente(prevClientId);
+  } else {
+    try { localStorage.removeItem('cgm_last_client_id'); } catch (e) {}
+  }
   await signOut(auth);
 }
 

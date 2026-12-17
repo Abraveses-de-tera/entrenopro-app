@@ -1325,13 +1325,9 @@
       fuente: vidInfo.video_type || 'mp4'
     };
 
-    var btnExt = $('btnVideoExternalLink');
-    var urlExterna = videoActual.video_url || videoActual.driveUrl;
-    if (btnExt && urlExterna) {
-      btnExt.href = urlExterna;
-      btnExt.style.display = 'inline-block';
-    } else if (btnExt) {
-      btnExt.style.display = 'none';
+    var shieldEl = $('videoPopoutShield');
+    if (shieldEl) {
+      shieldEl.style.display = (videoActual.fuente === 'drive' || videoActual.fuente === 'drive_iframe') ? 'inline-flex' : 'none';
     }
 
     cargarFuenteVideo(videoActual.fuente);
@@ -1376,9 +1372,12 @@
       vidMp4.loop = true;
       vidMp4.muted = true;
       vidMp4.playsInline = true;
+      vidMp4.disablePictureInPicture = true;
       vidMp4.setAttribute('playsinline', '');
       vidMp4.setAttribute('fetchpriority', 'high');
+      vidMp4.setAttribute('controlsList', 'nodownload noplaybackrate noremoteplayback');
       vidMp4.setAttribute('disablePictureInPicture', '');
+      vidMp4.setAttribute('draggable', 'false');
       vidMp4.onloadeddata = ocultarHint;
       vidMp4.onerror = ocultarHint;
       vidMp4.src = videoActual.video_url;
@@ -1390,6 +1389,7 @@
       ifrDr.id = 'videoIframe';
       ifrDr.loading = 'eager';
       ifrDr.setAttribute('fetchpriority', 'high');
+      ifrDr.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation');
       ifrDr.allow = 'autoplay; fullscreen; encrypted-media';
       ifrDr.allowFullscreen = true;
       ifrDr.onload = ocultarHint;
@@ -1399,6 +1399,7 @@
     } else if (fuente === 'vimeo' && videoActual.vimeoId) {
       var ifrVim = document.createElement('iframe');
       ifrVim.id = 'videoIframe';
+      ifrVim.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation');
       ifrVim.allow = 'autoplay; fullscreen; picture-in-picture';
       ifrVim.allowFullscreen = true;
       ifrVim.onload = ocultarHint;
@@ -1407,6 +1408,7 @@
     } else if (videoActual.video_url) {
       var ifrExt = document.createElement('iframe');
       ifrExt.id = 'videoIframe';
+      ifrExt.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation');
       ifrExt.allow = 'autoplay; encrypted-media';
       ifrExt.allowFullscreen = true;
       ifrExt.onload = ocultarHint;
@@ -1499,16 +1501,6 @@
       else ctx.clearRect(0, 0, canvas.width, canvas.height);
     }
     global.requestAnimationFrame(step);
-  }
-
-  function descargarArchivoJSON(obj, nombreArchivo) {
-    var blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
-    var url = URL.createObjectURL(blob);
-    var a = document.createElement('a');
-    a.href = url;
-    a.download = nombreArchivo;
-    a.click();
-    URL.revokeObjectURL(url);
   }
 
   // ===========================================================================
@@ -1780,29 +1772,9 @@
       var d = Storage.obtenerDatos(); d.ajustes.descansoDefectoSegs = Math.max(15, parseInt(e.target.value, 10) || 90); Storage.guardarDatos(d);
     });
 
-    // Backup personal cliente
-    escuchar($('btnExportActiveProfile'), 'click', function() {
-      var paq = Storage.exportarMisDatos();
-      var nom = (clienteActualId || 'cliente').replace(/[^a-z0-9]/gi, '_');
-      descargarArchivoJSON(paq, 'cgm_performance_datos_' + nom + '.json');
-    });
-    escuchar($('btnImportProfileFile'), 'click', function() { $('importProfileFileInput').click(); });
-    escuchar($('importProfileFileInput'), 'change', function(e) {
-      var f = e.target.files && e.target.files[0];
-      if (!f) return;
-      var rd = new FileReader();
-      rd.onload = function(ev) {
-        try {
-          Storage.importarMisDatos(JSON.parse(ev.target.result));
-          refrescarTodaLaAppCliente();
-          mostrarToast('Tus datos personales se han recuperado');
-        } catch (err) {
-          global.alert('Archivo no válido: ' + err.message);
-        }
-      };
-      rd.readAsText(f);
-      e.target.value = '';
-    });
+    // Protección visual anti-descarga y anti-menú contextual sobre el visor de vídeos
+    escuchar($('videoModal'), 'contextmenu', function(e) { e.preventDefault(); });
+    escuchar($('videoPlayerMount'), 'dragstart', function(e) { e.preventDefault(); });
 
     // Service Worker & PWA install banner
     if ('serviceWorker' in navigator) {

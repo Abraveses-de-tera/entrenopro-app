@@ -1678,6 +1678,35 @@ body.admin-body::before {
   max-width: 450px;
   padding: 15px;
   border-color: var(--border-accent);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.video-stage {
+  position: relative;
+  width: 100%;
+}
+
+.video-popout-shield {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 54px;
+  height: 48px;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(14, 15, 19, 0.92);
+  border: 1px solid rgba(223, 184, 91, 0.45);
+  border-radius: 10px;
+  color: var(--accent-light);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.8px;
+  pointer-events: auto;
+  user-select: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
 }
 
 .video-loading-pill {

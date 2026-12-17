@@ -128,28 +128,15 @@
     return guardarJSON(CLAVE_COLA_PENDIENTE, Array.isArray(cola) ? cola : []);
   }
 
-  function exportarMisDatos() {
-    var datos = obtenerDatos();
-    return {
-      tipo: 'cgm_performance_cliente_v2',
-      fechaExportacion: new Date().toISOString(),
-      clientId: clientIdActivo,
-      datos: datos
-    };
-  }
-
-  function importarMisDatos(paquete) {
-    if (!paquete || !paquete.datos) {
-      throw new Error('Archivo de copia personal no válido.');
-    }
-    var actual = obtenerDatos();
-    var imp = paquete.datos;
-    if (Array.isArray(imp.historial)) actual.historial = imp.historial;
-    if (imp.records) actual.records = imp.records;
-    if (imp.notasEjercicios) actual.notasEjercicios = imp.notasEjercicios;
-    if (Array.isArray(imp.pesoCorporal)) actual.pesoCorporal = imp.pesoCorporal;
-    if (imp.ajustes) actual.ajustes = Object.assign({}, AJUSTES_DEFECTO, imp.ajustes);
-    return guardarDatos(actual);
+  function limpiarCacheCliente(clientId) {
+    var idLimpiar = String(clientId || clientIdActivo || '').trim();
+    try {
+      if (idLimpiar) localStorage.removeItem(PREFIJO_CACHE_CLIENTE + idLimpiar);
+      localStorage.removeItem(CLAVE_SESION_BORRADOR);
+      localStorage.removeItem(CLAVE_COLA_PENDIENTE);
+      localStorage.removeItem('cgm_last_client_id');
+    } catch (e) {}
+    clientIdActivo = 'invitado';
   }
 
   function generarId(prefijo) {
@@ -169,8 +156,7 @@
     limpiarEntrenoEnCurso: limpiarEntrenoEnCurso,
     obtenerColaPendiente: obtenerColaPendiente,
     guardarColaPendiente: guardarColaPendiente,
-    exportarMisDatos: exportarMisDatos,
-    importarMisDatos: importarMisDatos,
+    limpiarCacheCliente: limpiarCacheCliente,
     generarId: generarId
   };
 
