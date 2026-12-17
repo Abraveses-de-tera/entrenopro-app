@@ -154,14 +154,21 @@
     var nombre = (cl && (cl.displayName || cl.username)) || 'atleta';
     var usuario = (cl && (cl.username || cl.id)) || '';
     var lineas = [
-      '¡Hola ' + nombre + '! Ya tienes lista tu rutina personalizada en CGM Performance (Carlos Graña):',
+      '*CGM PERFORMANCE · CARLOS GRAÑA*',
+      '━━━━━━━━━━━━━━━━━━',
       '',
-      'Plan: ' + (asig && asig.titulo ? asig.titulo : 'Tu rutina activa'),
-      'Enlace a tu App: ' + url,
-      'Usuario: ' + usuario,
-      'La contraseña es igual que el nombre (' + usuario + ').',
+      '¡Hola, *' + nombre + '*!',
+      'Tu planificación personalizada ya está activa y lista para entrenar.',
       '',
-      'Puedes modificarla cuando quieras en la opción Cuenta > Cambiar mi contraseña.'
+      '▸ *Plan asignado:* ' + (asig && asig.titulo ? asig.titulo : 'Tu rutina activa'),
+      '▸ *Acceso a tu App:* ' + url,
+      '',
+      '*Tus credenciales privadas*',
+      '• *Usuario:* `' + usuario + '`',
+      '• *Contraseña inicial:* igual que el nombre (`' + usuario + '`)',
+      '',
+      '_Te recomendamos personalizar tu clave al entrar en_ *Cuenta > Cambiar mi contraseña*.',
+      '_Consejo: guarda la web en tu pantalla de inicio para usarla como app en el gimnasio._'
     ];
 
     return lineas.join('\n');
@@ -191,14 +198,20 @@
   function abrirModalCredenciales(nombre, username, password, tituloRutina) {
     var url = obtenerUrlAppCliente();
     var texto = [
-      '¡Hola ' + (nombre || username) + '! Ya tienes listo tu acceso personal a CGM Performance (Carlos Graña).',
+      '*CGM PERFORMANCE · CARLOS GRAÑA*',
+      '━━━━━━━━━━━━━━━━━━',
       '',
-      'Enlace de acceso: ' + url,
-      'Usuario: ' + username,
-      'Contraseña: ' + password,
-      tituloRutina ? ('Plan asignado: ' + tituloRutina) : '',
+      '¡Hola, *' + (nombre || username) + '*!',
+      'Ya tienes listo tu acceso privado a tu portal de entrenamiento.',
       '',
-      'Puedes cambiar tu contraseña dentro de la pestaña Cuenta cuando quieras.'
+      tituloRutina ? ('▸ *Plan asignado:* ' + tituloRutina) : '',
+      '▸ *Acceso a tu App:* ' + url,
+      '',
+      '*Tus credenciales privadas*',
+      '• *Usuario:* `' + username + '`',
+      '• *Contraseña:* `' + password + '`',
+      '',
+      '_Puedes cambiar tu clave cuando quieras en_ *Cuenta > Cambiar mi contraseña*.'
     ].filter(Boolean).join('\n');
 
     if ($('credModalTitle')) $('credModalTitle').textContent = 'Acceso de ' + (nombre || username);
