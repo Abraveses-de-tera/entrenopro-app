@@ -105,7 +105,6 @@
   var pdfDestinoClienteId = null;
   var historialClienteWaTexto = '';
   var editandoEjercicioCatalogo = null;
-  var clienteWaRutinaActual = { cl: null, asig: null };
 
   function traducirErrorFirebase(err) {
     var msg = (err && err.message) ? String(err.message) : 'Error inesperado';
@@ -150,7 +149,7 @@
     }
   }
 
-  function construirTextoWhatsAppRutina(cl, asig, incluirResumen) {
+  function construirTextoWhatsAppRutina(cl, asig) {
     var url = obtenerUrlAppCliente();
     var nombre = (cl && (cl.displayName || cl.username)) || 'atleta';
     var usuario = (cl && (cl.username || cl.id)) || '';
@@ -159,28 +158,11 @@
       '',
       'Plan: ' + (asig && asig.titulo ? asig.titulo : 'Tu rutina activa'),
       'Enlace a tu App: ' + url,
-      'Tu usuario: ' + usuario,
-      '(Entra con tu usuario y la contraseña que te pasé; ahí podrás ver tus vídeos y apuntar tus pesos)'
+      'Usuario: ' + usuario,
+      'La contraseña es igual que el nombre (' + usuario + ').',
+      '',
+      'Puedes modificarla cuando quieras en la opción Cuenta > Cambiar mi contraseña.'
     ];
-
-    if (incluirResumen && asig && Array.isArray(asig.dias) && asig.dias.length > 0) {
-      lineas.push('');
-      lineas.push('RESUMEN DE TU RUTINA:');
-      asig.dias.forEach(function(d, idx) {
-        var nomDia = d.titulo ? (d.titulo + (d.nombre ? ': ' + d.nombre : '')) : ('DÍA ' + (idx + 1) + (d.nombre ? ': ' + d.nombre : ''));
-        lineas.push('• ' + nomDia);
-        (d.ejercicios || []).forEach(function(ex, eIdx) {
-          var nSeries = Array.isArray(ex.series) ? ex.series.length : 3;
-          var repsObj = (ex.series && ex.series[0] && ex.series[0].repeticionesObjetivo !== undefined) ? ex.series[0].repeticionesObjetivo : 10;
-          lineas.push('  ' + (eIdx + 1) + '. ' + ex.nombre + ' (' + nSeries + 'x' + repsObj + ')');
-        });
-      });
-    }
-
-    if (asig && asig.descripcion) {
-      lineas.push('');
-      lineas.push('Notas: ' + asig.descripcion);
-    }
 
     return lineas.join('\n');
   }
@@ -198,11 +180,9 @@
 
   function abrirModalWhatsAppRutina(cl, asig) {
     if (!cl || !asig) return;
-    clienteWaRutinaActual = { cl: cl, asig: asig };
     if ($('waRoutineModalTitle')) $('waRoutineModalTitle').textContent = 'Enviar rutina a ' + (cl.displayName || cl.username);
-    if ($('waRoutineIncludeSummaryChk')) $('waRoutineIncludeSummaryChk').checked = true;
     if ($('waRoutinePreviewTextarea')) {
-      $('waRoutinePreviewTextarea').value = construirTextoWhatsAppRutina(cl, asig, true);
+      $('waRoutinePreviewTextarea').value = construirTextoWhatsAppRutina(cl, asig);
     }
     actualizarEnlaceWhatsAppRutina();
     if ($('shareRoutineWhatsAppModal')) $('shareRoutineWhatsAppModal').classList.add('open');
@@ -1590,16 +1570,6 @@
     escuchar($('btnDoneWaRoutineModal'), 'click', function() { $('shareRoutineWhatsAppModal').classList.remove('open'); });
     escuchar($('waRoutinePhoneInput'), 'input', actualizarEnlaceWhatsAppRutina);
     escuchar($('waRoutinePreviewTextarea'), 'input', actualizarEnlaceWhatsAppRutina);
-    escuchar($('waRoutineIncludeSummaryChk'), 'change', function() {
-      if (clienteWaRutinaActual.cl && clienteWaRutinaActual.asig && $('waRoutinePreviewTextarea')) {
-        $('waRoutinePreviewTextarea').value = construirTextoWhatsAppRutina(
-          clienteWaRutinaActual.cl,
-          clienteWaRutinaActual.asig,
-          $('waRoutineIncludeSummaryChk').checked
-        );
-        actualizarEnlaceWhatsAppRutina();
-      }
-    });
     escuchar($('btnCopyWaRoutineText'), 'click', function() {
       var txt = $('waRoutinePreviewTextarea') ? $('waRoutinePreviewTextarea').value : '';
       if (txt && navigator.clipboard) {
