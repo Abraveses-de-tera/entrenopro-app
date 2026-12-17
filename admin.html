@@ -8,7 +8,7 @@
 
   <link rel="icon" type="image/png" href="icon.png">
   <link rel="apple-touch-icon" href="icon.png">
-  <link rel="stylesheet" href="styles.css?v=23">
+  <link rel="stylesheet" href="styles.css?v=24">
 </head>
 <body class="admin-body">
 
@@ -313,6 +313,41 @@
     </div>
   </div>
 
+  <!-- Modal Enviar Rutina Personalizada por WhatsApp -->
+  <div id="shareRoutineWhatsAppModal" class="modal-overlay">
+    <div class="modal-content" style="max-width:480px;">
+      <div class="modal-header">
+        <div>
+          <span class="badge-gold">WhatsApp · Rutina Personalizada</span>
+          <h3 id="waRoutineModalTitle" style="margin-top:4px;">Enviar rutina por WhatsApp</h3>
+        </div>
+        <button id="closeWaRoutineModalBtn" type="button" class="modal-close-btn">✕</button>
+      </div>
+      <div class="modal-body-scroll">
+        <p class="helper-text">Envía a tu cliente su enlace personal, usuario y el resumen de su rutina activa:</p>
+        <div class="form-stack" style="margin-bottom:10px;">
+          <div>
+            <label class="input-label" for="waRoutinePhoneInput">Teléfono WhatsApp del cliente (opcional, con prefijo ej. 34600112233)</label>
+            <input type="tel" id="waRoutinePhoneInput" class="form-input" placeholder="Déjalo vacío para elegir el contacto en WhatsApp">
+          </div>
+          <label style="display:flex; align-items:center; gap:8px; font-size:12px; color:var(--text-muted); cursor:pointer;">
+            <input type="checkbox" id="waRoutineIncludeSummaryChk" checked>
+            Incluir listado de días y ejercicios en el mensaje
+          </label>
+        </div>
+        <label class="input-label" for="waRoutinePreviewTextarea">Mensaje a enviar</label>
+        <textarea id="waRoutinePreviewTextarea" class="form-input" rows="10" style="font-size:12px; line-height:1.45;"></textarea>
+      </div>
+      <div class="modal-footer" style="flex-direction:column; gap:8px;">
+        <a id="btnSendRoutineWhatsApp" href="#" target="_blank" rel="noopener noreferrer" class="btn-whatsapp" style="width:100%;">Enviar por WhatsApp</a>
+        <div style="display:flex; gap:8px; width:100%;">
+          <button id="btnCopyWaRoutineText" type="button" class="btn-secondary" style="flex:1;">Copiar texto</button>
+          <button id="btnDoneWaRoutineModal" type="button" class="btn-primary" style="flex:1;">Cerrar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal Editar Datos del Cliente -->
   <div id="editClientModal" class="modal-overlay">
     <div class="modal-content" style="max-width:430px;">
@@ -603,11 +638,11 @@
   <script src="lib/pdf.min.js"></script>
   <script src="lib/pdf.worker.min.js"></script>
   <script src="lib/xlsx.mini.min.js"></script>
-  <script src="js/video-utils.js?v=23"></script>
-  <script src="js/ejercicios-db.js?v=23"></script>
-  <script src="js/pdf-parser.js?v=23"></script>
-  <script src="js/excel-catalog-importer.js?v=23"></script>
-  <script type="module" src="js/firebase-admin.js?v=23"></script>
-  <script src="js/admin-app.js?v=23"></script>
+  <script src="js/video-utils.js?v=24"></script>
+  <script src="js/ejercicios-db.js?v=24"></script>
+  <script src="js/pdf-parser.js?v=24"></script>
+  <script src="js/excel-catalog-importer.js?v=24"></script>
+  <script type="module" src="js/firebase-admin.js?v=24"></script>
+  <script src="js/admin-app.js?v=24"></script>
 </body>
 </html>

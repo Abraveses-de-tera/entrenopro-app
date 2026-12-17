@@ -82,7 +82,8 @@
 
   var SVG = {
     copy: '<svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>',
-    trash: '<svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>'
+    trash: '<svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>',
+    whatsapp: '<svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>'
   };
 
   // Estado local del panel admin
@@ -104,6 +105,7 @@
   var pdfDestinoClienteId = null;
   var historialClienteWaTexto = '';
   var editandoEjercicioCatalogo = null;
+  var clienteWaRutinaActual = { cl: null, asig: null };
 
   function traducirErrorFirebase(err) {
     var msg = (err && err.message) ? String(err.message) : 'Error inesperado';
@@ -146,6 +148,64 @@
     } catch (e) {
       return 'https://abraveses-de-tera.github.io/entrenopro-app/';
     }
+  }
+
+  function construirTextoWhatsAppRutina(cl, asig, incluirResumen) {
+    var url = obtenerUrlAppCliente();
+    var nombre = (cl && (cl.displayName || cl.username)) || 'atleta';
+    var usuario = (cl && (cl.username || cl.id)) || '';
+    var lineas = [
+      '¡Hola ' + nombre + '! Ya tienes lista tu rutina personalizada en CGM Performance (Carlos Graña):',
+      '',
+      'Plan: ' + (asig && asig.titulo ? asig.titulo : 'Tu rutina activa'),
+      'Enlace a tu App: ' + url,
+      'Tu usuario: ' + usuario,
+      '(Entra con tu usuario y la contraseña que te pasé; ahí podrás ver tus vídeos y apuntar tus pesos)'
+    ];
+
+    if (incluirResumen && asig && Array.isArray(asig.dias) && asig.dias.length > 0) {
+      lineas.push('');
+      lineas.push('RESUMEN DE TU RUTINA:');
+      asig.dias.forEach(function(d, idx) {
+        var nomDia = d.titulo ? (d.titulo + (d.nombre ? ': ' + d.nombre : '')) : ('DÍA ' + (idx + 1) + (d.nombre ? ': ' + d.nombre : ''));
+        lineas.push('• ' + nomDia);
+        (d.ejercicios || []).forEach(function(ex, eIdx) {
+          var nSeries = Array.isArray(ex.series) ? ex.series.length : 3;
+          var repsObj = (ex.series && ex.series[0] && ex.series[0].repeticionesObjetivo !== undefined) ? ex.series[0].repeticionesObjetivo : 10;
+          lineas.push('  ' + (eIdx + 1) + '. ' + ex.nombre + ' (' + nSeries + 'x' + repsObj + ')');
+        });
+      });
+    }
+
+    if (asig && asig.descripcion) {
+      lineas.push('');
+      lineas.push('Notas: ' + asig.descripcion);
+    }
+
+    return lineas.join('\n');
+  }
+
+  function actualizarEnlaceWhatsAppRutina() {
+    var tel = ($('waRoutinePhoneInput') && $('waRoutinePhoneInput').value || '').replace(/[^0-9]/g, '');
+    var texto = ($('waRoutinePreviewTextarea') && $('waRoutinePreviewTextarea').value) || '';
+    var btn = $('btnSendRoutineWhatsApp');
+    if (btn) {
+      btn.href = tel
+        ? ('https://wa.me/' + tel + '?text=' + encodeURIComponent(texto))
+        : ('https://wa.me/?text=' + encodeURIComponent(texto));
+    }
+  }
+
+  function abrirModalWhatsAppRutina(cl, asig) {
+    if (!cl || !asig) return;
+    clienteWaRutinaActual = { cl: cl, asig: asig };
+    if ($('waRoutineModalTitle')) $('waRoutineModalTitle').textContent = 'Enviar rutina a ' + (cl.displayName || cl.username);
+    if ($('waRoutineIncludeSummaryChk')) $('waRoutineIncludeSummaryChk').checked = true;
+    if ($('waRoutinePreviewTextarea')) {
+      $('waRoutinePreviewTextarea').value = construirTextoWhatsAppRutina(cl, asig, true);
+    }
+    actualizarEnlaceWhatsAppRutina();
+    if ($('shareRoutineWhatsAppModal')) $('shareRoutineWhatsAppModal').classList.add('open');
   }
 
   function abrirModalCredenciales(nombre, username, password, tituloRutina) {
@@ -359,6 +419,7 @@
       html += '  <div class="admin-client-actions">';
       if (asig) {
         html += '    <button type="button" class="btn-primary-sm btn-cl-edit-routine" data-cid="' + escaparHTML(cl.id) + '">Editar rutina</button>';
+        html += '    <button type="button" class="btn-whatsapp-sm btn-cl-wa-routine" data-cid="' + escaparHTML(cl.id) + '">' + SVG.whatsapp + ' WhatsApp rutina</button>';
       }
       html += '    <button type="button" class="btn-secondary-sm btn-cl-assign" data-cid="' + escaparHTML(cl.id) + '">' + (asig ? 'Cambiar rutina' : 'Asignar rutina') + '</button>';
       html += '    <button type="button" class="btn-secondary-sm btn-cl-logs" data-cid="' + escaparHTML(cl.id) + '">Sesiones (' + stats.total + ')</button>';
@@ -389,6 +450,16 @@
         if (!cl || !asig) return;
         builderContext = { modo: 'client_direct', clientId: cid, assignmentId: asig.id };
         abrirConstructorRutina(asig, 'Editando rutina asignada de ' + (cl.displayName || cl.username));
+      });
+    });
+
+    cont.querySelectorAll('.btn-cl-wa-routine').forEach(function(b) {
+      b.addEventListener('click', function() {
+        var cid = b.dataset.cid;
+        var cl = buscarCl(cid);
+        var asig = obtenerAsignacionActivaCliente(cid);
+        if (!cl || !asig) return;
+        abrirModalWhatsAppRutina(cl, asig);
       });
     });
 
@@ -1515,6 +1586,26 @@
     });
 
     // Asignar rutina
+    escuchar($('closeWaRoutineModalBtn'), 'click', function() { $('shareRoutineWhatsAppModal').classList.remove('open'); });
+    escuchar($('btnDoneWaRoutineModal'), 'click', function() { $('shareRoutineWhatsAppModal').classList.remove('open'); });
+    escuchar($('waRoutinePhoneInput'), 'input', actualizarEnlaceWhatsAppRutina);
+    escuchar($('waRoutinePreviewTextarea'), 'input', actualizarEnlaceWhatsAppRutina);
+    escuchar($('waRoutineIncludeSummaryChk'), 'change', function() {
+      if (clienteWaRutinaActual.cl && clienteWaRutinaActual.asig && $('waRoutinePreviewTextarea')) {
+        $('waRoutinePreviewTextarea').value = construirTextoWhatsAppRutina(
+          clienteWaRutinaActual.cl,
+          clienteWaRutinaActual.asig,
+          $('waRoutineIncludeSummaryChk').checked
+        );
+        actualizarEnlaceWhatsAppRutina();
+      }
+    });
+    escuchar($('btnCopyWaRoutineText'), 'click', function() {
+      var txt = $('waRoutinePreviewTextarea') ? $('waRoutinePreviewTextarea').value : '';
+      if (txt && navigator.clipboard) {
+        navigator.clipboard.writeText(txt).then(function() { mostrarToast('Rutina copiada para WhatsApp'); });
+      }
+    });
     escuchar($('closeAssignRoutineBtn'), 'click', function() { $('assignRoutineModal').classList.remove('open'); });
     escuchar($('btnAssignFromPdf'), 'click', function() {
       pdfDestinoClienteId = clienteAsignandoId;
