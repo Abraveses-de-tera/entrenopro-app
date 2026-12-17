@@ -125,7 +125,7 @@ async function loginEntrenador(identificador, password) {
   if (!idTrim || !password) {
     throw new Error('Introduce tu correo o usuario de entrenador y tu contraseña.');
   }
-  const emailLogin = idTrim.indexOf('@') !== -1 ? idTrim : construirEmailInterno(idTrim);
+  const emailLogin = idTrim.indexOf('@') !== -1 ? idTrim.toLowerCase() : construirEmailInterno(idTrim);
   try {
     const cred = await signInWithEmailAndPassword(auth, emailLogin, password);
     const ok = await verificarEsAdmin(cred.user);

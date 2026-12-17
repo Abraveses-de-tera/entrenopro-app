@@ -1,5 +1,5 @@
-// Service Worker exclusivo App Cliente CGM Performance (v22)
-const NOMBRE_CACHE = 'cgm-performance-v22';
+// Service Worker exclusivo App Cliente CGM Performance (v23)
+const NOMBRE_CACHE = 'cgm-performance-v23';
 const ARCHIVOS_CACHE = [
   './',
   './index.html',
@@ -38,6 +38,7 @@ self.addEventListener('activate', (evento) => {
 
 self.addEventListener('fetch', (evento) => {
   if (evento.request.method !== 'GET') return;
+  if (evento.request.url.indexOf('admin') !== -1) return;
   evento.respondWith(
     fetch(evento.request)
       .then((resp) => {
