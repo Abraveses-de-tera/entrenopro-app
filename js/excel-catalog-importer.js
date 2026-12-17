@@ -104,6 +104,9 @@
       vistosEnExcel[norm] = true;
 
       var urlRaw = colVideo ? String(fila[colVideo] || '').trim() : '';
+      if (/^(sin\s*v[ií]deo(?:\s+propio)?|no\s*disponible|ninguno|-)$/i.test(urlRaw)) {
+        urlRaw = '';
+      }
       var grupo = (colGrupo && String(fila[colGrupo] || '').trim()) || 'General';
       var notas = colNotas ? String(fila[colNotas] || '').trim() : '';
 
@@ -180,24 +183,57 @@
   }
 
   /**
-   * Lee un File (.xlsx, .xls o .csv) usando SheetJS local y devuelve filas de objetos
+   * Lee un File (.xlsx, .xls o .csv) usando SheetJS local y extrae enlaces/hipervínculos reales de celdas
    */
   async function leerArchivoExcel(archivo) {
     if (!archivo) throw new Error('Selecciona un archivo Excel (.xlsx, .xls) o CSV.');
     if (!global.XLSX) throw new Error('La librería de lectura Excel (XLSX) no se ha cargado.');
 
     var buffer = await archivo.arrayBuffer();
-    var wb = global.XLSX.read(buffer, { type: 'array' });
+    var wb = global.XLSX.read(buffer, { type: 'array', cellLinks: true });
     if (!wb.SheetNames || wb.SheetNames.length === 0) {
       throw new Error('El archivo Excel no contiene ninguna hoja.');
     }
-    var primeraHoja = wb.Sheets[wb.SheetNames[0]];
+    var nombreHoja = wb.SheetNames[0];
+    var primeraHoja = wb.Sheets[nombreHoja];
     var filas = global.XLSX.utils.sheet_to_json(primeraHoja, { defval: '' });
     if (!Array.isArray(filas) || filas.length === 0) {
       throw new Error('La primera hoja del Excel está vacía.');
     }
+
+    // Extraer hipervínculos reales de celdas (p. ej. "Ver vídeo" con link en Google Sheets)
+    try {
+      if (primeraHoja['!ref'] && global.XLSX.utils.decode_range) {
+        var rango = global.XLSX.utils.decode_range(primeraHoja['!ref']);
+        var cabeceras = [];
+        for (var C = rango.s.c; C <= rango.e.c; C++) {
+          var celCab = primeraHoja[global.XLSX.utils.encode_cell({ r: rango.s.r, c: C })];
+          cabeceras[C] = celCab ? String(celCab.v || '').trim() : '';
+        }
+        for (var R = rango.s.r + 1; R <= rango.e.r; R++) {
+          var filaObj = filas[R - (rango.s.r + 1)];
+          if (!filaObj) continue;
+          for (var cIdx = rango.s.c; cIdx <= rango.e.c; cIdx++) {
+            var colNom = cabeceras[cIdx];
+            if (!colNom) continue;
+            var celda = primeraHoja[global.XLSX.utils.encode_cell({ r: R, c: cIdx })];
+            if (!celda) continue;
+            var linkReal = '';
+            if (celda.l && celda.l.Target && /^https?:\/\//i.test(String(celda.l.Target))) {
+              linkReal = String(celda.l.Target).trim();
+            } else if (celda.f && /HYPERLINK\s*\(\s*"([^"]+)"/i.test(String(celda.f))) {
+              linkReal = String(celda.f).match(/HYPERLINK\s*\(\s*"([^"]+)"/i)[1].trim();
+            }
+            if (linkReal) {
+              filaObj[colNom] = linkReal;
+            }
+          }
+        }
+      }
+    } catch (e) {}
+
     return {
-      hoja: wb.SheetNames[0],
+      hoja: nombreHoja,
       filas: filas
     };
   }

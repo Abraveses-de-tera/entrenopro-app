@@ -60,6 +60,7 @@
     'triceps tras nuca unilateral': 'press trasnuca con mancuerna a una mano',
     'copa triceps': 'press trasnuca con mancuerna a una mano',
     'curl martillo': 'curl martillo mancuernas',
+    'press frances con barra z': 'press frances',
     'fondos': 'fondos',
     'fondos en paralelas': 'fondos'
   };
