@@ -152,11 +152,6 @@ html, body {
   border-color: var(--accent);
 }
 
-.header-profile-pill .caret {
-  font-size: 10px;
-  color: var(--text-dim);
-}
-
 .header-actions {
   display: flex;
   gap: 6px;
@@ -481,16 +476,6 @@ html, body {
   border-radius: 999px;
 }
 
-.badge-accent {
-  background: rgba(223, 184, 91, 0.18);
-  color: var(--accent-light);
-  border: 1px solid var(--border-accent);
-  font-size: 11px;
-  font-weight: 800;
-  padding: 2px 8px;
-  border-radius: 999px;
-}
-
 .badge-info {
   background: var(--bg-elevated);
   color: var(--text-dim);
@@ -573,44 +558,8 @@ html, body {
 }
 
 /* =============================================================================
-   PESTAÑA ENTRENAR: SESIÓN LIBRE + RUTINAS + DÍAS
+   PESTAÑA ENTRENAR: DÍAS Y ACCIONES
    ============================================================================= */
-.quick-start-card {
-  position: relative;
-  overflow: hidden;
-  background:
-    radial-gradient(circle at 92% 18%, rgba(223, 184, 91, 0.2), transparent 55%),
-    linear-gradient(135deg, #282319 0%, #1c1e27 55%, #161820 100%);
-  border: 1px solid var(--border-accent);
-  border-radius: var(--radius-lg);
-  padding: 17px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 18px;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(246, 220, 146, 0.2);
-}
-
-.quick-start-info h2 {
-  font-size: 17px;
-  font-weight: 900;
-  letter-spacing: -0.2px;
-  margin-top: 6px;
-  color: #fff;
-}
-
-.quick-start-info p {
-  font-size: 12px;
-  color: var(--text-dim);
-}
-
-.btn-start-freestyle {
-  white-space: nowrap;
-  padding: 10px 14px;
-  font-size: 13px;
-}
-
 .routine-action-bar {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -847,29 +796,34 @@ html, body {
 }
 
 .exercise-name {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 800;
+  letter-spacing: -0.15px;
+  line-height: 1.25;
 }
 
 .exercise-tools-btns {
   display: flex;
-  gap: 5px;
+  gap: 6px;
   align-items: center;
+  flex-shrink: 0;
 }
 
 .btn-video-trigger {
-  background: linear-gradient(135deg, rgba(246, 220, 146, 0.2) 0%, rgba(223, 184, 91, 0.1) 100%);
+  min-height: 40px;
+  background: linear-gradient(135deg, rgba(246, 220, 146, 0.22) 0%, rgba(223, 184, 91, 0.12) 100%);
   border: 1px solid var(--border-accent);
   color: var(--accent-light);
-  padding: 6px 11px;
+  padding: 8px 13px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   cursor: pointer;
-  box-shadow: 0 3px 10px rgba(223, 184, 91, 0.14);
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(223, 184, 91, 0.16);
   transition: transform 0.13s var(--ease-ui), background 0.16s ease, box-shadow 0.16s ease;
 }
 
@@ -914,24 +868,26 @@ html, body {
 
 .set-row-header {
   display: grid;
-  grid-template-columns: 28px 1fr 64px 58px 42px;
+  grid-template-columns: 28px 1fr 66px 60px 44px;
   gap: 6px;
   font-size: 10px;
-  font-weight: 700;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
   color: var(--text-dim);
   text-align: center;
-  padding: 0 2px;
+  padding: 0 4px;
 }
 
 .set-row {
   display: grid;
-  grid-template-columns: 28px 1fr 64px 58px 44px;
+  grid-template-columns: 28px 1fr 66px 60px 44px;
   gap: 6px;
   align-items: center;
-  padding: 6px 4px;
+  padding: 7px 4px;
   background: rgba(255, 255, 255, 0.025);
-  border: 1px solid rgba(255, 255, 255, 0.04);
-  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 11px;
   transition: background 0.18s ease, border-color 0.18s ease;
 }
 
@@ -996,13 +952,14 @@ html, body {
 
 .set-input {
   width: 100%;
+  min-height: 42px;
   background: var(--bg-input);
   border: 1px solid var(--border-subtle);
   color: #fff;
   padding: 8px 4px;
-  border-radius: 8px;
+  border-radius: 9px;
   text-align: center;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
@@ -1014,15 +971,20 @@ html, body {
 }
 
 .check-btn {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 11px;
   border: 1px solid var(--border-highlight);
   background: linear-gradient(180deg, #2d3140 0%, #232734 100%);
   color: var(--text-dim);
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 900;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   transition: transform 0.13s var(--ease-ui), background 0.16s ease, box-shadow 0.16s ease;
 }
 
@@ -1055,10 +1017,6 @@ html, body {
   font-size: 11px;
   font-weight: 700;
   cursor: pointer;
-}
-
-.active-workout-bottom-actions {
-  margin-top: 14px;
 }
 
 /* =============================================================================
@@ -1104,7 +1062,7 @@ html, body {
 .timer-ring-fill { fill: none; stroke: var(--accent); stroke-width: 4; stroke-dasharray: 113.1; stroke-dashoffset: 0; transition: stroke-dashoffset 0.25s linear; }
 
 .timer-info small { display: block; font-size: 10px; color: var(--text-dim); }
-.timer-info strong { font-size: 17px; font-family: monospace; color: var(--accent-light); }
+.timer-info strong { font-size: 18px; font-weight: 900; font-variant-numeric: tabular-nums; color: var(--accent-light); }
 
 .timer-controls { display: flex; gap: 6px; }
 .timer-btn {
@@ -1422,28 +1380,6 @@ html, body {
   margin-top: 8px;
 }
 
-.profiles-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.profile-row-card {
-  background: var(--bg-input);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-  padding: 12px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-}
-
-.profile-row-card.active {
-  border-color: var(--accent);
-  background: rgba(223, 184, 91, 0.08);
-}
-
 .settings-list {
   display: flex;
   flex-direction: column;
@@ -1664,7 +1600,8 @@ html, body {
 
 .wc-stat-pill strong {
   display: block;
-  font-size: 16px;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
   color: var(--accent-light);
 }
 
@@ -1775,26 +1712,13 @@ html, body {
   white-space: nowrap;
 }
 
-.cloud-client-card {
-  background: var(--bg-input);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-  padding: 12px;
-}
-
-.cloud-client-actions {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin-top: 8px;
-}
-
 .workout-progress-wrap {
-  background: var(--bg-card);
+  background: linear-gradient(180deg, var(--bg-card-top) 0%, var(--bg-card) 100%);
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-  padding: 8px 12px;
-  margin-bottom: 12px;
+  border-radius: var(--radius-md);
+  padding: 10px 13px;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow-card);
 }
 
 .workout-progress-top {
@@ -1933,28 +1857,6 @@ html, body {
   text-align: center;
 }
 
-/* Selector Avatar */
-.avatar-picker-row {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.avatar-opt {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-input);
-  font-size: 20px;
-  cursor: pointer;
-}
-
-.avatar-opt.active {
-  border-color: var(--accent);
-  background: var(--accent-glow);
-}
-
 /* Discos rápidos y tipo serie */
 .quick-plate-box {
   background: var(--bg-input);
@@ -1963,7 +1865,7 @@ html, body {
   margin-bottom: 12px;
 }
 
-.quick-plate-total strong { font-size: 30px; color: var(--accent-light); }
+.quick-plate-total strong { font-size: 30px; font-variant-numeric: tabular-nums; color: var(--accent-light); }
 .quick-plate-adj-row { display: flex; justify-content: center; gap: 8px; margin-top: 10px; }
 .quick-plate-adj-btn {
   background: var(--bg-elevated);
@@ -2064,13 +1966,7 @@ html, body {
   flex-shrink: 0;
 }
 
-.avatar-opt {
-  font-size: 15px !important;
-  font-weight: 800;
-  color: var(--text-main);
-}
-
-/* Control de visibilidad Admin vs Cliente (legacy limpio) */
+/* Pantalla de acceso */
 .auth-gate-shell {
   min-height: 100vh;
   min-height: 100dvh;
@@ -2078,6 +1974,9 @@ html, body {
   align-items: center;
   justify-content: center;
   padding: 20px 16px;
+  background:
+    radial-gradient(ellipse 85% 320px at 50% 8%, rgba(223, 184, 91, 0.13), transparent 72%),
+    radial-gradient(circle at 80% 85%, rgba(56, 189, 248, 0.05), transparent 45%);
 }
 
 .auth-gate-card {
@@ -2138,12 +2037,6 @@ html, body {
   text-align: center;
   padding-top: 12px;
   border-top: 1px solid var(--border-subtle);
-}
-
-.auth-gate-shell {
-  background:
-    radial-gradient(ellipse 85% 320px at 50% 8%, rgba(223, 184, 91, 0.13), transparent 72%),
-    radial-gradient(circle at 80% 85%, rgba(56, 189, 248, 0.05), transparent 45%);
 }
 
 .auth-gate-pro {
@@ -2380,16 +2273,6 @@ html, body {
 
 .admin-catalog-filters-3 {
   grid-template-columns: 1fr 170px 175px;
-}
-
-.check-btn {
-  min-width: 44px;
-  min-height: 44px;
-}
-
-.btn-video-trigger {
-  min-height: 36px;
-  padding: 6px 11px;
 }
 
 @media (max-width: 600px) {
