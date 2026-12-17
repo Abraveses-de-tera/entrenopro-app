@@ -143,9 +143,9 @@
 
   function obtenerUrlAppCliente() {
     try {
-      return new URL('./index.html', global.location.href).href;
+      return new URL('./', global.location.href).href;
     } catch (e) {
-      return 'https://abraveses-de-tera.github.io/entrenopro-app/';
+      return 'https://cgmperformance.web.app/';
     }
   }
 
