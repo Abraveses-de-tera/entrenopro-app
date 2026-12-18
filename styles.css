@@ -52,7 +52,13 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-html, body {
+html {
+  background-color: var(--bg-body);
+  overscroll-behavior-y: contain;
+  overflow-x: clip;
+}
+
+body {
   background-color: var(--bg-body);
   background-image:
     radial-gradient(ellipse 90% 420px at 50% -110px, rgba(223, 184, 91, 0.11), transparent 72%),
@@ -67,7 +73,7 @@ html, body {
   min-height: 100vh;
   min-height: 100dvh;
   padding-bottom: calc(108px + env(safe-area-inset-bottom));
-  overflow-x: hidden;
+  overflow-x: clip;
   overscroll-behavior-y: contain;
   transition: background-color 0.25s ease, color 0.25s ease;
 }
