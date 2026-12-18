@@ -329,7 +329,22 @@ body.admin-body::before {
   box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.5);
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  padding: 6px 6px calc(7px + env(safe-area-inset-bottom));
+  gap: 4px;
+  padding: 6px 8px calc(7px + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 700px) {
+  .bottom-nav {
+    left: 50%;
+    right: auto;
+    width: min(720px, calc(100% - 32px));
+    transform: translateX(-50%);
+    bottom: 12px;
+    border-radius: 18px;
+    border: 1px solid rgba(223, 184, 91, 0.3);
+    padding: 6px 10px;
+    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55);
+  }
 }
 
 .nav-btn {
@@ -2873,12 +2888,51 @@ html[data-theme="light"] {
 }
 
 [data-theme="light"] .app-header,
-[data-theme="light"] .bottom-nav,
 [data-theme="light"] .active-workout-bar {
-  background: rgba(255, 255, 255, 0.92);
-  border-color: rgba(15, 23, 42, 0.1);
+  background: rgba(255, 255, 255, 0.95);
+  border-color: #cbd5e1;
   box-shadow: 0 6px 22px rgba(15, 23, 42, 0.08);
 }
+
+[data-theme="light"] .bottom-nav {
+  background: rgba(255, 255, 255, 0.97);
+  border-top: 1.5px solid #cbd5e1;
+  border-color: #cbd5e1;
+  box-shadow: 0 -8px 26px rgba(15, 23, 42, 0.11);
+}
+
+[data-theme="light"] .nav-btn {
+  color: #334155;
+}
+
+[data-theme="light"] .nav-btn.active {
+  background: #fef3c7;
+  color: #78350f;
+  border: 1.5px solid #d97706;
+  box-shadow: 0 2px 8px rgba(217, 119, 6, 0.18);
+}
+
+[data-theme="light"] .nav-btn.active .nav-icon {
+  background: rgba(180, 83, 9, 0.14);
+}
+
+/* Reemplazar trazos pastel por colores intensos legibles en Modo Claro */
+[data-theme="light"] [stroke="#f6dc92"],
+[data-theme="light"] [stroke="#dfb85b"],
+[data-theme="light"] [stroke="#f3d689"] { stroke: #92400e !important; }
+[data-theme="light"] [fill="#f6dc92"] { fill: #92400e !important; }
+[data-theme="light"] [stroke="#38bdf8"] { stroke: #0369a1 !important; }
+[data-theme="light"] [fill="#38bdf8"] { fill: #0284c7 !important; }
+[data-theme="light"] [stroke="#4ade80"] { stroke: #15803d !important; }
+[data-theme="light"] [fill="#4ade80"] { fill: #15803d !important; }
+[data-theme="light"] [stroke="#fb923c"] { stroke: #c2410c !important; }
+[data-theme="light"] [fill="#fb923c"] { fill: #ea580c !important; }
+[data-theme="light"] [stroke="#c084fc"] { stroke: #7e22ce !important; }
+[data-theme="light"] [fill="#c084fc"] { fill: #9333ea !important; }
+[data-theme="light"] [stroke="#fb7185"] { stroke: #be123c !important; }
+[data-theme="light"] #themeToggleBtn svg { color: #78350f !important; }
+[data-theme="light"] #wakeLockBtn svg { color: #b45309 !important; }
+[data-theme="light"] #soundToggleBtn svg { color: #0369a1 !important; }
 
 [data-theme="light"] .brand-info h1 {
   color: #946509;
@@ -2888,10 +2942,40 @@ html[data-theme="light"] {
 [data-theme="light"] .modal-content,
 [data-theme="light"] .catalog-ex-item,
 [data-theme="light"] .history-item-card,
+[data-theme="light"] .card-block,
+[data-theme="light"] .stat-box,
+[data-theme="light"] .client-week-pill,
+[data-theme="light"] .exercise-card,
+[data-theme="light"] .routine-item-card,
 [data-theme="light"] .routine-hero-pro {
   background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
-  border-color: rgba(15, 23, 42, 0.12);
-  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+  border: 1.5px solid #cbd5e1;
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.08);
+}
+
+[data-theme="light"] .direct-day-card {
+  background: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
+}
+
+[data-theme="light"] .direct-day-badge {
+  background: #f1f5f9;
+  color: #1e293b;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+}
+
+[data-theme="light"] .direct-day-card.suggested .direct-day-badge {
+  background: #fef3c7;
+  color: #78350f;
+  border-color: #d97706;
+}
+
+[data-theme="light"] .icon-btn.active {
+  background: #fef3c7;
+  border-color: #d97706;
 }
 
 [data-theme="light"] .btn-secondary,
@@ -2988,12 +3072,12 @@ html[data-theme="light"] {
 [data-theme="light"] .plate-color-5  { border-color: #64748b; background: #f1f5f9; color: #0f172a; }
 [data-theme="light"] .plate-color-2_5 { border-color: #94a3b8; background: #e2e8f0; color: #1e293b; }
 [data-theme="light"] .plate-color-1_25 { border-color: #94a3b8; background: #e2e8f0; color: #334155; }
-[data-theme="light"] .ico-gold { color: #946509; }
-[data-theme="light"] .ico-emerald { color: #15803d; }
-[data-theme="light"] .ico-sky { color: #0369a1; }
-[data-theme="light"] .ico-amber { color: #c2410c; }
-[data-theme="light"] .ico-purple { color: #7e22ce; }
-[data-theme="light"] .ico-rose { color: #be123c; }
+[data-theme="light"] .ico-gold { background: #fef3c7; border-color: #d97706; color: #78350f; }
+[data-theme="light"] .ico-emerald { background: #dcfce7; border-color: #16a34a; color: #15803d; }
+[data-theme="light"] .ico-sky { background: #e0f2fe; border-color: #0284c7; color: #0369a1; }
+[data-theme="light"] .ico-amber { background: #ffedd5; border-color: #ea580c; color: #c2410c; }
+[data-theme="light"] .ico-purple { background: #f3e8ff; border-color: #9333ea; color: #7e22ce; }
+[data-theme="light"] .ico-rose { background: #ffe4e6; border-color: #e11d48; color: #be123c; }
 [data-theme="light"] .app-toast {
   background: #0f172a;
   color: #f8fafc;
