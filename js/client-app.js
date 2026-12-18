@@ -2296,10 +2296,12 @@
       if (!('wakeLock' in navigator)) return mostrarToast('Tu navegador no soporta bloqueo de pantalla');
       if (bloqueoPantalla) {
         bloqueoPantalla.release(); bloqueoPantalla = null; $('wakeLockBtn').classList.remove('active');
-        mostrarToast('Bloqueo de pantalla desactivado');
+        $('wakeLockBtn').setAttribute('aria-pressed', 'false');
+        mostrarToast('Pantalla siempre encendida desactivada');
       } else {
         navigator.wakeLock.request('screen').then(function(s) {
           bloqueoPantalla = s; $('wakeLockBtn').classList.add('active');
+          $('wakeLockBtn').setAttribute('aria-pressed', 'true');
           mostrarToast('Pantalla siempre encendida activada');
         }).catch(function() {});
       }
@@ -2567,7 +2569,7 @@
 
     // Service Worker & PWA install banner
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js?v=55').then(function(reg) {
+      navigator.serviceWorker.register('./sw.js?v=56').then(function(reg) {
         reg.addEventListener('updatefound', function() {
           var nuevoSw = reg.installing;
           if (!nuevoSw) return;
