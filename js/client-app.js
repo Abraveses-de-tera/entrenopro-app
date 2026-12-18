@@ -326,6 +326,7 @@
       if (heroCard) heroCard.style.display = 'none';
       if (emptyCard) emptyCard.style.display = 'block';
       if (daysSection) daysSection.style.display = 'none';
+      renderizarLobbyTrofeosMotivacion(datos, est);
       return;
     }
 
@@ -377,6 +378,116 @@
         card.addEventListener('click', function() {
           iniciarEntrenamientoDesdeRutina(activa, parseInt(card.dataset.dayIdx, 10));
         });
+      });
+    }
+
+    renderizarLobbyTrofeosMotivacion(datos, est);
+  }
+
+  function renderizarLobbyTrofeosMotivacion(datos, est) {
+    var hub = $('lobbyTrophyMotivationCard');
+    if (!hub || !Charts || !Charts.calcularTrofeosCliente) return;
+
+    var hist = (datos && datos.historial) || [];
+    var perfTrf = (est && est.perfil && Array.isArray(est.perfil.awardedTrophies))
+      ? est.perfil.awardedTrophies
+      : ((datos && datos.perfil && Array.isArray(datos.perfil.awardedTrophies)) ? datos.perfil.awardedTrophies : []);
+    var trfCli = Charts.calcularTrofeosCliente(hist, perfTrf);
+    var catalogo = trfCli.catalogo || [];
+    var actual = trfCli.desbloqueados.length > 0
+      ? trfCli.desbloqueados[trfCli.desbloqueados.length - 1]
+      : (trfCli.premiosCoach[0] || null);
+    var proxItem = null;
+    for (var i = 0; i < catalogo.length; i++) {
+      if (!catalogo[i].desbloqueado) { proxItem = catalogo[i]; break; }
+    }
+
+    var actualCardItem = actual || catalogo[0];
+    var totalTrofeos = trfCli.todos ? trfCli.todos.length : 0;
+
+    var msgProx = '';
+    if (proxItem) {
+      var faltanSes = trfCli.proximo ? Math.max(0, trfCli.proximo.reqSesiones - trfCli.totalSesiones) : 0;
+      var faltanSem = trfCli.proximo ? Math.max(0, trfCli.proximo.reqRacha - trfCli.rachaSemanas) : 0;
+      if (proxItem.progresoPct >= 75) {
+        msgProx = '¡Casi lo tienes! Te faltan ' + faltanSes + (faltanSes === 1 ? ' entreno' : ' entrenos') + ' o ' + faltanSem + ' sem de racha.';
+      } else if (trfCli.totalSesiones === 0) {
+        msgProx = 'Completa tu primer entreno hoy y desbloquea el rango Bronce.';
+      } else {
+        msgProx = 'Si sigues así: ' + proxItem.progresoTexto;
+      }
+    } else {
+      msgProx = '¡Nivel máximo conquistado! Eres un referente en CGM Performance.';
+    }
+
+    var maxItem = actual || catalogo[catalogo.length - 1];
+    var html = '<div class="lobby-trophy-hub-head">';
+    html += '  <div class="lobby-trophy-hub-title">';
+    html += '    <span class="badge-gold">Tu Constancia</span>';
+    html += '    <span>' + totalTrofeos + (totalTrofeos === 1 ? ' trofeo ganado' : ' trofeos ganados') + '</span>';
+    html += '  </div>';
+    html += '  <button type="button" class="btn-ghost-sm btn-lobby-go-trophies" style="color:var(--accent-light);">Ver todos →</button>';
+    html += '</div>';
+
+    html += '<div class="lobby-trophy-split">';
+    if (actualCardItem) {
+      html += '  <button type="button" class="lobby-trophy-pane is-current tier-' + escaparHTML(actualCardItem.tier) + '" data-lobby-trf="actual">';
+      html +=      Charts.svgTrofeoPorTier(actualCardItem.tier);
+      html += '    <div class="lobby-trophy-pane-body">';
+      html += '      <span class="lobby-trophy-kicker">' + (actual ? ('Tu trofeo · Rango ' + escaparHTML(actual.rangoLabel || actual.tier)) : 'Tu primer objetivo') + '</span>';
+      html += '      <span class="lobby-trophy-name">' + escaparHTML(actual ? actual.nombre : actualCardItem.nombre) + '</span>';
+      html += '      <span class="lobby-trophy-sub">' + (actual ? 'Toca para verlo en 3D o compartir' : escaparHTML(actualCardItem.motivo)) + '</span>';
+      html += '    </div>';
+      html += '  </button>';
+    }
+
+    var objetivoItem = proxItem || maxItem;
+    if (objetivoItem) {
+      var pct = proxItem ? (proxItem.progresoPct || 0) : 100;
+      html += '  <button type="button" class="lobby-trophy-pane is-next" data-lobby-trf="proximo">';
+      html +=      Charts.svgTrofeoPorTier(objetivoItem.tier);
+      html += '    <div class="lobby-trophy-pane-body">';
+      html += '      <span class="lobby-trophy-kicker">' + (proxItem ? ('Próximo logro · Rango ' + escaparHTML(proxItem.rangoLabel || proxItem.tier)) : 'Rango Máximo') + '</span>';
+      html += '      <span class="lobby-trophy-name">' + escaparHTML(objetivoItem.nombre) + '</span>';
+      html += '      <span class="lobby-trophy-sub">' + escaparHTML(msgProx) + '</span>';
+      html += '      <div class="lobby-trophy-progress-row">';
+      html += '        <div class="trophy-mini-progress"><span style="width:' + pct + '%;"></span></div>';
+      html += '        <span class="lobby-trophy-pct">' + pct + '%</span>';
+      html += '      </div>';
+      html += '    </div>';
+      html += '  </button>';
+    }
+    html += '</div>';
+
+    hub.innerHTML = html;
+    hub.style.display = 'block';
+
+    var btnVerTodos = hub.querySelector('.btn-lobby-go-trophies');
+    if (btnVerTodos) {
+      btnVerTodos.addEventListener('click', function() {
+        vibrar([15]);
+        cambiarPestana('tab-progress');
+        setTimeout(function() {
+          if ($('clientTrophiesCard') && $('clientTrophiesCard').scrollIntoView) {
+            $('clientTrophiesCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        }, 120);
+      });
+    }
+    var btnActual = hub.querySelector('[data-lobby-trf="actual"]');
+    if (btnActual && actualCardItem) {
+      btnActual.addEventListener('click', function() {
+        AudioGym.destelloTrofeo();
+        vibrar([18]);
+        abrirModalInspeccionTrofeo(actualCardItem);
+      });
+    }
+    var btnProx = hub.querySelector('[data-lobby-trf="proximo"]');
+    if (btnProx && objetivoItem) {
+      btnProx.addEventListener('click', function() {
+        AudioGym.destelloTrofeo();
+        vibrar([18]);
+        abrirModalInspeccionTrofeo(objetivoItem);
       });
     }
   }
@@ -2569,7 +2680,7 @@
 
     // Service Worker & PWA install banner
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js?v=56').then(function(reg) {
+      navigator.serviceWorker.register('./sw.js?v=57').then(function(reg) {
         reg.addEventListener('updatefound', function() {
           var nuevoSw = reg.installing;
           if (!nuevoSw) return;
