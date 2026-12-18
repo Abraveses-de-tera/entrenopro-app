@@ -42,7 +42,7 @@
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 
   <script>try{if(localStorage.getItem('cgm_theme_mode')==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}</script>
-  <link rel="stylesheet" href="styles.css?v=41">
+  <link rel="stylesheet" href="styles.css?v=42">
 </head>
 <body>
 
@@ -486,10 +486,10 @@
             <span class="badge-gold">Método CGM</span>
           </div>
           <div style="display:flex; flex-direction:column; gap:8px; font-size:12px; color:var(--text-muted);">
-            <div><strong style="color:#f87171;">Serie fuerte:</strong> El máximo peso que puedas mover con buena técnica.</div>
-            <div><strong style="color:#f3d689;">Serie ligera (−20 %):</strong> Quitas un 20 % de peso respecto a la serie anterior para hacer las mismas repeticiones o alguna más.</div>
-            <div><strong style="color:#c084fc;">Seguida bajando peso:</strong> Al terminar, bajas peso al momento y sigues sin descansar.</div>
-            <div><strong style="color:#fb7185;">Hasta no poder más:</strong> Todas las repeticiones posibles manteniendo buena postura.</div>
+            <div><strong class="term-strong">Serie fuerte:</strong> El máximo peso que puedas mover con buena técnica.</div>
+            <div><strong class="term-drop20">Serie ligera (−20 %):</strong> Quitas un 20 % de peso respecto a la serie anterior para hacer las mismas repeticiones o alguna más.</div>
+            <div><strong class="term-dropset">Seguida bajando peso:</strong> Al terminar, bajas peso al momento y sigues sin descansar.</div>
+            <div><strong class="term-fail">Hasta no poder más:</strong> Todas las repeticiones posibles manteniendo buena postura.</div>
           </div>
         </div>
       </section>
@@ -896,23 +896,23 @@
           <span class="set-tag normal">SERIE</span>
         </button>
         <button type="button" class="btn-set-type-opt" data-type="calentamiento" data-badge="CAL">
-          <div><strong style="color:#f59e0b;">Calentamiento</strong><small>Serie suave para entrar en calor</small></div>
+          <div><strong class="term-warm">Calentamiento</strong><small>Serie suave para entrar en calor</small></div>
           <span class="set-tag calentamiento">CAL</span>
         </button>
         <button type="button" class="btn-set-type-opt" data-type="pesada" data-badge="FUERTE">
-          <div><strong style="color:#f87171;">Serie fuerte</strong><small>La serie más pesada del ejercicio</small></div>
+          <div><strong class="term-strong">Serie fuerte</strong><small>La serie más pesada del ejercicio</small></div>
           <span class="set-tag pesada">FUERTE</span>
         </button>
         <button type="button" class="btn-set-type-opt" data-type="descarga" data-badge="LIGERA -20%">
-          <div><strong style="color:#fbbf24;">Más ligera (−20 %)</strong><small>Un 20 % menos de peso</small></div>
+          <div><strong class="term-drop20">Más ligera (−20 %)</strong><small>Un 20 % menos de peso</small></div>
           <span class="set-tag descarga">LIGERA</span>
         </button>
         <button type="button" class="btn-set-type-opt" data-type="descendente" data-badge="BAJANDO PESO">
-          <div><strong style="color:#c084fc;">Seguida bajando peso</strong><small>Bajas kilos y sigues sin descansar</small></div>
+          <div><strong class="term-dropset">Seguida bajando peso</strong><small>Bajas kilos y sigues sin descansar</small></div>
           <span class="set-tag descendente">BAJANDO</span>
         </button>
         <button type="button" class="btn-set-type-opt" data-type="fallo" data-badge="AL LÍMITE">
-          <div><strong style="color:#fb7185;">Hasta no poder más</strong><small>Todas las repeticiones que puedas</small></div>
+          <div><strong class="term-fail">Hasta no poder más</strong><small>Todas las repeticiones que puedas</small></div>
           <span class="set-tag fallo">AL LÍMITE</span>
         </button>
       </div>
@@ -946,11 +946,11 @@
   <div id="appToast" class="app-toast"></div>
 
   <!-- Scripts Exclusivos de Cliente (SIN parser PDF, SIN lector Excel, SIN Admin, SIN URLs públicas) -->
-  <script src="js/client-storage.js?v=41"></script>
-  <script src="js/video-utils.js?v=41"></script>
-  <script src="js/client-exercises.js?v=41"></script>
-  <script src="js/charts.js?v=41"></script>
-  <script type="module" src="js/firebase-client.js?v=41"></script>
-  <script src="js/client-app.js?v=41"></script>
+  <script src="js/client-storage.js?v=42"></script>
+  <script src="js/video-utils.js?v=42"></script>
+  <script src="js/client-exercises.js?v=42"></script>
+  <script src="js/charts.js?v=42"></script>
+  <script type="module" src="js/firebase-client.js?v=42"></script>
+  <script src="js/client-app.js?v=42"></script>
 </body>
 </html>

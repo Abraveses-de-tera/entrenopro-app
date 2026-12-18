@@ -2893,8 +2893,50 @@ html[data-theme="light"] {
 [data-theme="light"] .stat-box.stat-emerald .stat-value { color: #15803d; }
 [data-theme="light"] .stat-box.stat-sky .stat-value { color: #0369a1; }
 [data-theme="light"] .stat-box.stat-purple .stat-value { color: #7e22ce; }
-[data-theme="light"] .direct-day-go { color: #0284c7; }
-[data-theme="light"] .direct-day-card.suggested .direct-day-go { color: #946509; }
+[data-theme="light"] .client-week-pill.week-emerald strong { color: #15803d; }
+[data-theme="light"] .client-week-pill.week-sky strong { color: #0369a1; }
+[data-theme="light"] .direct-day-go { color: #0369a1; }
+[data-theme="light"] .direct-day-card.suggested .direct-day-go { color: #78350f; }
+[data-theme="light"] .badge-gold {
+  background: #fef3c7;
+  color: #78350f;
+  border-color: #d97706;
+}
+[data-theme="light"] .btn-video-trigger {
+  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+  color: #78350f;
+  border-color: #d97706;
+}
+[data-theme="light"] .modal-close-btn {
+  background: #e2e8f0;
+  color: #0f172a;
+  border-color: rgba(15, 23, 42, 0.16);
+}
+[data-theme="light"] .set-tag.calentamiento {
+  background: #fef3c7;
+  color: #92400e;
+  border-color: #d97706;
+}
+[data-theme="light"] .btn-ghost-sm {
+  color: #334155;
+  border-color: rgba(15, 23, 42, 0.22);
+}
+[data-theme="light"] .wc-pr-box {
+  color: #15803d;
+  background: rgba(34, 197, 94, 0.12);
+}
+[data-theme="light"] .btn-whatsapp-sm {
+  color: #15803d;
+  background: rgba(34, 197, 94, 0.14);
+  border-color: rgba(21, 128, 61, 0.35);
+}
+[data-theme="light"] .plate-color-25 { border-color: #dc2626; background: #fee2e2; color: #991b1b; }
+[data-theme="light"] .plate-color-20 { border-color: #2563eb; background: #dbeafe; color: #1e40af; }
+[data-theme="light"] .plate-color-15 { border-color: #ca8a04; background: #fef9c3; color: #854d0e; }
+[data-theme="light"] .plate-color-10 { border-color: #16a34a; background: #dcfce7; color: #166534; }
+[data-theme="light"] .plate-color-5  { border-color: #64748b; background: #f1f5f9; color: #0f172a; }
+[data-theme="light"] .plate-color-2_5 { border-color: #94a3b8; background: #e2e8f0; color: #1e293b; }
+[data-theme="light"] .plate-color-1_25 { border-color: #94a3b8; background: #e2e8f0; color: #334155; }
 [data-theme="light"] .ico-gold { color: #946509; }
 [data-theme="light"] .ico-emerald { color: #15803d; }
 [data-theme="light"] .ico-sky { color: #0369a1; }
@@ -3342,6 +3384,32 @@ html[data-theme="light"] {
   border: 1px dashed rgba(223, 184, 91, 0.35);
   font-size: 12px;
   color: var(--text-muted);
+}
+
+.chart-diff-pos { color: #4ade80; font-weight: 700; }
+.chart-diff-neg { color: #f87171; font-weight: 700; }
+[data-theme="light"] .chart-diff-pos { color: #15803d; }
+[data-theme="light"] .chart-diff-neg { color: #dc2626; }
+
+.term-strong { color: #f87171; }
+.term-warm { color: #f59e0b; }
+.term-drop20 { color: #f3d689; }
+.term-dropset { color: #c084fc; }
+.term-fail { color: #fb7185; }
+
+[data-theme="light"] .term-strong { color: #b91c1c; }
+[data-theme="light"] .term-warm { color: #b45309; }
+[data-theme="light"] .term-drop20 { color: #92400e; }
+[data-theme="light"] .term-dropset { color: #7e22ce; }
+[data-theme="light"] .term-fail { color: #be123c; }
+[data-theme="light"] .nav-btn.active {
+  background: #fef3c7;
+  color: #78350f;
+}
+[data-theme="light"] .trophy-next-goal {
+  background: #fefce8;
+  border-color: #d97706;
+  color: #334155;
 }
 
 @media (max-width: 520px) {

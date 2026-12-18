@@ -200,7 +200,7 @@
       return;
     }
 
-    cont.innerHTML = construirSvgLinea(puntos, 'peso', 'Peso (kg)', '#f3d689');
+    cont.innerHTML = construirSvgLinea(puntos, 'peso', 'Peso (kg)', 'var(--accent-light)');
   }
 
   function construirSvgLinea(puntos, campo, etiqueta, color) {
@@ -235,7 +235,7 @@
 
     var svg = '<div class="svg-chart-summary">';
     svg += '  <span>' + etiqueta + ': <strong>' + ultimo + ' kg</strong></span>';
-    svg += '  <span style="color:' + (diff >= 0 ? '#4ade80' : '#f87171') + '; font-weight:700;">' + signo + ' kg</span>';
+    svg += '  <span class="' + (diff >= 0 ? 'chart-diff-pos' : 'chart-diff-neg') + '">' + signo + ' kg</span>';
     svg += '</div>';
 
     svg += '<svg viewBox="0 0 ' + w + ' ' + h + '" class="entreno-svg-chart">';
