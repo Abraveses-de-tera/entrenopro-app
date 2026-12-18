@@ -166,7 +166,7 @@
 
       if (cambioDeCuenta) {
         entrenoActivo = null;
-        saludoTrofeoMostrado = false;
+        saludoTrofeoMostrado = saludoTrofeoYaMostradoEnSesion(estado.clientId);
         cerrarCelebracionTrofeo();
         if (cronoSesionInterval) { clearInterval(cronoSesionInterval); cronoSesionInterval = null; }
         var borrador = Storage.obtenerEntrenoEnCurso();
@@ -184,9 +184,10 @@
     }
 
     // Sesión cerrada o bloqueada
+    var prevClienteId = clienteActualId;
     clienteActualId = null;
     entrenoActivo = null;
-    saludoTrofeoMostrado = false;
+    limpiarSaludoTrofeoEnSesion(prevClienteId);
     cerrarCelebracionTrofeo();
     detenerCronometroDescanso();
     if (cronoSesionInterval) { clearInterval(cronoSesionInterval); cronoSesionInterval = null; }
@@ -1557,13 +1558,14 @@
       });
 
       if (estadoAuth) {
+        var uidTrf = (estadoAuth.perfil && estadoAuth.perfil.id) || clienteActualId;
         var hayCoachNuevo = verificarNuevoTrofeoCoachAlEntrar(trfCli, estadoAuth);
         if (!hayCoachNuevo) {
           mostrarSaludoTrofeoAlEntrar(trfCli, estadoAuth);
         } else {
-          saludoTrofeoMostrado = true;
+          marcarSaludoTrofeoEnSesion(uidTrf);
         }
-      } else if (!saludoTrofeoMostrado) {
+      } else {
         mostrarSaludoTrofeoAlEntrar(trfCli, null);
       }
     }
@@ -2179,12 +2181,44 @@
     return mejor;
   }
 
+  function obtenerClaveSaludoTrofeoSesion(uid) {
+    return 'cgm_saludo_trofeo_visto_' + (uid || clienteActualId || 'local');
+  }
+
+  function saludoTrofeoYaMostradoEnSesion(uid) {
+    if (saludoTrofeoMostrado) return true;
+    try {
+      return !!(global.sessionStorage && global.sessionStorage.getItem(obtenerClaveSaludoTrofeoSesion(uid)) === '1');
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function marcarSaludoTrofeoEnSesion(uid) {
+    saludoTrofeoMostrado = true;
+    try {
+      if (global.sessionStorage) {
+        global.sessionStorage.setItem(obtenerClaveSaludoTrofeoSesion(uid), '1');
+      }
+    } catch (e) {}
+  }
+
+  function limpiarSaludoTrofeoEnSesion(uid) {
+    saludoTrofeoMostrado = false;
+    try {
+      if (global.sessionStorage && uid) {
+        global.sessionStorage.removeItem(obtenerClaveSaludoTrofeoSesion(uid));
+      }
+    } catch (e) {}
+  }
+
   function mostrarSaludoTrofeoAlEntrar(trfCli, estadoAuth) {
-    if (saludoTrofeoMostrado || entrenoActivo || !trfCli) return;
+    var uid = (estadoAuth && estadoAuth.perfil && estadoAuth.perfil.id) || clienteActualId;
+    if (saludoTrofeoYaMostradoEnSesion(uid) || entrenoActivo || !trfCli) return;
     if ($('trophyCelebrationModal') && $('trophyCelebrationModal').classList.contains('open')) return;
     var actual = obtenerMejorTrofeoActual(trfCli);
     if (!actual) return;
-    saludoTrofeoMostrado = true;
+    marcarSaludoTrofeoEnSesion(uid);
     var est = estadoAuth || (ClientCloud() ? ClientCloud().obtenerEstado() : null);
     var perfil = (est && est.perfil) || Storage.obtenerDatos().perfil || {};
     var nombre = String(perfil.displayName || perfil.username || '').trim().split(/\s+/)[0];
@@ -2914,7 +2948,7 @@
 
     // Service Worker & PWA install banner
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js?v=64').then(function(reg) {
+      navigator.serviceWorker.register('./sw.js?v=65').then(function(reg) {
         reg.addEventListener('updatefound', function() {
           var nuevoSw = reg.installing;
           if (!nuevoSw) return;
