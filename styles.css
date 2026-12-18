@@ -3619,6 +3619,36 @@ html[data-theme="light"] {
 [data-theme="light"] .term-drop20 { color: #92400e; }
 [data-theme="light"] .term-dropset { color: #7e22ce; }
 [data-theme="light"] .term-fail { color: #be123c; }
+[data-theme="light"] .trophy-card-client,
+[data-theme="light"] .trophy-mini-badge,
+[data-theme="light"] .trophy-admin-item {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+}
+[data-theme="light"] .trophy-card-client.tier-leyenda,
+[data-theme="light"] .trophy-mini-badge.tier-leyenda {
+  background: #f5f3ff;
+  border-color: #a855f7;
+}
+[data-theme="light"] .trophy-card-client.tier-diamante,
+[data-theme="light"] .trophy-mini-badge.tier-diamante {
+  background: #f0f9ff;
+  border-color: #0284c7;
+}
+[data-theme="light"] .trophy-card-client.tier-oro,
+[data-theme="light"] .trophy-mini-badge.tier-oro {
+  background: #fefce8;
+  border-color: #d97706;
+}
+[data-theme="light"] .trophy-card-desc,
+[data-theme="light"] .trophy-mini-badge small,
+[data-theme="light"] .trophy-admin-item small {
+  color: #334155;
+}
+[data-theme="light"] .btn-builder-set-op {
+  background: #f8fafc;
+  color: #334155;
+}
 [data-theme="light"] .trophy-next-goal {
   background: #fefce8;
   border-color: #d97706;
