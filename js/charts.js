@@ -287,12 +287,32 @@
   };
 
   var HITOS_TROFEOS = [
-    { id: 'tr_1', tier: 'bronce', nombre: 'Primer Paso', requisito: '1 entreno completado', reqSesiones: 1, reqRacha: 1, check: function(total, racha) { return total >= 1 || racha >= 1; } },
-    { id: 'tr_5', tier: 'plata', nombre: 'Ritmo Sólido', requisito: '5 entrenos o 2 sem racha', reqSesiones: 5, reqRacha: 2, check: function(total, racha) { return total >= 5 || racha >= 2; } },
-    { id: 'tr_15', tier: 'oro', nombre: 'Constancia de Oro', requisito: '15 entrenos o 4 sem racha', reqSesiones: 15, reqRacha: 4, check: function(total, racha) { return total >= 15 || racha >= 4; } },
-    { id: 'tr_30', tier: 'diamante', nombre: 'Élite CGM', requisito: '30 entrenos o 8 sem racha', reqSesiones: 30, reqRacha: 8, check: function(total, racha) { return total >= 30 || racha >= 8; } },
-    { id: 'tr_50', tier: 'leyenda', nombre: 'Leyenda del Hierro', requisito: '50 entrenos o 12 sem racha', reqSesiones: 50, reqRacha: 12, check: function(total, racha) { return total >= 50 || racha >= 12; } }
+    { id: 'tr_1', tier: 'bronce', nombre: 'Primer Paso', requisito: '1 entreno o 1 día entrenado', reqSesiones: 1, reqDias: 1, reqRacha: 1 },
+    { id: 'tr_5', tier: 'plata', nombre: 'Ritmo Sólido', requisito: '5 entrenos, 5 días o 2 sem racha', reqSesiones: 5, reqDias: 5, reqRacha: 2 },
+    { id: 'tr_10', tier: 'plata', nombre: 'Imparable ×10', requisito: '10 entrenos, 10 días o 3 sem racha', reqSesiones: 10, reqDias: 10, reqRacha: 3 },
+    { id: 'tr_15', tier: 'oro', nombre: 'Constancia de Oro', requisito: '15 entrenos, 15 días o 4 sem racha', reqSesiones: 15, reqDias: 15, reqRacha: 4 },
+    { id: 'tr_30', tier: 'diamante', nombre: 'Élite CGM', requisito: '30 entrenos, 30 días o 8 sem racha', reqSesiones: 30, reqDias: 30, reqRacha: 8 },
+    { id: 'tr_50', tier: 'leyenda', nombre: 'Leyenda del Hierro', requisito: '50 entrenos, 50 días o 12 sem racha', reqSesiones: 50, reqDias: 50, reqRacha: 12 },
+    { id: 'tr_75', tier: 'diamante', nombre: 'Titán Constante', requisito: '75 entrenos, 75 días o 16 sem racha', reqSesiones: 75, reqDias: 75, reqRacha: 16 },
+    { id: 'tr_100', tier: 'leyenda', nombre: 'Club de los 100', requisito: '100 entrenos o 100 días entrenados', reqSesiones: 100, reqDias: 100, reqRacha: 24 }
   ];
+
+  function contarDiasUnicosEntrenados(lista) {
+    var mapaDias = {};
+    var totalDias = 0;
+    for (var i = 0; i < lista.length; i++) {
+      var raw = lista[i] && (lista[i].fecha || lista[i].date);
+      if (!raw) continue;
+      var d = new Date(raw);
+      if (isNaN(d.getTime())) continue;
+      var clave = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+      if (!mapaDias[clave]) {
+        mapaDias[clave] = true;
+        totalDias++;
+      }
+    }
+    return totalDias;
+  }
 
   function svgTrofeoPorTier(tier, extraClass) {
     var gid = 'trf' + (++trophySvgSeq);
@@ -388,6 +408,7 @@
   function calcularTrofeosCliente(sesiones, awardedTrophies) {
     var lista = Array.isArray(sesiones) ? sesiones : [];
     var total = lista.length;
+    var diasUnicos = contarDiasUnicosEntrenados(lista);
     var racha = calcularRachaSemanas(lista.map(function(s) {
       return { fecha: s.fecha || s.date };
     }));
@@ -398,13 +419,15 @@
     for (var i = 0; i < HITOS_TROFEOS.length; i++) {
       var h = HITOS_TROFEOS[i];
       var meta = TROPHY_TIER_META[h.tier] || TROPHY_TIER_META.bronce;
-      var ok = h.check(total, racha);
+      var ok = total >= h.reqSesiones || diasUnicos >= h.reqDias || racha >= h.reqRacha;
       var pctSes = Math.min(100, Math.round((total / h.reqSesiones) * 100));
+      var pctDias = Math.min(100, Math.round((diasUnicos / h.reqDias) * 100));
       var pctRacha = Math.min(100, Math.round((racha / h.reqRacha) * 100));
-      var pct = ok ? 100 : Math.max(pctSes, pctRacha);
+      var pct = ok ? 100 : Math.max(pctSes, pctDias, pctRacha);
+      var detalleDias = (diasUnicos !== total) ? (' (' + diasUnicos + ' días)') : '';
       var progTxt = ok
         ? '¡Conquistado!'
-        : (total + ' / ' + h.reqSesiones + ' entrenos · Racha ' + racha + ' / ' + h.reqRacha + ' sem');
+        : (total + ' / ' + h.reqSesiones + ' entrenos' + detalleDias + ' · Racha ' + racha + ' / ' + h.reqRacha + ' sem');
 
       var item = {
         id: h.id,
@@ -452,6 +475,7 @@
     var mejorAuto = desbloqueados.length > 0 ? desbloqueados[desbloqueados.length - 1] : null;
     return {
       totalSesiones: total,
+      diasEntrenados: diasUnicos,
       rachaSemanas: racha,
       desbloqueados: desbloqueados,
       premiosCoach: premiosCoach,

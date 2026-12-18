@@ -2055,7 +2055,13 @@
     var trf = (Charts && Charts.calcularTrofeosCliente) ? Charts.calcularTrofeosCliente(logsCl, cl.awardedTrophies) : null;
     var curList = $('awardTrophyCurrentList');
     if (curList && trf) {
-      var out = '<div style="font-size:11px; color:var(--text-dim); font-weight:700; margin-bottom:6px;">Logros por constancia (' + trf.desbloqueados.length + '/5): ' + escaparHTML(trf.mejorNombre) + '</div>';
+      var totalAuto = Array.isArray(trf.catalogo) ? trf.catalogo.length : 8;
+      var out = '<div style="font-size:11.5px; color:var(--text-dim); font-weight:700; margin-bottom:6px;">Logros automáticos (' + trf.desbloqueados.length + '/' + totalAuto + ' · ' + trf.totalSesiones + ' entrenos, ' + (trf.diasEntrenados || 0) + ' días): <strong style="color:var(--text-main);">' + escaparHTML(trf.mejorNombre) + '</strong></div>';
+      if (trf.desbloqueados.length > 0) {
+        out += '<div style="display:flex; flex-wrap:wrap; gap:5px; margin-bottom:8px;">' + trf.desbloqueados.map(function(d) {
+          return '<span class="badge-gold" style="font-size:10px; padding:3px 7px;">' + escaparHTML(d.nombre) + '</span>';
+        }).join('') + '</div>';
+      }
       if (trf.premiosCoach.length > 0) {
         out += '<div style="font-size:11px; color:var(--accent-light); font-weight:700; margin-bottom:4px;">Trofeos entregados por ti:</div>';
         out += trf.premiosCoach.map(function(p) {

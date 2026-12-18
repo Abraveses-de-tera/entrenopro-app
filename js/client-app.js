@@ -408,9 +408,11 @@
     var msgProx = '';
     if (proxItem) {
       var faltanSes = trfCli.proximo ? Math.max(0, trfCli.proximo.reqSesiones - trfCli.totalSesiones) : 0;
+      var faltanDias = trfCli.proximo ? Math.max(0, (trfCli.proximo.reqDias || trfCli.proximo.reqSesiones) - (trfCli.diasEntrenados || 0)) : 0;
+      var faltanMin = Math.min(faltanSes, faltanDias);
       var faltanSem = trfCli.proximo ? Math.max(0, trfCli.proximo.reqRacha - trfCli.rachaSemanas) : 0;
       if (proxItem.progresoPct >= 75) {
-        msgProx = '¡Casi lo tienes! Te faltan ' + faltanSes + (faltanSes === 1 ? ' entreno' : ' entrenos') + ' o ' + faltanSem + ' sem de racha.';
+        msgProx = '¡Casi lo tienes! Te faltan ' + faltanMin + (faltanMin === 1 ? ' entreno/día' : ' entrenos/días') + ' o ' + faltanSem + ' sem de racha.';
       } else if (trfCli.totalSesiones === 0) {
         msgProx = 'Completa tu primer entreno hoy y desbloquea el rango Bronce.';
       } else {
@@ -2680,7 +2682,7 @@
 
     // Service Worker & PWA install banner
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js?v=57').then(function(reg) {
+      navigator.serviceWorker.register('./sw.js?v=58').then(function(reg) {
         reg.addEventListener('updatefound', function() {
           var nuevoSw = reg.installing;
           if (!nuevoSw) return;
