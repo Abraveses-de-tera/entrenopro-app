@@ -62,31 +62,16 @@
     return global.CGM_FIREBASE_ADMIN || null;
   }
 
-  function $(id) {
-    return document.getElementById(id);
-  }
+  var Utils = global.CGM_UTILS || {};
+  var $ = Utils.$ || function(id) { return document.getElementById(id); };
+  var escuchar = Utils.escuchar || function(el, ev, fn) { if (el) el.addEventListener(ev, fn); };
+  var escaparHTML = Utils.escaparHTML || function(str) { return String(str || ''); };
+  var mostrarToast = Utils.mostrarToast || function() {};
+  var formatearFechaCorta = Utils.formatearFechaCorta || function(iso) { return String(iso || ''); };
 
-  function escuchar(el, ev, fn) {
-    if (el) el.addEventListener(ev, fn);
-  }
-
-  function escaparHTML(str) {
-    return String(str === undefined || str === null ? '' : str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  }
-
-  var toastTimer = null;
-  function mostrarToast(msg) {
-    var t = $('appToast');
-    if (!t) return;
-    t.textContent = msg;
-    t.classList.add('show');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(function() { t.classList.remove('show'); }, 2800);
+  function construirUrlWhatsApp(texto, telefono) {
+    var tel = telefono ? String(telefono).replace(/[^0-9]/g, '') : '';
+    return (tel ? ('https://wa.me/' + tel) : 'https://wa.me/') + '?text=' + encodeURIComponent(texto || '');
   }
 
   var vistaCompactaClientes = false;
@@ -192,14 +177,10 @@
   }
 
   function actualizarEnlaceWhatsAppRutina() {
-    var tel = ($('waRoutinePhoneInput') && $('waRoutinePhoneInput').value || '').replace(/[^0-9]/g, '');
+    var tel = $('waRoutinePhoneInput') ? $('waRoutinePhoneInput').value : '';
     var texto = ($('waRoutinePreviewTextarea') && $('waRoutinePreviewTextarea').value) || '';
     var btn = $('btnSendRoutineWhatsApp');
-    if (btn) {
-      btn.href = tel
-        ? ('https://wa.me/' + tel + '?text=' + encodeURIComponent(texto))
-        : ('https://wa.me/?text=' + encodeURIComponent(texto));
-    }
+    if (btn) btn.href = construirUrlWhatsApp(texto, tel);
   }
 
   function abrirModalWhatsAppRutina(cl, asig) {
@@ -237,7 +218,7 @@
     if ($('credModalTitle')) $('credModalTitle').textContent = 'Acceso de ' + (nombre || username);
     if ($('credShareTextarea')) $('credShareTextarea').value = texto;
     if ($('btnSendCredWhatsApp')) {
-      $('btnSendCredWhatsApp').href = 'https://wa.me/?text=' + encodeURIComponent(texto);
+      $('btnSendCredWhatsApp').href = construirUrlWhatsApp(texto);
     }
     if ($('clientCredentialsModal')) $('clientCredentialsModal').classList.add('open');
   }
@@ -490,8 +471,7 @@
       var nombreCli = cli ? (cli.displayName || cli.username) : (ses.clientId || 'Cliente');
       var exs = Array.isArray(ses.exercises) ? ses.exercises : [];
       var msgWa = '¡Buenas ' + nombreCli + '! Acabo de revisar tu entreno "' + (ses.dayTitle || ses.routineTitle || 'de hoy') + '" (' + (ses.completedSets || 0) + ' series · ' + (ses.volumeKg || 0) + ' kg). ';
-      var telCliWa = (cli && cli.clientPhone) ? String(cli.clientPhone).replace(/[^0-9]/g, '') : '';
-      var urlWa = (telCliWa ? ('https://wa.me/' + telCliWa) : 'https://wa.me/') + '?text=' + encodeURIComponent(msgWa);
+      var urlWa = construirUrlWhatsApp(msgWa, cli && cli.clientPhone);
 
       html += '<article class="activity-card">';
       html += '  <div class="activity-card-head">';
@@ -532,15 +512,6 @@
         abrirModalHistorialCliente(b.dataset.cid);
       });
     });
-  }
-
-  function formatearFechaCorta(iso) {
-    if (!iso) return 'Sin registros';
-    try {
-      return new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-    } catch (e) {
-      return iso;
-    }
   }
 
   function calcularAdherenciaCliente(cl, stats) {
@@ -721,6 +692,12 @@
       if (asig) {
         html += '    <button type="button" class="btn-primary-sm btn-cl-edit-routine" data-cid="' + escaparHTML(cl.id) + '">Editar rutina</button>';
         html += '    <button type="button" class="btn-whatsapp-sm btn-cl-wa-routine" data-cid="' + escaparHTML(cl.id) + '">' + SVG.whatsapp + ' WhatsApp rutina</button>';
+      }
+      if (estaActivo && adh.esAlerta) {
+        var nomChk = (cl.displayName || cl.username || '').split(' ')[0] || 'cliente';
+        var msgChk = '¡Buenas ' + nomChk + '! Hace unos días que no veo registros tuyos en CGM Performance. ¿Todo bien con los entrenos esta semana o ajustamos algún ejercicio?';
+        var urlChk = construirUrlWhatsApp(msgChk, cl.clientPhone);
+        html += '    <a href="' + urlChk + '" target="_blank" rel="noopener noreferrer" class="btn-whatsapp-sm btn-cl-wa-checkin" title="Enviar recordatorio por WhatsApp">' + SVG.whatsapp + ' Check-in WA</a>';
       }
       html += '    <button type="button" class="btn-secondary-sm btn-cl-logs" data-cid="' + escaparHTML(cl.id) + '">Sesiones (' + stats.total + ')</button>';
       html += '    <button type="button" class="btn-secondary-sm btn-cl-trophies" data-cid="' + escaparHTML(cl.id) + '" title="Premios y trofeos">' + SVG.trophy + ' Premios (' + totalTrofeos + ')</button>';
@@ -1253,6 +1230,11 @@
     var cont = $('builderDaysContainer');
     if (!cont || !rutinaEnConstruccion) return;
 
+    var abiertosDetails = {};
+    cont.querySelectorAll('.builder-sets-details[open]').forEach(function(det) {
+      if (det.dataset.key) abiertosDetails[det.dataset.key] = true;
+    });
+
     var totalEjBuilder = 0;
     var sinVideoBuilder = 0;
     var html = '';
@@ -1304,7 +1286,7 @@
         html += '      <div><label class="input-label">Descanso (s)</label><input type="number" step="15" min="15" class="form-input b-rest-secs" data-d="' + d + '" data-e="' + e + '" value="' + (ex.descansoSegs || 90) + '"></div>';
         html += '    </div>';
         html += '    <div class="builder-ex-notes-row"><input type="text" class="form-input b-ex-notes" data-d="' + d + '" data-e="' + e + '" value="' + escaparHTML(ex.indicaciones || '') + '" placeholder="Indicaciones / RIR / RPE para el cliente..."></div>';
-        html += '    <details class="builder-sets-details">';
+        html += '    <details class="builder-sets-details" data-key="' + d + ':' + e + '"' + (abiertosDetails[d + ':' + e] ? ' open' : '') + '>';
         html += '      <summary>Personalizar cada serie (' + (ex.series ? ex.series.length : 0) + ')</summary>';
         html += '      <div class="builder-sets-list">';
         for (var srIdx = 0; srIdx < (ex.series || []).length; srIdx++) {
@@ -1326,6 +1308,12 @@
           html += '          </select>';
           html += '          <input type="text" class="form-input b-set-reps" data-d="' + d + '" data-e="' + e + '" data-s="' + srIdx + '" value="' + escaparHTML(srObj.repeticionesObjetivo || '10') + '" placeholder="Reps">';
           html += '        </div>';
+        }
+        html += '      </div>';
+        html += '      <div class="builder-sets-actions">';
+        html += '        <button type="button" class="btn-builder-set-op b-set-add" data-d="' + d + '" data-e="' + e + '">+ Añadir serie</button>';
+        if ((ex.series || []).length > 1) {
+          html += '      <button type="button" class="btn-builder-set-op b-set-rem" data-d="' + d + '" data-e="' + e + '">− Quitar última</button>';
         }
         html += '      </div>';
         html += '    </details>';
@@ -1507,6 +1495,26 @@
       inp.addEventListener('input', function() {
         var sr = rutinaEnConstruccion.dias[inp.dataset.d].ejercicios[inp.dataset.e].series[inp.dataset.s];
         if (sr) sr.repeticionesObjetivo = inp.value;
+      });
+    });
+
+    cont.querySelectorAll('.b-set-add').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        var ex = rutinaEnConstruccion.dias[btn.dataset.d].ejercicios[btn.dataset.e];
+        if (!ex) return;
+        if (!Array.isArray(ex.series)) ex.series = [];
+        var ult = ex.series.length > 0 ? ex.series[ex.series.length - 1] : { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 10 };
+        ex.series.push({ tipo: ult.tipo || 'normal', insignia: ult.insignia || 'SERIE', repeticionesObjetivo: ult.repeticionesObjetivo || 10 });
+        renderizarDiasConstructor();
+      });
+    });
+
+    cont.querySelectorAll('.b-set-rem').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        var ex = rutinaEnConstruccion.dias[btn.dataset.d].ejercicios[btn.dataset.e];
+        if (!ex || !Array.isArray(ex.series) || ex.series.length <= 1) return;
+        ex.series.pop();
+        renderizarDiasConstructor();
       });
     });
   }
@@ -1939,12 +1947,11 @@
       var waHistBtn = $('btnSendClientHistoryWa');
       if (waHistBtn) {
         var nomWa = cl ? (cl.displayName || cl.username) : clientId;
-        var telHistWa = cl && cl.clientPhone ? String(cl.clientPhone).replace(/[^0-9]/g, '') : '';
         var ultSes = sesiones && sesiones[0] ? sesiones[0] : null;
         var msgHistWa = ultSes
           ? ('¡Buenas ' + nomWa + '! Acabo de revisar tu último entreno "' + (ultSes.dayTitle || ultSes.routineTitle || '') + '" (' + (ultSes.volumeKg || 0) + ' kg movidos). ')
           : ('¡Buenas ' + nomWa + '! ¿Cómo va la semana de entrenos? Recuerda registrar tus series en la app para que podamos ir ajustando pesos.');
-        waHistBtn.href = (telHistWa ? ('https://wa.me/' + telHistWa) : 'https://wa.me/') + '?text=' + encodeURIComponent(msgHistWa);
+        waHistBtn.href = construirUrlWhatsApp(msgHistWa, cl && cl.clientPhone);
       }
 
       if (!sesiones || sesiones.length === 0) {

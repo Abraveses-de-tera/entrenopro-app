@@ -9,6 +9,7 @@
   var Storage = global.CGM_CLIENT_STORAGE;
   var DB = global.ENTRENO_DB;
   var Charts = global.ENTRENO_CHARTS;
+  var Utils = global.CGM_UTILS || {};
 
   var entrenoActivo = null;
   var cronoSesionInterval = null;
@@ -16,6 +17,8 @@
   var keypadActivo = { exIdx: null, sIdx: null, campo: 'peso', buffer: '' };
   var setParaCambiarTipo = { exIdx: null, sIdx: null };
   var sesionRecienGuardadaId = null;
+  var trofeoRecienDesbloqueado = null;
+  var ejerciciosColapsados = {};
   var pesoDiscosRapido = 60;
   var bloqueoPantalla = null;
   var peticionPWA = null;
@@ -30,31 +33,10 @@
     return global.CGM_FIREBASE_CLIENT || null;
   }
 
-  function $(id) {
-    return document.getElementById(id);
-  }
-
-  function escuchar(el, ev, fn) {
-    if (el) el.addEventListener(ev, fn);
-  }
-
-  function mostrarToast(msg) {
-    var t = $('appToast');
-    if (!t) return;
-    t.textContent = msg;
-    t.classList.add('show');
-    clearTimeout(t._timer);
-    t._timer = setTimeout(function() { t.classList.remove('show'); }, 2800);
-  }
-
-  function escaparHTML(str) {
-    return String(str === undefined || str === null ? '' : str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  }
+  var $ = Utils.$ || function(id) { return document.getElementById(id); };
+  var escuchar = Utils.escuchar || function(el, ev, fn) { if (el) el.addEventListener(ev, fn); };
+  var mostrarToast = Utils.mostrarToast || function() {};
+  var escaparHTML = Utils.escaparHTML || function(str) { return String(str || ''); };
 
   var SVG = {
     share: '<svg class="svg-icon svg-icon-sm" style="color:#4ade80;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
@@ -488,6 +470,7 @@
       })
     };
 
+    ejerciciosColapsados = {};
     abrirVistaEntrenoActivo();
   }
 
@@ -518,6 +501,7 @@
 
   function cerrarVistaEntrenoActivo() {
     entrenoActivo = null;
+    ejerciciosColapsados = {};
     Storage.limpiarEntrenoEnCurso();
     cerrarTecladoGym();
     detenerCronometroDescanso();
@@ -567,26 +551,35 @@
     for (var exIdx = 0; exIdx < exs.length; exIdx++) {
       var ex = exs[exIdx];
       var todosCompletos = ex.series.length > 0 && ex.series.every(function(s) { return s.completada; });
+      var colapsado = !!(todosCompletos && ejerciciosColapsados[exIdx] === true);
       var notaMaquina = (datos.notasEjercicios && datos.notasEjercicios[ex.dbId || ex.id]) || '';
       var matchVid = DB ? DB.buscar(ex.dbId || ex.id || ex.nombre) : null;
       var vidInfo = global.CGM_VIDEO_UTILS ? global.CGM_VIDEO_UTILS.resolverVideoDeEjercicio(matchVid) : null;
       var tieneVideo = !!(vidInfo && vidInfo.tieneVideo);
       var tienePrevios = ex.series.some(function(s) { return s.pesoAnterior !== null; });
 
-      html += '<div class="exercise-card' + (todosCompletos ? ' completed' : '') + '" data-ex-idx="' + exIdx + '">';
+      html += '<div class="exercise-card' + (todosCompletos ? ' completed' : '') + (colapsado ? ' is-collapsed' : '') + '" data-ex-idx="' + exIdx + '">';
       html += '  <div class="exercise-header">';
       html += '    <div>';
       html += '      <span class="exercise-number">EJERCICIO ' + (exIdx + 1) + ' DE ' + exs.length + ' · Descanso ' + ex.descansoSegs + 's</span>';
       html += '      <h3 class="exercise-name">' + escaparHTML(ex.nombre) + '</h3>';
       html += '    </div>';
       html += '    <div class="exercise-tools-btns">';
-      if (tieneVideo) {
+      if (todosCompletos) {
+        html += '      <button type="button" class="btn-toggle-ex-collapse" data-ex-idx="' + exIdx + '" title="' + (colapsado ? 'Mostrar series' : 'Contraer ejercicio') + '">' + (colapsado ? 'Mostrar' : 'Ocultar') + '</button>';
+      }
+      if (tieneVideo && !colapsado) {
         html += '      <button type="button" class="btn-video-trigger" data-ex-idx="' + exIdx + '" title="Ver vídeo demostrativo">' + SVG.play + ' Ver técnica</button>';
       }
-      html += '      <button type="button" class="icon-btn btn-ex-history" data-ex-idx="' + exIdx + '" title="Ver última vez">' + SVG.history + '</button>';
-      html += '      <button type="button" class="icon-btn btn-ex-plates" data-ex-idx="' + exIdx + '" title="Ver discos para la barra">' + SVG.weights + '</button>';
+      if (!colapsado) {
+        html += '      <button type="button" class="icon-btn btn-ex-history" data-ex-idx="' + exIdx + '" title="Ver última vez">' + SVG.history + '</button>';
+        html += '      <button type="button" class="icon-btn btn-ex-plates" data-ex-idx="' + exIdx + '" title="Ver discos para la barra">' + SVG.weights + '</button>';
+      }
       html += '    </div>';
       html += '  </div>';
+      if (colapsado) {
+        html += '  <div class="exercise-collapsed-summary">✓ Completado (' + ex.series.length + ' series) · Pulsa «Mostrar» para editar</div>';
+      }
 
       if (ex.indicaciones) {
         html += '  <div class="exercise-notes-banner">' + escaparHTML(ex.indicaciones) + '</div>';
@@ -660,6 +653,14 @@
       b.addEventListener('click', function() {
         var ex = entrenoActivo.ejercicios[b.dataset.exIdx];
         abrirModalHistorialEjercicio(ex.dbId || ex.id, ex.nombre);
+      });
+    });
+
+    cont.querySelectorAll('.btn-toggle-ex-collapse').forEach(function(b) {
+      b.addEventListener('click', function() {
+        var idx = parseInt(b.dataset.exIdx, 10);
+        ejerciciosColapsados[idx] = !ejerciciosColapsados[idx];
+        dibujarEjerciciosActivos();
       });
     });
 
@@ -821,8 +822,12 @@
         }
       }
       ejercicioRecienCompletado = ex.series.every(function(sr) { return sr.completada; });
+      if (ejercicioRecienCompletado) {
+        ejerciciosColapsados[exIdx] = true;
+      }
     } else {
       serieRecienHechaClave = null;
+      ejerciciosColapsados[exIdx] = false;
       vibrar([15]);
     }
     dibujarEjerciciosActivos();
@@ -903,7 +908,19 @@
       prs: nuevosPRs,
       ejercicios: entrenoActivo.ejercicios
     };
+    var estTrf = ClientCloud() ? ClientCloud().obtenerEstado() : null;
+    var perfilTrf = (estTrf && estTrf.perfil) || datos.perfil || {};
+    var trfAntes = (Charts && Charts.calcularTrofeosCliente)
+      ? Charts.calcularTrofeosCliente(datos.historial || [], perfilTrf.awardedTrophies || []).desbloqueados.length
+      : 0;
     datos.historial.unshift(sesionNueva);
+    trofeoRecienDesbloqueado = null;
+    if (Charts && Charts.calcularTrofeosCliente) {
+      var trfDespues = Charts.calcularTrofeosCliente(datos.historial, perfilTrf.awardedTrophies || []);
+      if (trfDespues.desbloqueados.length > trfAntes) {
+        trofeoRecienDesbloqueado = trfDespues.desbloqueados[trfDespues.desbloqueados.length - 1];
+      }
+    }
 
     var rut = Storage.obtenerRutinaActiva();
     if (rut && Array.isArray(rut.dias) && rut.dias.length > 0 && entrenoActivo.rutinaId) {
@@ -978,6 +995,17 @@
         $('wcPrBox').textContent = '¡Nuevo récord personal! ' + ses.prs.join(' · ');
       } else {
         $('wcPrBox').style.display = 'none';
+      }
+    }
+    if ($('wcTrophyBox')) {
+      if (trofeoRecienDesbloqueado && Charts && Charts.svgTrofeoPorTier) {
+        $('wcTrophyBox').style.display = 'flex';
+        $('wcTrophyBox').innerHTML = Charts.svgTrofeoPorTier(trofeoRecienDesbloqueado.tier) +
+          '<div><strong>¡Nuevo trofeo desbloqueado: ' + escaparHTML(trofeoRecienDesbloqueado.nombre) + '!</strong>' +
+          '<small>' + escaparHTML(trofeoRecienDesbloqueado.desc) + '</small></div>';
+      } else {
+        $('wcTrophyBox').style.display = 'none';
+        $('wcTrophyBox').innerHTML = '';
       }
     }
     document.querySelectorAll('#wcEffortPills .effort-pill-btn').forEach(function(p) {

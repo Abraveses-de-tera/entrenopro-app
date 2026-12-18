@@ -334,6 +334,49 @@
     };
   }
 
+  function $(id) {
+    return document.getElementById(id);
+  }
+
+  function escuchar(el, ev, fn) {
+    if (el) el.addEventListener(ev, fn);
+  }
+
+  function escaparHTML(str) {
+    return String(str === undefined || str === null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function mostrarToast(msg, toastId) {
+    var t = $(toastId || 'appToast');
+    if (!t) return;
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._timer);
+    t._timer = setTimeout(function() { t.classList.remove('show'); }, 2800);
+  }
+
+  function formatearFechaCorta(iso) {
+    if (!iso) return 'Sin registros';
+    try {
+      return new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    } catch (e) {
+      return String(iso).slice(0, 10);
+    }
+  }
+
+  global.CGM_UTILS = {
+    $: $,
+    escuchar: escuchar,
+    escaparHTML: escaparHTML,
+    mostrarToast: mostrarToast,
+    formatearFechaCorta: formatearFechaCorta
+  };
+
   global.ENTRENO_CHARTS = {
     renderizarVolumenMuscular: renderizarVolumenMuscular,
     renderizarGraficaProgresionEjercicio: renderizarGraficaProgresionEjercicio,
