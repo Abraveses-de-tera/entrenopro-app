@@ -3684,26 +3684,23 @@ button.trophy-card-client.is-shining {
   position: relative;
   overflow: hidden;
   border: 1.5px solid var(--border-accent);
-  background:
-    radial-gradient(circle at 50% 24%, rgba(223, 184, 91, 0.2), transparent 62%),
-    var(--bg-surface);
+  background-color: var(--bg-surface);
+  background-image: radial-gradient(circle at 50% 24%, rgba(223, 184, 91, 0.2), transparent 62%);
   text-align: center;
 }
 .trophy-celebration-box.tier-leyenda,
 .trophy-inspect-box.tier-leyenda {
   --trophy-glow: #c084fc;
   border-color: rgba(192, 132, 252, 0.65);
-  background:
-    radial-gradient(circle at 50% 24%, rgba(192, 132, 252, 0.26), transparent 62%),
-    var(--bg-surface);
+  background-color: var(--bg-surface);
+  background-image: radial-gradient(circle at 50% 24%, rgba(192, 132, 252, 0.26), transparent 62%);
 }
 .trophy-celebration-box.tier-diamante,
 .trophy-inspect-box.tier-diamante {
   --trophy-glow: #38bdf8;
   border-color: rgba(56, 189, 248, 0.65);
-  background:
-    radial-gradient(circle at 50% 24%, rgba(56, 189, 248, 0.24), transparent 62%),
-    var(--bg-surface);
+  background-color: var(--bg-surface);
+  background-image: radial-gradient(circle at 50% 24%, rgba(56, 189, 248, 0.24), transparent 62%);
 }
 .trophy-celebration-box.tier-oro,
 .trophy-inspect-box.tier-oro {
@@ -3728,7 +3725,7 @@ button.trophy-card-client.is-shining {
 }
 .trophy-cel-kicker {
   display: inline-block;
-  margin-top: 6px;
+  margin: 4px 38px 0;
   padding: 5px 12px;
   border-radius: 999px;
   background: linear-gradient(135deg, rgba(223, 184, 91, 0.28), rgba(223, 184, 91, 0.1));
@@ -4015,6 +4012,24 @@ button.trophy-card-client.is-shining {
   background: #fef3c7;
   color: #78350f;
   border-color: #d97706;
+}
+[data-theme="light"] .trophy-celebration-box,
+[data-theme="light"] .trophy-inspect-box {
+  background-color: #ffffff;
+}
+[data-theme="light"] .trophy-celebration-box.tier-leyenda,
+[data-theme="light"] .trophy-inspect-box.tier-leyenda,
+[data-theme="light"] .trophy-celebration-box.tier-diamante,
+[data-theme="light"] .trophy-inspect-box.tier-diamante {
+  background-color: #ffffff;
+}
+[data-theme="light"] .trophy-modal-reason {
+  color: #78350f;
+}
+[data-theme="light"] .btn-whatsapp {
+  background-color: #15803d;
+  background-image: linear-gradient(135deg, #16a34a 0%, #15803d 100%);
+  color: #ffffff;
 }
 [data-theme="light"] .trophy-card-desc,
 [data-theme="light"] .trophy-mini-badge small,
