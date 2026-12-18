@@ -12,6 +12,7 @@
   "hosting": {
     "site": "cgmperformance",
     "public": ".",
+    "cleanUrls": true,
     "ignore": [
       "firebase.json",
       ".firebaserc",

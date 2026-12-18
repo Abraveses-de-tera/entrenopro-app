@@ -2238,8 +2238,12 @@
       }
     });
     escuchar($('btnAdminRetryAuth'), 'click', function() { global.location.reload(); });
-    escuchar($('btnAdminForceSignout'), 'click', function() { AdminCloud().cerrarSesion(); });
-    escuchar($('btnAdminLogout'), 'click', function() { AdminCloud().cerrarSesion(); });
+    var salirAlLoginUnico = async function() {
+      try { await AdminCloud().cerrarSesion(); } catch (e) {}
+      global.location.replace('./');
+    };
+    escuchar($('btnAdminForceSignout'), 'click', salirAlLoginUnico);
+    escuchar($('btnAdminLogout'), 'click', salirAlLoginUnico);
     escuchar($('btnAdminRefreshAll'), 'click', async function() {
       var btn = $('btnAdminRefreshAll');
       if (btn) { btn.disabled = true; btn.textContent = 'Actualizando...'; }

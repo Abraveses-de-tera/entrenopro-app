@@ -36,3 +36,12 @@ export function construirEmailInterno(usuario, versionSufijo) {
   const sufijo = versionSufijo ? ('.r' + versionSufijo) : '';
   return limpio + sufijo + '@' + DOMINIO_INTERNO_USUARIOS;
 }
+
+export const UIDS_ENTRENADORES_AUTORIZADOS = [
+  'W3XiZZZsR1gA0cXxwaXOfuFrFox2',
+  'OeEcI47kbigzthAQ74pt5kDM7nq2'
+];
+
+export function esUidAdminAutorizado(uid) {
+  return UIDS_ENTRENADORES_AUTORIZADOS.indexOf(uid) !== -1;
+}

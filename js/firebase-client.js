@@ -30,7 +30,8 @@ import {
 import {
   firebaseConfig,
   normalizarNombreUsuario,
-  construirEmailInterno
+  construirEmailInterno,
+  esUidAdminAutorizado
 } from './firebase-config.js';
 
 // Instancia AISLADA para la sesión del Cliente (app con nombre propio para no
@@ -38,6 +39,32 @@ import {
 const app = initializeApp(firebaseConfig, 'cgm-client-portal');
 const auth = getAuth(app);
 const db = getFirestore(app);
+
+let loginManualEnProgreso = false;
+
+function esModoPreviewCliente() {
+  try {
+    return String(window.location.search || '').indexOf('vista=cliente') !== -1;
+  } catch (e) {
+    return false;
+  }
+}
+
+async function esCuentaEntrenador(user) {
+  if (!user) return false;
+  if (esUidAdminAutorizado(user.uid)) return true;
+  try {
+    const snap = await getDoc(doc(db, 'admins', user.uid));
+    return snap.exists() && snap.data().activo !== false;
+  } catch (e) {
+    return false;
+  }
+}
+
+function obtenerAuthPanelEntrenador() {
+  const panelApp = initializeApp(firebaseConfig, 'cgm-admin-panel');
+  return getAuth(panelApp);
+}
 
 let estadoCliente = {
   cargando: true,
@@ -168,6 +195,24 @@ async function cargarDatosDeClienteAutenticado(user) {
   }
 
   try {
+    if (await esCuentaEntrenador(user)) {
+      if (!esModoPreviewCliente()) {
+        window.location.replace('./admin');
+        return;
+      }
+      estadoCliente = {
+        cargando: false,
+        autenticado: false,
+        bloqueadoPorBaja: false,
+        clientId: null,
+        perfil: null,
+        rutinaAsignada: null,
+        errorMensaje: 'Estás conectado con tu cuenta de entrenador. Pulsa Salir en el panel o entra con un usuario de cliente.'
+      };
+      emitirEstado();
+      return;
+    }
+
     const linkSnap = await getDoc(doc(db, 'auth_links', user.uid));
     if (!linkSnap.exists()) {
       await signOut(auth);
@@ -347,11 +392,24 @@ async function cargarDatosDeClienteAutenticado(user) {
 }
 
 onAuthStateChanged(auth, async (user) => {
+  if (loginManualEnProgreso) return;
+  if (!user && !esModoPreviewCliente()) {
+    try {
+      const panelAuth = obtenerAuthPanelEntrenador();
+      await panelAuth.authStateReady();
+      if (panelAuth.currentUser && (await esCuentaEntrenador(panelAuth.currentUser))) {
+        window.location.replace('./admin');
+        return;
+      }
+    } catch (e) {}
+  }
   await cargarDatosDeClienteAutenticado(user);
 });
 
 async function loginConUsuario(usuario, password) {
-  const userNorm = normalizarNombreUsuario(usuario);
+  const idTrim = String(usuario || '').trim();
+  const esEmailDirecto = idTrim.indexOf('@') !== -1;
+  const userNorm = esEmailDirecto ? idTrim.toLowerCase() : normalizarNombreUsuario(idTrim);
   if (!userNorm || userNorm.length < 3) {
     throw new Error('Escribe tu nombre de usuario (mínimo 3 letras/números).');
   }
@@ -359,23 +417,35 @@ async function loginConUsuario(usuario, password) {
     throw new Error('Escribe tu contraseña.');
   }
 
-  let emailInterno = construirEmailInterno(userNorm);
-  try {
-    const lookupSnap = await getDoc(doc(db, 'user_lookup', userNorm));
-    if (lookupSnap.exists()) {
-      const lk = lookupSnap.data();
-      if (lk.active === false) {
-        throw new Error('Tu cuenta está desactivada. Habla con tu entrenador.');
+  let emailInterno = esEmailDirecto ? userNorm : construirEmailInterno(userNorm);
+  if (!esEmailDirecto) {
+    try {
+      const lookupSnap = await getDoc(doc(db, 'user_lookup', userNorm));
+      if (lookupSnap.exists()) {
+        const lk = lookupSnap.data();
+        if (lk.active === false) {
+          throw new Error('Tu cuenta está desactivada. Habla con tu entrenador.');
+        }
+        if (lk.authEmail) emailInterno = lk.authEmail;
       }
-      if (lk.authEmail) emailInterno = lk.authEmail;
+    } catch (errLookup) {
+      if (errLookup.message && errLookup.message.indexOf('desactivada') !== -1) throw errLookup;
     }
-  } catch (errLookup) {
-    if (errLookup.message && errLookup.message.indexOf('desactivada') !== -1) throw errLookup;
   }
 
+  loginManualEnProgreso = true;
   try {
     const cred = await signInWithEmailAndPassword(auth, emailInterno, password);
-    localStorage.setItem('cgm_last_client_id', userNorm);
+    if ((await esCuentaEntrenador(cred.user)) && !esModoPreviewCliente()) {
+      const panelAuth = obtenerAuthPanelEntrenador();
+      await signInWithEmailAndPassword(panelAuth, emailInterno, password);
+      await signOut(auth).catch(() => {});
+      window.location.replace('./admin');
+      return { cargando: true, autenticado: true, redirigiendoAdmin: true };
+    }
+    if (!esEmailDirecto) {
+      localStorage.setItem('cgm_last_client_id', userNorm);
+    }
     await cargarDatosDeClienteAutenticado(cred.user);
     if (!estadoCliente.autenticado) {
       throw new Error(estadoCliente.errorMensaje || 'No tienes acceso activo.');
@@ -389,6 +459,8 @@ async function loginConUsuario(usuario, password) {
       throw new Error('Demasiados intentos. Espera un par de minutos e inténtalo de nuevo.');
     }
     throw err;
+  } finally {
+    loginManualEnProgreso = false;
   }
 }
 

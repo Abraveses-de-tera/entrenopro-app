@@ -2015,15 +2015,20 @@
       var btn = $('btnClientLoginSubmit');
       if (errBox) errBox.style.display = 'none';
       if (btn) { btn.disabled = true; btn.textContent = 'Entrando...'; }
+      var redirigiendo = false;
       try {
-        await ClientCloud().loginConUsuario(usuario, pass);
+        var resLogin = await ClientCloud().loginConUsuario(usuario, pass);
+        if (resLogin && resLogin.redirigiendoAdmin) {
+          redirigiendo = true;
+          if (btn) btn.textContent = 'Abriendo panel...';
+        }
       } catch (err) {
         if (errBox) {
           errBox.style.display = 'block';
           errBox.textContent = traducirErrorLogin(err);
         }
       } finally {
-        if (btn) { btn.disabled = false; btn.textContent = 'Entrar a mi rutina'; }
+        if (btn && !redirigiendo) { btn.disabled = false; btn.textContent = 'Entrar a mi rutina'; }
       }
     });
 
@@ -2361,7 +2366,7 @@
 
     // Service Worker & PWA install banner
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js?v=49').then(function(reg) {
+      navigator.serviceWorker.register('./sw.js?v=50').then(function(reg) {
         reg.addEventListener('updatefound', function() {
           var nuevoSw = reg.installing;
           if (!nuevoSw) return;
