@@ -1843,9 +1843,9 @@
       $('macrosResultBox').innerHTML =
         '<div class="planner-kpi-pill" style="margin-bottom:8px;"><small>Calorías diarias orientativas</small><strong>' + kcalObj + ' kcal / día</strong></div>' +
         '<div class="macros-grid">' +
-        '  <div class="macros-pill"><strong style="color:#4ade80;">' + protG + ' g</strong><small>Proteína</small></div>' +
-        '  <div class="macros-pill"><strong style="color:#f6dc92;">' + hidratosG + ' g</strong><small>Hidratos</small></div>' +
-        '  <div class="macros-pill"><strong style="color:#38bdf8;">' + grasasG + ' g</strong><small>Grasas</small></div>' +
+        '  <div class="macros-pill"><strong class="macro-prot">' + protG + ' g</strong><small>Proteína</small></div>' +
+        '  <div class="macros-pill"><strong class="macro-carb">' + hidratosG + ' g</strong><small>Hidratos</small></div>' +
+        '  <div class="macros-pill"><strong class="macro-fat">' + grasasG + ' g</strong><small>Grasas</small></div>' +
         '</div>';
     }
   }
@@ -2831,7 +2831,7 @@
 
     // Service Worker & PWA install banner
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js?v=59').then(function(reg) {
+      navigator.serviceWorker.register('./sw.js?v=60').then(function(reg) {
         reg.addEventListener('updatefound', function() {
           var nuevoSw = reg.installing;
           if (!nuevoSw) return;

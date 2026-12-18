@@ -1950,6 +1950,9 @@ body.admin-body::before {
   font-size: 11px;
   color: var(--text-dim);
 }
+.macro-prot { color: #4ade80; }
+.macro-carb { color: #f6dc92; }
+.macro-fat { color: #38bdf8; }
 
 .qt-tools-launch-grid {
   display: grid;
@@ -3348,6 +3351,9 @@ html[data-theme="light"] {
 [data-theme="light"] .qt-clock-display {
   color: #92400e;
 }
+[data-theme="light"] .macro-prot { color: #15803d; }
+[data-theme="light"] .macro-carb { color: #92400e; }
+[data-theme="light"] .macro-fat { color: #0369a1; }
 [data-theme="light"] .qt-mode-btn,
 [data-theme="light"] .qt-preset-btn {
   background: #f1f5f9;
