@@ -1821,13 +1821,6 @@ body.admin-body::before {
   margin-bottom: 12px;
 }
 
-.tools-macros-inputs {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-  margin-bottom: 12px;
-}
-
 .tools-pr-chips {
   display: flex;
   flex-wrap: wrap;
@@ -1923,36 +1916,6 @@ body.admin-body::before {
   font-size: 11px;
   color: var(--text-dim);
 }
-
-.macros-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  margin-top: 8px;
-}
-
-.macros-pill {
-  background: rgba(255, 255, 255, 0.035);
-  border: 1px solid var(--border-subtle);
-  border-radius: 9px;
-  padding: 8px 6px;
-  text-align: center;
-}
-
-.macros-pill strong {
-  display: block;
-  font-size: 16px;
-  font-weight: 900;
-  font-variant-numeric: tabular-nums;
-}
-
-.macros-pill small {
-  font-size: 11px;
-  color: var(--text-dim);
-}
-.macro-prot { color: #4ade80; }
-.macro-carb { color: #f6dc92; }
-.macro-fat { color: #38bdf8; }
 
 .qt-tools-launch-grid {
   display: grid;
@@ -3341,7 +3304,6 @@ html[data-theme="light"] {
 }
 [data-theme="light"] .planner-kpi-pill,
 [data-theme="light"] .planner-rep-cell,
-[data-theme="light"] .macros-pill,
 [data-theme="light"] .pr-quick-chip {
   background: #ffffff;
   border-color: #cbd5e1;
@@ -3351,9 +3313,6 @@ html[data-theme="light"] {
 [data-theme="light"] .qt-clock-display {
   color: #92400e;
 }
-[data-theme="light"] .macro-prot { color: #15803d; }
-[data-theme="light"] .macro-carb { color: #92400e; }
-[data-theme="light"] .macro-fat { color: #0369a1; }
 [data-theme="light"] .qt-mode-btn,
 [data-theme="light"] .qt-preset-btn {
   background: #f1f5f9;
@@ -3365,9 +3324,6 @@ html[data-theme="light"] {
   background: #fef3c7;
   border-color: #d97706;
   color: #78350f;
-}
-@media (max-width: 560px) {
-  .tools-macros-inputs { grid-template-columns: 1fr; }
 }
 [data-theme="light"] .app-toast {
   background: #0f172a;

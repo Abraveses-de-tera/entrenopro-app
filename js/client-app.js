@@ -1780,12 +1780,6 @@
         });
       }
     }
-    var pesos = Array.isArray(datos.pesosCorporales) ? datos.pesosCorporales : [];
-    var ultPesoObj = pesos.length > 0 ? pesos[pesos.length - 1] : null;
-    var ultKg = ultPesoObj ? parseFloat(ultPesoObj.peso !== undefined ? ultPesoObj.peso : ultPesoObj.pesoKg) : NaN;
-    if (!isNaN(ultKg) && ultKg > 25 && $('macrosWeightInput') && $('macrosWeightInput').dataset.editado !== '1') {
-      $('macrosWeightInput').value = ultKg;
-    }
     actualizarCalculadoras();
   }
 
@@ -1826,26 +1820,6 @@
           var kgAp = Math.round((w1 * a.pct) / 2.5) * 2.5;
           return '<div class="planner-rep-cell"><strong>' + kgAp + ' kg</strong><span>' + a.serie + '</span></div>';
         }).join('') +
-        '</div>';
-    }
-
-    var pesoCorp = parseFloat($('macrosWeightInput') && $('macrosWeightInput').value) || 75;
-    var goal = ($('macrosGoalSelect') && $('macrosGoalSelect').value) || 'maintain';
-    var act = parseFloat($('macrosActivitySelect') && $('macrosActivitySelect').value) || 1.58;
-    var multObj = goal === 'cut' ? 0.85 : (goal === 'bulk' ? 1.12 : 1.0);
-    var kcalMant = Math.round(pesoCorp * 22 * act);
-    var kcalObj = Math.round((kcalMant * multObj) / 25) * 25;
-    var protG = Math.round(pesoCorp * (goal === 'cut' ? 2.1 : 1.9));
-    var grasasG = Math.round(pesoCorp * 0.85);
-    var kcalRest = Math.max(200, kcalObj - (protG * 4 + grasasG * 9));
-    var hidratosG = Math.round(kcalRest / 4);
-    if ($('macrosResultBox')) {
-      $('macrosResultBox').innerHTML =
-        '<div class="planner-kpi-pill" style="margin-bottom:8px;"><small>Calorías diarias orientativas</small><strong>' + kcalObj + ' kcal / día</strong></div>' +
-        '<div class="macros-grid">' +
-        '  <div class="macros-pill"><strong class="macro-prot">' + protG + ' g</strong><small>Proteína</small></div>' +
-        '  <div class="macros-pill"><strong class="macro-carb">' + hidratosG + ' g</strong><small>Hidratos</small></div>' +
-        '  <div class="macros-pill"><strong class="macro-fat">' + grasasG + ' g</strong><small>Grasas</small></div>' +
         '</div>';
     }
   }
@@ -2668,13 +2642,9 @@
     escuchar($('catalogGroupSelect'), 'change', renderizarCatalogoVideos);
 
     // Utilidades y Planificador CGM
-    ['onermWeightInput', 'onermRepsInput', 'macrosGoalSelect', 'macrosActivitySelect'].forEach(function(id) {
+    ['onermWeightInput', 'onermRepsInput'].forEach(function(id) {
       escuchar($(id), 'input', actualizarCalculadoras);
       escuchar($(id), 'change', actualizarCalculadoras);
-    });
-    escuchar($('macrosWeightInput'), 'input', function() {
-      if ($('macrosWeightInput')) $('macrosWeightInput').dataset.editado = '1';
-      actualizarCalculadoras();
     });
     document.querySelectorAll('.qt-launch-btn').forEach(function(btn) {
       btn.addEventListener('click', function() {
@@ -2831,7 +2801,7 @@
 
     // Service Worker & PWA install banner
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js?v=60').then(function(reg) {
+      navigator.serviceWorker.register('./sw.js?v=61').then(function(reg) {
         reg.addEventListener('updatefound', function() {
           var nuevoSw = reg.installing;
           if (!nuevoSw) return;
