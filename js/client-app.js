@@ -429,14 +429,48 @@
     });
 
     var ajustes = Storage.obtenerDatos().ajustes;
+    var cumplidos = 0;
+    var conPesoPrev = 0;
+    if (prevSeries && prevSeries.length > 0) {
+      for (var pIdx = 0; pIdx < seriesPreparadas.length; pIdx++) {
+        var sp = seriesPreparadas[pIdx];
+        if (sp.tipo === 'calentamiento' || sp.tipo === 'descarga') continue;
+        var prevVal = prevSeries[pIdx];
+        var objReps = parseInt(sp.repeticionesObjetivo, 10);
+        if (prevVal && parseFloat(prevVal.peso) > 0) {
+          conPesoPrev++;
+          if (!isNaN(objReps) && parseInt(prevVal.repeticiones, 10) >= objReps) cumplidos++;
+        }
+      }
+    }
+    var sugerenciaProgresion = (conPesoPrev > 0 && cumplidos === conPesoPrev)
+      ? '↑ Logrado la última vez · prueba +2,5 kg o +1 rep'
+      : '';
+
     return {
       id: ejPlantilla.id || ('ses_ex_' + idx + '_' + Date.now()),
       dbId: dbIdFinal,
       nombre: ejPlantilla.nombre,
       indicaciones: ejPlantilla.indicaciones || '',
+      sugerenciaProgresion: sugerenciaProgresion,
       descansoSegs: ejPlantilla.descansoSegs || ajustes.descansoDefectoSegs || 90,
       series: seriesPreparadas
     };
+  }
+
+  function calcularPesoDescarga80(ex, sIdx) {
+    if (!ex || !Array.isArray(ex.series) || sIdx <= 0) return '';
+    for (var i = sIdx - 1; i >= 0; i--) {
+      var prev = ex.series[i];
+      if (!prev || prev.tipo === 'calentamiento' || prev.tipo === 'descarga') continue;
+      var ref = parseFloat(prev.peso);
+      if (isNaN(ref) || ref <= 0) ref = parseFloat(prev.pesoAnterior);
+      if (!isNaN(ref) && ref > 0) {
+        var desc = Math.round((ref * 0.8) / 2.5) * 2.5;
+        return desc > 0 ? String(desc) : '';
+      }
+    }
+    return '';
   }
 
   function iniciarEntrenamientoDesdeRutina(rutina, diaIdx) {
@@ -557,6 +591,9 @@
       if (ex.indicaciones) {
         html += '  <div class="exercise-notes-banner">' + escaparHTML(ex.indicaciones) + '</div>';
       }
+      if (ex.sugerenciaProgresion) {
+        html += '  <div class="ex-progression-pill">' + escaparHTML(ex.sugerenciaProgresion) + '</div>';
+      }
 
       html += '  <div class="exercise-custom-note-row">';
       html += '    <input type="text" class="custom-note-input" data-ex-idx="' + exIdx + '" placeholder="Tu nota personal (ej. asiento al 4...)" value="' + escaparHTML(notaMaquina) + '">';
@@ -569,6 +606,8 @@
         var s = ex.series[sIdx];
         var textoAnt = (s.pesoAnterior !== null && s.repeticionesAnteriores !== null) ? (s.pesoAnterior + 'kg × ' + s.repeticionesAnteriores) : '—';
         var esCopiable = (s.pesoAnterior !== null && s.repeticionesAnteriores !== null);
+        var sug80 = (s.tipo === 'descarga') ? calcularPesoDescarga80(ex, sIdx) : '';
+        var phPeso = sug80 || s.pesoAnterior || '0';
         var inputAttr = usarKeypad ? ' readonly inputmode="none"' : ' type="number" step="0.5"';
         var repsAttr = usarKeypad ? ' readonly inputmode="none"' : ' type="number" step="1"';
         var focoPeso = (keypadActivo.exIdx === exIdx && keypadActivo.sIdx === sIdx && keypadActivo.campo === 'peso');
@@ -580,8 +619,11 @@
         html += '    <div class="set-badge-col">';
         html += '      <span class="set-tag ' + s.tipo + '" data-ex-idx="' + exIdx + '" data-set-idx="' + sIdx + '" title="Cambiar tipo">' + escaparHTML(s.insignia) + '</span>';
         html += '      <span class="previous-hint' + (esCopiable ? ' copyable' : '') + '" data-ex-idx="' + exIdx + '" data-set-idx="' + sIdx + '">Ant: ' + textoAnt + (esCopiable ? ' (tocar)' : '') + '</span>';
+        if (sug80) {
+          html += '      <span class="drop80-hint" data-ex-idx="' + exIdx + '" data-set-idx="' + sIdx + '" data-val="' + escaparHTML(sug80) + '">−20%: ' + escaparHTML(sug80) + ' kg (tocar)</span>';
+        }
         html += '    </div>';
-        html += '    <input type="text" class="set-input weight-input' + (focoPeso ? ' active-gym-focus' : '') + '"' + inputAttr + ' placeholder="' + (s.pesoAnterior || '0') + '" value="' + escaparHTML(s.peso) + '" data-ex-idx="' + exIdx + '" data-set-idx="' + sIdx + '">';
+        html += '    <input type="text" class="set-input weight-input' + (focoPeso ? ' active-gym-focus' : '') + '"' + inputAttr + ' placeholder="' + phPeso + '" value="' + escaparHTML(s.peso) + '" data-ex-idx="' + exIdx + '" data-set-idx="' + sIdx + '">';
         html += '    <input type="text" class="set-input reps-input' + (focoReps ? ' active-gym-focus' : '') + '"' + repsAttr + ' placeholder="' + (s.repeticionesObjetivo || '10') + '" value="' + escaparHTML(s.repeticiones) + '" data-ex-idx="' + exIdx + '" data-set-idx="' + sIdx + '">';
         html += '    <div style="display:flex;justify-content:center;"><button type="button" class="check-btn toggle-set-btn" data-ex-idx="' + exIdx + '" data-set-idx="' + sIdx + '">' + (s.completada ? '✓' : '○') + '</button></div>';
         html += '  </div>';
@@ -659,6 +701,18 @@
       });
     });
 
+    cont.querySelectorAll('.drop80-hint').forEach(function(h) {
+      h.addEventListener('click', function() {
+        var eI = parseInt(h.dataset.exIdx, 10);
+        var sI = parseInt(h.dataset.setIdx, 10);
+        if (!entrenoActivo || !entrenoActivo.ejercicios[eI] || !entrenoActivo.ejercicios[eI].series[sI]) return;
+        entrenoActivo.ejercicios[eI].series[sI].peso = h.dataset.val;
+        vibrar([15]);
+        dibujarEjerciciosActivos();
+        mostrarToast('Descarga −20%: ' + h.dataset.val + ' kg');
+      });
+    });
+
     cont.querySelectorAll('.weight-input').forEach(function(inp) {
       if (usarKeypad) {
         inp.addEventListener('click', function() {
@@ -668,6 +722,12 @@
         inp.addEventListener('input', function() {
           entrenoActivo.ejercicios[inp.dataset.exIdx].series[inp.dataset.setIdx].peso = String(inp.value || '').replace(',', '.');
           Storage.guardarEntrenoEnCurso(entrenoActivo);
+        });
+        inp.addEventListener('change', function() {
+          var exCur = entrenoActivo.ejercicios[inp.dataset.exIdx];
+          if (exCur && exCur.series.some(function(sr) { return sr.tipo === 'descarga'; })) {
+            dibujarEjerciciosActivos();
+          }
         });
       }
     });
@@ -1948,8 +2008,19 @@
       });
     });
 
-    escuchar($('btnOpenInstallGuide'), 'click', function() { $('installGuideModal').classList.add('open'); });
+    escuchar($('btnOpenInstallGuide'), 'click', function() {
+      if (peticionPWA) {
+        peticionPWA.prompt();
+        peticionPWA.userChoice.then(function() { peticionPWA = null; if ($('pwaBanner')) $('pwaBanner').classList.remove('show'); });
+      } else {
+        $('installGuideModal').classList.add('open');
+      }
+    });
     escuchar($('btnOpenInstallGuideLogin'), 'click', function() { $('installGuideModal').classList.add('open'); });
+    escuchar($('pwaBannerCloseBtn'), 'click', function() {
+      if ($('pwaBanner')) $('pwaBanner').classList.remove('show');
+      try { global.localStorage.setItem('cgm_pwa_banner_hidden', '1'); } catch (e) {}
+    });
     escuchar($('closeInstallGuideBtn'), 'click', function() { $('installGuideModal').classList.remove('open'); });
     escuchar($('btnCloseInstallGuideFooter'), 'click', function() { $('installGuideModal').classList.remove('open'); });
 
@@ -2002,7 +2073,7 @@
 
     // Service Worker & PWA install banner
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js?v=20').then(function(reg) {
+      navigator.serviceWorker.register('./sw.js?v=39').then(function(reg) {
         reg.addEventListener('updatefound', function() {
           var nuevoSw = reg.installing;
           if (!nuevoSw) return;
@@ -2016,9 +2087,11 @@
     }
     escuchar($('btnReloadNewVersion'), 'click', function() { global.location.reload(); });
 
+    var bannerOculto = false;
+    try { bannerOculto = global.localStorage.getItem('cgm_pwa_banner_hidden') === '1'; } catch (e) {}
     var esIOS = /iphone|ipad|ipod/i.test(navigator.userAgent || '');
     var esStandalone = (global.matchMedia && global.matchMedia('(display-mode: standalone)').matches) || global.navigator.standalone;
-    if (esIOS && !esStandalone && $('pwaBanner')) {
+    if (esIOS && !esStandalone && !bannerOculto && $('pwaBanner')) {
       if ($('pwaBannerTitle')) $('pwaBannerTitle').textContent = 'Pon CGM Performance en tu iPhone';
       if ($('pwaBannerSub')) $('pwaBannerSub').textContent = 'Toca aquí para ver los 3 pasos rápidos';
       if ($('pwaInstallBtn')) $('pwaInstallBtn').textContent = 'Ver cómo';
@@ -2026,7 +2099,12 @@
     }
     global.addEventListener('beforeinstallprompt', function(e) {
       e.preventDefault(); peticionPWA = e;
-      if ($('pwaBanner')) $('pwaBanner').classList.add('show');
+      if (!esStandalone && !bannerOculto && $('pwaBanner')) $('pwaBanner').classList.add('show');
+    });
+    global.addEventListener('appinstalled', function() {
+      peticionPWA = null;
+      if ($('pwaBanner')) $('pwaBanner').classList.remove('show');
+      mostrarToast('¡CGM Performance instalada en tu móvil!');
     });
     escuchar($('pwaInstallBtn'), 'click', function() {
       if (peticionPWA) {

@@ -112,6 +112,14 @@ rules_version = '2';
 //   - notasEjercicios: map (required, <= 200 keys)
 //   - updatedAt: string | timestamp (required)
 //
+// Collection: admin_config
+// Document ID: {docId} (1..80 chars)
+// Fields (Admin-only global configuration, e.g., synonym mappings & trainer WhatsApp):
+//   - id: string (required, 1..80 chars, == docId)
+//   - synonyms: map (required, <= 500 entries)
+//   - trainerWhatsapp: string | null (optional, <= 24 chars)
+//   - updatedAt: string | timestamp (required)
+//
 // ===============================================================
 
 service cloud.firestore {
@@ -406,6 +414,17 @@ service cloud.firestore {
         isValidDateOrTimestamp(data.updatedAt);
     }
 
+    function isValidAdminConfig(data, docId) {
+      return data.keys().hasOnly(['id', 'synonyms', 'trainerWhatsapp', 'updatedAt']) &&
+        data.keys().hasAll(['id', 'synonyms', 'updatedAt']) &&
+        isValidDocId(docId) &&
+        data.id == docId &&
+        data.synonyms is map &&
+        data.synonyms.size() <= 500 &&
+        isValidOptionalNullableString(data, 'trainerWhatsapp', 24) &&
+        isValidDateOrTimestamp(data.updatedAt);
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -534,7 +553,14 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // 10. Default deny for all other paths
+    // 10. Admin configuration (strictly Admin-only)
+    match /admin_config/{docId} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin() && isValidAdminConfig(request.resource.data, docId);
+      allow delete: if isAdmin();
+    }
+
+    // 11. Default deny for all other paths
     match /{document=**} {
       allow read, write: if false;
     }

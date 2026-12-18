@@ -25,6 +25,7 @@ import {
   updateDoc,
   deleteDoc,
   writeBatch,
+  onSnapshot,
   query,
   where
 } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js';
@@ -61,6 +62,14 @@ let estadoAdmin = {
 };
 
 let callbackEstado = null;
+let unsubLogsTiempoReal = null;
+
+function detenerSuscripcionLogsAdmin() {
+  if (typeof unsubLogsTiempoReal === 'function') {
+    try { unsubLogsTiempoReal(); } catch (e) {}
+    unsubLogsTiempoReal = null;
+  }
+}
 
 function emitirEstado() {
   if (typeof callbackEstado === 'function') {
@@ -82,6 +91,7 @@ async function verificarEsAdmin(user) {
 
 onAuthStateChanged(auth, async (user) => {
   if (!user) {
+    detenerSuscripcionLogsAdmin();
     estadoAdmin = {
       cargando: false,
       autenticado: false,
@@ -152,6 +162,7 @@ async function loginEntrenador(identificador, password) {
 }
 
 async function cerrarSesion() {
+  detenerSuscripcionLogsAdmin();
   await signOut(auth);
 }
 
@@ -579,6 +590,59 @@ async function sincronizarCatalogoEjerciciosExcel(operaciones) {
   return { procesados: guardados.length, guardados };
 }
 
+async function obtenerConfigAdmin() {
+  if (!estadoAdmin.esAdminVerificado) return { synonyms: {}, trainerWhatsapp: '' };
+  try {
+    const snap = await getDoc(doc(db, 'admin_config', 'settings'));
+    if (!snap.exists()) return { synonyms: {}, trainerWhatsapp: '' };
+    const d = snap.data() || {};
+    return {
+      synonyms: (d.synonyms && typeof d.synonyms === 'object') ? d.synonyms : {},
+      trainerWhatsapp: String(d.trainerWhatsapp || '').replace(/[^0-9]/g, '')
+    };
+  } catch (e) {
+    return { synonyms: {}, trainerWhatsapp: '' };
+  }
+}
+
+async function guardarConfigAdmin(config = {}) {
+  if (!estadoAdmin.esAdminVerificado) throw new Error('Sesión de entrenador requerida.');
+  const rawSyn = (config.synonyms && typeof config.synonyms === 'object') ? config.synonyms : {};
+  const synonyms = {};
+  const keys = Object.keys(rawSyn).slice(0, 500);
+  for (const k of keys) {
+    const ck = String(k || '').trim().slice(0, 120);
+    const cv = String(rawSyn[k] || '').trim().slice(0, 120);
+    if (ck && cv) synonyms[ck] = cv;
+  }
+  const payload = {
+    id: 'settings',
+    synonyms,
+    trainerWhatsapp: String(config.trainerWhatsapp || '').replace(/[^0-9]/g, '').slice(0, 24),
+    updatedAt: new Date().toISOString()
+  };
+  await setDoc(doc(db, 'admin_config', 'settings'), payload);
+  return payload;
+}
+
+function suscribirLogsAdmin(callback) {
+  detenerSuscripcionLogsAdmin();
+  if (!estadoAdmin.esAdminVerificado || typeof callback !== 'function') return () => {};
+  let inicial = true;
+  unsubLogsTiempoReal = onSnapshot(collection(db, 'workout_logs'), (snap) => {
+    if (inicial) {
+      inicial = false;
+      return;
+    }
+    const lista = [];
+    snap.forEach((d) => lista.push(d.data()));
+    lista.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+    const cambio = snap.docChanges().find((c) => c.type === 'added' || c.type === 'modified');
+    callback(lista.slice(0, 100), cambio ? cambio.doc.data() : null);
+  }, () => {});
+  return unsubLogsTiempoReal;
+}
+
 window.CGM_FIREBASE_ADMIN = {
   obtenerEstado: () => Object.assign({}, estadoAdmin),
   alCambiarEstado: (fn) => { callbackEstado = fn; },
@@ -602,7 +666,10 @@ window.CGM_FIREBASE_ADMIN = {
   listarTodasLasMetricasClientes,
   listarEjerciciosNube,
   guardarEjercicioNube,
-  sincronizarCatalogoEjerciciosExcel
+  sincronizarCatalogoEjerciciosExcel,
+  obtenerConfigAdmin,
+  guardarConfigAdmin,
+  suscribirLogsAdmin
 };
 
 window.dispatchEvent(new CustomEvent('cgm-admin-ready'));

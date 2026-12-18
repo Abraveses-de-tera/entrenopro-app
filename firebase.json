@@ -19,6 +19,7 @@
       "firestore.rules",
       "firestore.indexes.json",
       "README.md",
+      "scripts/**",
       "**/.*",
       "**/node_modules/**"
     ],

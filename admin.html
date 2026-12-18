@@ -9,7 +9,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=37">
+  <link rel="stylesheet" href="styles.css?v=39">
 </head>
 <body class="admin-body">
 
@@ -129,6 +129,11 @@
             <strong id="kpiTotalLogs" class="stat-value">0</strong>
           </div>
         </div>
+
+        <button id="adminAlertQuickStrip" type="button" class="admin-alert-strip" style="display:none;">
+          <span id="adminAlertQuickText">Hay clientes sin entrenar recientemente</span>
+          <span class="admin-alert-cta">Ver ahora →</span>
+        </button>
 
         <div class="card-block">
           <div class="card-header-row" style="gap:10px; flex-wrap:wrap;">
@@ -476,6 +481,7 @@
             <input type="text" id="builderRoutineDesc" class="form-input" placeholder="Ej. Bloque 1 · Fuerza e hipertrofia">
           </div>
         </div>
+        <div id="builderVideoWarningBanner" class="builder-video-banner" style="display:none;"></div>
         <div id="builderDaysContainer" class="builder-days-container"></div>
         <button id="btnBuilderAddDay" type="button" class="btn-secondary" style="width:100%; margin-top:10px;">+ Añadir otro día</button>
       </div>
@@ -673,12 +679,12 @@
   <script src="lib/pdf.min.js"></script>
   <script src="lib/pdf.worker.min.js"></script>
   <script src="lib/xlsx.mini.min.js"></script>
-  <script src="js/video-utils.js?v=37"></script>
-  <script src="js/ejercicios-db.js?v=37"></script>
-  <script src="js/charts.js?v=37"></script>
-  <script src="js/pdf-parser.js?v=37"></script>
-  <script src="js/excel-catalog-importer.js?v=37"></script>
-  <script type="module" src="js/firebase-admin.js?v=37"></script>
-  <script src="js/admin-app.js?v=37"></script>
+  <script src="js/video-utils.js?v=39"></script>
+  <script src="js/ejercicios-db.js?v=39"></script>
+  <script src="js/charts.js?v=39"></script>
+  <script src="js/pdf-parser.js?v=39"></script>
+  <script src="js/excel-catalog-importer.js?v=39"></script>
+  <script type="module" src="js/firebase-admin.js?v=39"></script>
+  <script src="js/admin-app.js?v=39"></script>
 </body>
 </html>

@@ -42,7 +42,7 @@
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 
   <script>try{if(localStorage.getItem('cgm_theme_mode')==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}</script>
-  <link rel="stylesheet" href="styles.css?v=38">
+  <link rel="stylesheet" href="styles.css?v=39">
 </head>
 <body>
 
@@ -160,7 +160,10 @@
           <strong id="pwaBannerTitle">Instalar CGM Performance en tu móvil</strong>
           <span id="pwaBannerSub">Úsala en el gimnasio a pantalla completa y sin internet</span>
         </div>
-        <button id="pwaInstallBtn" type="button" class="pwa-install-btn">Instalar</button>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <button id="pwaInstallBtn" type="button" class="pwa-install-btn">Instalar</button>
+          <button id="pwaBannerCloseBtn" type="button" class="pwa-close-btn" aria-label="Ocultar aviso">✕</button>
+        </div>
       </div>
     </div>
 
@@ -930,11 +933,11 @@
   <div id="appToast" class="app-toast"></div>
 
   <!-- Scripts Exclusivos de Cliente (SIN parser PDF, SIN lector Excel, SIN Admin, SIN URLs públicas) -->
-  <script src="js/client-storage.js?v=38"></script>
-  <script src="js/video-utils.js?v=38"></script>
-  <script src="js/client-exercises.js?v=38"></script>
-  <script src="js/charts.js?v=38"></script>
-  <script type="module" src="js/firebase-client.js?v=38"></script>
-  <script src="js/client-app.js?v=38"></script>
+  <script src="js/client-storage.js?v=39"></script>
+  <script src="js/video-utils.js?v=39"></script>
+  <script src="js/client-exercises.js?v=39"></script>
+  <script src="js/charts.js?v=39"></script>
+  <script type="module" src="js/firebase-client.js?v=39"></script>
+  <script src="js/client-app.js?v=39"></script>
 </body>
 </html>

@@ -11,15 +11,19 @@
 
   var CLAVE_SINONIMOS_PDF = 'cgm_admin_sinonimos_pdf_v1';
   var CLAVE_WA_ADMIN = 'cgm_admin_wa_v1';
+  var sinonimosNubeCache = {};
+  var logsSuscripcionActiva = false;
 
-  // Exponer sinónimos aprendidos para pdf-parser.js sin tocar storage.js ni cliente
+  // Exponer sinónimos aprendidos (local + nube Firestore) para pdf-parser.js sin tocar cliente
   function obtenerSinonimosPdfAdmin() {
+    var locales = {};
     try {
       var raw = global.localStorage.getItem(CLAVE_SINONIMOS_PDF);
-      return raw ? JSON.parse(raw) : {};
+      locales = raw ? JSON.parse(raw) : {};
     } catch (e) {
-      return {};
+      locales = {};
     }
+    return Object.assign({}, sinonimosNubeCache, locales);
   }
 
   function guardarSinonimoPdfAdmin(textoPdf, dbId) {
@@ -29,7 +33,12 @@
       if (!norm) return;
       var mapa = obtenerSinonimosPdfAdmin();
       mapa[norm] = dbId;
+      sinonimosNubeCache[norm] = dbId;
       global.localStorage.setItem(CLAVE_SINONIMOS_PDF, JSON.stringify(mapa));
+      var c = AdminCloud();
+      if (c && c.guardarConfigAdmin && c.obtenerEstado().esAdminVerificado) {
+        c.guardarConfigAdmin({ synonyms: mapa, trainerWhatsapp: obtenerWaAdmin() }).catch(function() {});
+      }
     } catch (e) {}
   }
 
@@ -269,8 +278,22 @@
       if ($('adminLoggedEmail')) $('adminLoggedEmail').textContent = estado.email || '';
       if ($('adminTrainerWaInput')) $('adminTrainerWaInput').value = obtenerWaAdmin();
       cargarTodosLosDatosAdmin();
+      var cAdmin = AdminCloud();
+      if (!logsSuscripcionActiva && cAdmin && cAdmin.suscribirLogsAdmin) {
+        logsSuscripcionActiva = true;
+        cAdmin.suscribirLogsAdmin(function(nuevosLogs, ultimoCambio) {
+          if (Array.isArray(nuevosLogs)) logsRecientesCache = nuevosLogs;
+          renderizarDashboardClientes();
+          if (ultimoCambio && ultimoCambio.clientId) {
+            var clCambio = clientesCache.filter(function(c) { return c.id === ultimoCambio.clientId; })[0];
+            mostrarToast('Nuevo entreno recibido de ' + (clCambio ? (clCambio.displayName || clCambio.username) : ultimoCambio.clientId));
+          }
+        });
+      }
       return;
     }
+
+    logsSuscripcionActiva = false;
 
     if (loginView) loginView.style.display = 'flex';
     if (mainApp) mainApp.style.display = 'none';
@@ -299,7 +322,8 @@
         c.listarRutinasMaestras(),
         c.listarTodosLosLogsRecientes(),
         c.listarEjerciciosNube(),
-        c.listarTodasLasMetricasClientes ? c.listarTodasLasMetricasClientes() : Promise.resolve({})
+        c.listarTodasLasMetricasClientes ? c.listarTodasLasMetricasClientes() : Promise.resolve({}),
+        c.obtenerConfigAdmin ? c.obtenerConfigAdmin() : Promise.resolve({})
       ]);
 
       clientesCache = res[0] || [];
@@ -308,6 +332,18 @@
       logsRecientesCache = res[3] || [];
       ejerciciosNubeCache = res[4] || [];
       metricasClientesCache = res[5] || {};
+      var cfgAdmin = res[6] || {};
+      if (cfgAdmin.synonyms && typeof cfgAdmin.synonyms === 'object') {
+        sinonimosNubeCache = Object.assign({}, cfgAdmin.synonyms);
+        try {
+          var sinComb = obtenerSinonimosPdfAdmin();
+          global.localStorage.setItem(CLAVE_SINONIMOS_PDF, JSON.stringify(sinComb));
+        } catch (e) {}
+      }
+      if (cfgAdmin.trainerWhatsapp && !obtenerWaAdmin()) {
+        guardarWaAdmin(cfgAdmin.trainerWhatsapp);
+        if ($('adminTrainerWaInput')) $('adminTrainerWaInput').value = cfgAdmin.trainerWhatsapp;
+      }
       global.CGM_CUSTOM_EXERCISES = ejerciciosNubeCache;
 
       renderizarDashboardClientes();
@@ -374,6 +410,24 @@
     if ($('kpiActiveClients')) $('kpiActiveClients').textContent = activos;
     if ($('kpiAssignedClients')) $('kpiAssignedClients').textContent = conRutina;
     if ($('kpiTotalLogs')) $('kpiTotalLogs').textContent = logsRecientesCache.length;
+
+    var enAlertaCount = clientesCache.filter(function(c) {
+      if (c.active === false) return false;
+      return calcularAdherenciaCliente(c, obtenerStatsLogsCliente(c.id)).esAlerta;
+    }).length;
+    var alertStrip = $('adminAlertQuickStrip');
+    if (alertStrip) {
+      if (enAlertaCount > 0) {
+        alertStrip.style.display = 'flex';
+        if ($('adminAlertQuickText')) {
+          $('adminAlertQuickText').textContent = enAlertaCount === 1
+            ? '1 cliente lleva +5 días sin entrenar o sin iniciar'
+            : (enAlertaCount + ' clientes llevan +5 días sin entrenar o sin iniciar');
+        }
+      } else {
+        alertStrip.style.display = 'none';
+      }
+    }
 
     var cont = $('adminClientsContainer');
     if (!cont) return;
@@ -895,6 +949,8 @@
     var cont = $('builderDaysContainer');
     if (!cont || !rutinaEnConstruccion) return;
 
+    var totalEjBuilder = 0;
+    var sinVideoBuilder = 0;
     var html = '';
     for (var d = 0; d < rutinaEnConstruccion.dias.length; d++) {
       var dia = rutinaEnConstruccion.dias[d];
@@ -908,11 +964,13 @@
 
       for (var e = 0; e < (dia.ejercicios || []).length; e++) {
         var ex = dia.ejercicios[e];
+        totalEjBuilder++;
         var numSeries = Array.isArray(ex.series) ? ex.series.length : 3;
         var repsObj = (ex.series && ex.series[0]) ? ex.series[0].repeticionesObjetivo : 10;
         var dbMatch = (DB && ex.dbId) ? DB.buscar(ex.dbId) : null;
         var vidInfo = global.CGM_VIDEO_UTILS && dbMatch ? global.CGM_VIDEO_UTILS.resolverVideoDeEjercicio(dbMatch) : null;
         var tieneVideo = !!(vidInfo && vidInfo.tieneVideo);
+        if (!tieneVideo) sinVideoBuilder++;
         var badgeEstado = tieneVideo
           ? '<span style="font-size:10px; color:#4ade80; font-weight:700;">Vídeo Excel listo' + (vidInfo && vidInfo.video_type ? ' (' + vidInfo.video_type.toUpperCase() + ')' : '') + '</span>'
           : (dbMatch ? '<span style="font-size:10px; color:#f59e0b; font-weight:700;">Sin vídeo en Excel</span>' : '<span style="font-size:10px; color:#f87171; font-weight:700;">Sin vídeo enlazado</span>');
@@ -946,6 +1004,21 @@
       html += '</div>';
     }
     cont.innerHTML = html;
+
+    var warnBanner = $('builderVideoWarningBanner');
+    if (warnBanner) {
+      if (totalEjBuilder === 0) {
+        warnBanner.style.display = 'none';
+      } else if (sinVideoBuilder > 0) {
+        warnBanner.className = 'builder-video-banner is-warn';
+        warnBanner.style.display = 'block';
+        warnBanner.textContent = (sinVideoBuilder === 1 ? '1 ejercicio sin vídeo enlazado' : (sinVideoBuilder + ' ejercicios sin vídeo enlazado')) + ' · Pulsa "Asociar BD" para vincular su vídeo del catálogo.';
+      } else {
+        warnBanner.className = 'builder-video-banner is-ok';
+        warnBanner.style.display = 'block';
+        warnBanner.textContent = 'Todos los ejercicios (' + totalEjBuilder + '/' + totalEjBuilder + ') tienen vídeo listo.';
+      }
+    }
 
     cont.querySelectorAll('.builder-day-name').forEach(function(inp) {
       inp.addEventListener('input', function() {
@@ -1610,7 +1683,21 @@
     escuchar($('btnAdminRetryAuth'), 'click', function() { global.location.reload(); });
     escuchar($('btnAdminForceSignout'), 'click', function() { AdminCloud().cerrarSesion(); });
     escuchar($('btnAdminLogout'), 'click', function() { AdminCloud().cerrarSesion(); });
-    escuchar($('btnAdminRefreshAll'), 'click', cargarTodosLosDatosAdmin);
+    escuchar($('btnAdminRefreshAll'), 'click', async function() {
+      var btn = $('btnAdminRefreshAll');
+      if (btn) { btn.disabled = true; btn.textContent = 'Actualizando...'; }
+      try {
+        await cargarTodosLosDatosAdmin();
+        mostrarToast('Datos actualizados al día');
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Actualizar'; }
+      }
+    });
+    escuchar($('adminAlertQuickStrip'), 'click', function() {
+      if ($('adminClientsStatusFilter')) $('adminClientsStatusFilter').value = 'attention';
+      renderizarDashboardClientes();
+      if ($('adminClientsContainer')) $('adminClientsContainer').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
 
     // Navegación pestañas admin
     document.querySelectorAll('.admin-nav-btn').forEach(function(btn) {
@@ -1928,6 +2015,10 @@
       var tel = ($('adminTrainerWaInput') && $('adminTrainerWaInput').value || '').replace(/[^0-9]/g, '');
       guardarWaAdmin(tel);
       if ($('adminTrainerWaInput')) $('adminTrainerWaInput').value = tel;
+      var c = AdminCloud();
+      if (c && c.guardarConfigAdmin && c.obtenerEstado().esAdminVerificado) {
+        c.guardarConfigAdmin({ synonyms: obtenerSinonimosPdfAdmin(), trainerWhatsapp: tel }).catch(function() {});
+      }
       mostrarToast(tel ? 'WhatsApp guardado: +' + tel : 'WhatsApp borrado');
     });
 
