@@ -41,13 +41,19 @@
   <link rel="preconnect" href="https://pub-401d97ec9bea4f0682df825827d4c661.r2.dev" crossorigin>
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 
-  <script>try{if(localStorage.getItem('cgm_theme_mode')==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}</script>
-  <link rel="stylesheet" href="styles.css?v=61">
+  <script>try{if(localStorage.getItem('cgm_theme_mode')==='light')document.documentElement.setAttribute('data-theme','light');if(localStorage.getItem('cgm_last_client_id')&&String(location.search||'').indexOf('vista=')===-1)document.documentElement.classList.add('cgm-restoring-session');}catch(e){}</script>
+  <link rel="stylesheet" href="styles.css?v=62">
 </head>
 <body>
 
   <!-- Confeti para celebrar el fin de entrenamiento -->
   <canvas id="confettiCanvas"></canvas>
+
+  <!-- Pantalla de espera ultra-breve al restaurar sesión activa sin mostrar el login -->
+  <div id="clientSessionSplash" class="cgm-session-splash" aria-hidden="true">
+    <img src="icon-192.png" alt="CGM Performance">
+    <span>Cargando tu rutina...</span>
+  </div>
 
   <!-- ===================================================================
        PANTALLA DE INICIO DE SESIÓN DEL CLIENTE (SOLO USUARIO Y CONTRASEÑA)
@@ -1007,11 +1013,11 @@
   <div id="appToast" class="app-toast"></div>
 
   <!-- Scripts Exclusivos de Cliente (SIN parser PDF, SIN lector Excel, SIN Admin, SIN URLs públicas) -->
-  <script src="js/client-storage.js?v=61"></script>
-  <script src="js/video-utils.js?v=61"></script>
-  <script src="js/client-exercises.js?v=61"></script>
-  <script src="js/charts.js?v=61"></script>
-  <script type="module" src="js/firebase-client.js?v=61"></script>
-  <script src="js/client-app.js?v=61"></script>
+  <script src="js/client-storage.js?v=62"></script>
+  <script src="js/video-utils.js?v=62"></script>
+  <script src="js/client-exercises.js?v=62"></script>
+  <script src="js/charts.js?v=62"></script>
+  <script type="module" src="js/firebase-client.js?v=62"></script>
+  <script src="js/client-app.js?v=62"></script>
 </body>
 </html>

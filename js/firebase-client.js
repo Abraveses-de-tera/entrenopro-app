@@ -246,11 +246,22 @@ async function cargarDatosDeClienteAutenticado(user) {
     }
 
     const clientId = linkData.clientId;
+    try { localStorage.setItem('cgm_last_client_id', clientId); } catch (e) {}
     if (window.CGM_CLIENT_STORAGE) {
       window.CGM_CLIENT_STORAGE.establecerClienteActivo(clientId);
     }
 
-    const profSnap = await getDoc(doc(db, 'profiles', clientId));
+    const qRut = query(collection(db, 'client_routines'), where('clientId', '==', clientId));
+    const qLogs = query(collection(db, 'workout_logs'), where('clientId', '==', clientId));
+
+    const [profSnap, snapRut, snapEx, snapLogs, metSnap] = await Promise.all([
+      getDoc(doc(db, 'profiles', clientId)),
+      getDocs(qRut),
+      getDocs(collection(db, 'exercises')).catch(() => null),
+      getDocs(qLogs).catch(() => null),
+      getDoc(doc(db, 'client_metrics', clientId)).catch(() => null)
+    ]);
+
     const perfil = profSnap.exists() ? profSnap.data() : { id: clientId, username: clientId, displayName: clientId, active: true };
     if (perfil.active === false) {
       await signOut(auth);
@@ -267,59 +278,52 @@ async function cargarDatosDeClienteAutenticado(user) {
       return;
     }
 
-    // Cargar rutina asignada activa del cliente
-    const qRut = query(collection(db, 'client_routines'), where('clientId', '==', clientId));
-    const snapRut = await getDocs(qRut);
     let asignacionActiva = null;
     snapRut.forEach((d) => {
       const data = d.data();
       if (data.status === 'active') asignacionActiva = data;
     });
 
-    // Cargar catálogo personalizado de ejercicios del entrenador
-    try {
-      const snapEx = await getDocs(collection(db, 'exercises'));
-      const listaEx = [];
-      snapEx.forEach((d) => listaEx.push(d.data()));
-      window.CGM_CUSTOM_EXERCISES = listaEx;
-      if (window.CGM_CLIENT_STORAGE) window.CGM_CLIENT_STORAGE.guardarEjerciciosNube(listaEx);
-    } catch (e) {}
+    if (snapEx) {
+      try {
+        const listaEx = [];
+        snapEx.forEach((d) => listaEx.push(d.data()));
+        window.CGM_CUSTOM_EXERCISES = listaEx;
+        if (window.CGM_CLIENT_STORAGE) window.CGM_CLIENT_STORAGE.guardarEjerciciosNube(listaEx);
+      } catch (e) {}
+    }
 
-    // Cargar historial de entrenos desde workout_logs
-    try {
-      const qLogs = query(collection(db, 'workout_logs'), where('clientId', '==', clientId));
-      const snapLogs = await getDocs(qLogs);
-      const logs = [];
-      snapLogs.forEach((d) => logs.push(logFirestoreASesionLocal(d.data())));
-      logs.sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
+    if (snapLogs) {
+      try {
+        const logs = [];
+        snapLogs.forEach((d) => logs.push(logFirestoreASesionLocal(d.data())));
+        logs.sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
 
-      if (window.CGM_CLIENT_STORAGE) {
-        const cache = window.CGM_CLIENT_STORAGE.obtenerDatos();
-        if (logs.length > 0) {
-          cache.historial = logs;
-          // Reconstruir records desde logs si hubiera sesiones nuevas en otro dispositivo
-          const recs = cache.records || {};
-          for (const ses of logs) {
-            for (const ex of (ses.ejercicios || [])) {
-              const k = ex.dbId || ex.nombre || ex.id;
-              for (const sr of (ex.series || [])) {
-                const w = parseFloat(sr.peso);
-                if (sr.completada && !isNaN(w) && w > (recs[k] || 0)) recs[k] = w;
+        if (window.CGM_CLIENT_STORAGE) {
+          const cache = window.CGM_CLIENT_STORAGE.obtenerDatos();
+          if (logs.length > 0) {
+            cache.historial = logs;
+            const recs = cache.records || {};
+            for (const ses of logs) {
+              for (const ex of (ses.ejercicios || [])) {
+                const k = ex.dbId || ex.nombre || ex.id;
+                for (const sr of (ex.series || [])) {
+                  const w = parseFloat(sr.peso);
+                  if (sr.completada && !isNaN(w) && w > (recs[k] || 0)) recs[k] = w;
+                }
               }
             }
+            cache.records = recs;
           }
-          cache.records = recs;
+          cache.perfil = perfil;
+          cache.rutinaActiva = asignacionActiva;
+          window.CGM_CLIENT_STORAGE.guardarDatos(cache);
         }
-        cache.perfil = perfil;
-        cache.rutinaActiva = asignacionActiva;
-        window.CGM_CLIENT_STORAGE.guardarDatos(cache);
-      }
-    } catch (e) {}
+      } catch (e) {}
+    }
 
-    // Cargar métricas personales (peso corporal y notas de máquinas) desde client_metrics
-    try {
-      const metSnap = await getDoc(doc(db, 'client_metrics', clientId));
-      if (metSnap.exists() && window.CGM_CLIENT_STORAGE) {
+    if (metSnap && metSnap.exists() && window.CGM_CLIENT_STORAGE) {
+      try {
         const met = metSnap.data();
         const pendiente = window.CGM_CLIENT_STORAGE.obtenerMetricasPendientes();
         if (!pendiente || pendiente.clientId !== clientId) {
@@ -330,8 +334,8 @@ async function cargarDatosDeClienteAutenticado(user) {
           }
           window.CGM_CLIENT_STORAGE.guardarDatos(cacheMet);
         }
-      }
-    } catch (e) {}
+      } catch (e) {}
+    }
 
     estadoCliente = {
       cargando: false,
@@ -343,8 +347,13 @@ async function cargarDatosDeClienteAutenticado(user) {
       errorMensaje: null
     };
 
-    // Escuchar actualizaciones remotas en vivo de la rutina asignada
+    // Escuchar actualizaciones remotas en vivo de la rutina asignada (omitir instantánea inicial)
+    let primeraInstantaneaRutina = true;
     unsubRutina = onSnapshot(qRut, (snap) => {
+      if (primeraInstantaneaRutina) {
+        primeraInstantaneaRutina = false;
+        return;
+      }
       let nuevaActiva = null;
       snap.forEach((d) => {
         const data = d.data();

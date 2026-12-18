@@ -141,12 +141,18 @@
     });
   }
 
+  function quitarSplashRestauracion() {
+    document.documentElement.classList.remove('cgm-restoring-session');
+    if ($('clientSessionSplash')) $('clientSessionSplash').style.display = 'none';
+  }
+
   function actualizarVistaPorEstadoAuth(estado) {
     var loginView = $('clientLoginView');
     var mainApp = $('clientMainApp');
     var errBox = $('clientLoginErrorBox');
 
     if (!estado || estado.cargando) return;
+    quitarSplashRestauracion();
 
     if (estado.autenticado && estado.clientId) {
       var cambioDeCuenta = clienteActualId !== estado.clientId;
@@ -2801,7 +2807,7 @@
 
     // Service Worker & PWA install banner
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js?v=61').then(function(reg) {
+      navigator.serviceWorker.register('./sw.js?v=62').then(function(reg) {
         reg.addEventListener('updatefound', function() {
           var nuevoSw = reg.installing;
           if (!nuevoSw) return;
@@ -2881,8 +2887,31 @@
     registrarEventosCliente();
     actualizarCalculadoras();
 
+    try {
+      var idGuardado = localStorage.getItem('cgm_last_client_id');
+      var esPreview = String(global.location.search || '').indexOf('vista=') !== -1;
+      if (idGuardado && !esPreview && Storage) {
+        Storage.establecerClienteActivo(idGuardado);
+        var cachePrev = Storage.obtenerDatos();
+        if (cachePrev && cachePrev.perfil && (cachePrev.rutinaActiva || (cachePrev.historial && cachePrev.historial.length > 0))) {
+          if (Array.isArray(cachePrev.ejerciciosNube) && cachePrev.ejerciciosNube.length > 0) {
+            global.CGM_CUSTOM_EXERCISES = cachePrev.ejerciciosNube;
+          }
+          actualizarVistaPorEstadoAuth({
+            cargando: false,
+            autenticado: true,
+            clientId: idGuardado,
+            perfil: cachePrev.perfil,
+            rutinaAsignada: cachePrev.rutinaActiva,
+            errorMensaje: null
+          });
+        }
+      }
+    } catch (e) {}
+
     var c = await esperarModuloCliente();
     if (!c) {
+      quitarSplashRestauracion();
       if ($('clientLoginErrorBox')) {
         $('clientLoginErrorBox').style.display = 'block';
         $('clientLoginErrorBox').textContent = 'No se pudo conectar con el servicio de acceso. Recarga la página.';

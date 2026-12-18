@@ -68,7 +68,39 @@ html, body {
   min-height: 100dvh;
   padding-bottom: calc(108px + env(safe-area-inset-bottom));
   overflow-x: hidden;
+  overscroll-behavior-y: contain;
   transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+html.cgm-restoring-session #clientLoginView {
+  display: none !important;
+}
+
+.cgm-session-splash {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  background: var(--bg-body);
+  color: var(--text-main);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+html.cgm-restoring-session .cgm-session-splash {
+  display: flex;
+}
+
+.cgm-session-splash img {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  border: 2px solid var(--border-accent);
+  animation: cgmLogoPulse 1.8s ease-in-out infinite;
 }
 
 /* Marca de agua centrada y con movimiento suave del emblema CGM Performance */
@@ -2020,6 +2052,7 @@ body.admin-body::before {
   inset: 0;
   height: 100vh;
   height: 100dvh;
+  overscroll-behavior: contain;
   z-index: 80;
   background: rgba(0, 0, 0, 0.78);
   backdrop-filter: blur(4px);
