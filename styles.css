@@ -4028,7 +4028,7 @@ button.trophy-card-client.is-shining {
 }
 [data-theme="light"] .btn-whatsapp {
   background-color: #15803d;
-  background-image: linear-gradient(135deg, #16a34a 0%, #15803d 100%);
+  background-image: linear-gradient(135deg, #15803d 0%, #166534 100%);
   color: #ffffff;
 }
 [data-theme="light"] .trophy-card-desc,
