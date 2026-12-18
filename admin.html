@@ -9,7 +9,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=39">
+  <link rel="stylesheet" href="styles.css?v=40">
 </head>
 <body class="admin-body">
 
@@ -90,6 +90,10 @@
           <svg class="svg-icon svg-icon-sm" style="color:#38bdf8;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
           Clientes
         </button>
+        <button type="button" class="admin-nav-btn" data-admin-tab="admin-tab-activity">
+          <svg class="svg-icon svg-icon-sm" style="color:#fb923c;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          Actividad
+        </button>
         <button type="button" class="admin-nav-btn" data-admin-tab="admin-tab-routines">
           <svg class="svg-icon svg-icon-sm" style="color:#f6dc92;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
           Rutinas y PDF
@@ -149,7 +153,7 @@
             <button id="btnOpenNewClientModal" type="button" class="btn-primary">+ Nuevo Cliente</button>
           </div>
 
-          <div class="admin-filter-toolbar">
+          <div class="admin-filter-toolbar admin-filter-toolbar-3">
             <input type="text" id="adminClientsSearch" class="form-input" placeholder="Buscar por nombre, usuario o rutina...">
             <select id="adminClientsStatusFilter" class="form-select">
               <option value="all">Todos los estados</option>
@@ -158,10 +162,57 @@
               <option value="attention">Inactivos (+5 días)</option>
               <option value="inactive">De baja</option>
             </select>
+            <select id="adminClientsSort" class="form-select">
+              <option value="recent">Más reciente primero</option>
+              <option value="urgent">Urgentes (+días sin entrenar)</option>
+              <option value="name">Ordenar A-Z</option>
+            </select>
           </div>
 
           <div id="adminClientsContainer" class="admin-clients-wrap">
             <p class="helper-text">Cargando clientes...</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===============================================================
+           SECCIÓN 1B: FEED GLOBAL DE ENTRENAMIENTOS (SEGUIMIENTO RÁPIDO)
+           =============================================================== -->
+      <section id="admin-tab-activity" class="tab-view">
+        <div class="stats-summary-grid" style="margin-bottom:14px;">
+          <div class="stat-box stat-emerald">
+            <span class="stat-label">Entrenos hoy</span>
+            <strong id="actKpiToday" class="stat-value">0</strong>
+          </div>
+          <div class="stat-box stat-sky">
+            <span class="stat-label">Últimos 7 días</span>
+            <strong id="actKpiWeek" class="stat-value">0</strong>
+          </div>
+          <div class="stat-box stat-gold">
+            <span class="stat-label">Volumen 7 días</span>
+            <strong id="actKpiVol7d" class="stat-value">0 kg</strong>
+          </div>
+          <div class="stat-box stat-purple">
+            <span class="stat-label">Activos esta sem.</span>
+            <strong id="actKpiClientsWeek" class="stat-value">0</strong>
+          </div>
+        </div>
+
+        <div class="card-block">
+          <div class="card-header-row" style="gap:10px; flex-wrap:wrap;">
+            <div>
+              <h2 class="card-title">Actividad Reciente de Entrenamientos</h2>
+              <small style="font-size:11px; color:var(--text-dim);">Revisa al instante qué entrenó cada cliente, sus series y envía feedback por WhatsApp.</small>
+            </div>
+          </div>
+          <div class="admin-filter-toolbar" style="margin-top:10px;">
+            <input type="text" id="activitySearchInput" class="form-input" placeholder="Filtrar por día o ejercicio (ej. Pierna, Press banca...)">
+            <select id="activityClientFilter" class="form-select">
+              <option value="all">Todos los clientes</option>
+            </select>
+          </div>
+          <div id="adminActivityFeedList" class="admin-activity-feed">
+            <p class="helper-text">Cargando actividad reciente...</p>
           </div>
         </div>
       </section>
@@ -485,8 +536,9 @@
         <div id="builderDaysContainer" class="builder-days-container"></div>
         <button id="btnBuilderAddDay" type="button" class="btn-secondary" style="width:100%; margin-top:10px;">+ Añadir otro día</button>
       </div>
-      <div class="modal-footer">
+      <div class="modal-footer" style="flex-wrap:wrap; gap:8px;">
         <button id="btnCancelBuilder" type="button" class="btn-secondary">Cancelar</button>
+        <button id="btnSaveBuilderAsMaster" type="button" class="btn-secondary" style="display:none;">Guardar en Biblioteca</button>
         <button id="btnSaveBuilder" type="button" class="btn-primary">Guardar rutina</button>
       </div>
     </div>
@@ -622,10 +674,12 @@
           <div id="adminHistoryBodyWeightChart"></div>
         </div>
         <div id="adminHistoryNotesCard" class="card-block" style="padding:10px 12px; margin:10px 0 0; display:none;"></div>
+        <div id="adminHistoryPrsCard" class="card-block" style="padding:10px 12px; margin:10px 0 0; display:none;"></div>
       </div>
       <div id="clientHistoryBody" class="modal-body-scroll"></div>
-      <div class="modal-footer">
-        <button id="btnCopyClientHistoryWa" type="button" class="btn-secondary" style="width:100%;">Copiar resumen para WhatsApp</button>
+      <div class="modal-footer" style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button id="btnCopyClientHistoryWa" type="button" class="btn-secondary" style="flex:1;">Copiar resumen</button>
+        <a id="btnSendClientHistoryWa" href="#" target="_blank" rel="noopener noreferrer" class="btn-whatsapp" style="flex:1;">Feedback WhatsApp</a>
       </div>
     </div>
   </div>
@@ -679,12 +733,12 @@
   <script src="lib/pdf.min.js"></script>
   <script src="lib/pdf.worker.min.js"></script>
   <script src="lib/xlsx.mini.min.js"></script>
-  <script src="js/video-utils.js?v=39"></script>
-  <script src="js/ejercicios-db.js?v=39"></script>
-  <script src="js/charts.js?v=39"></script>
-  <script src="js/pdf-parser.js?v=39"></script>
-  <script src="js/excel-catalog-importer.js?v=39"></script>
-  <script type="module" src="js/firebase-admin.js?v=39"></script>
-  <script src="js/admin-app.js?v=39"></script>
+  <script src="js/video-utils.js?v=40"></script>
+  <script src="js/ejercicios-db.js?v=40"></script>
+  <script src="js/charts.js?v=40"></script>
+  <script src="js/pdf-parser.js?v=40"></script>
+  <script src="js/excel-catalog-importer.js?v=40"></script>
+  <script type="module" src="js/firebase-admin.js?v=40"></script>
+  <script src="js/admin-app.js?v=40"></script>
 </body>
 </html>

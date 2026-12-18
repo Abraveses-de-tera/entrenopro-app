@@ -242,6 +242,7 @@
     for (var j = 0; j < vistas.length; j++) {
       vistas[j].classList.toggle('active', vistas[j].id === tabId);
     }
+    if (tabId === 'admin-tab-activity') renderizarFeedActividadGlobal();
     if (tabId === 'admin-tab-exercises') renderizarCatalogoAdmin();
     if (tabId === 'admin-tab-routines') renderizarRutinasMaestras();
   }
@@ -284,6 +285,7 @@
         cAdmin.suscribirLogsAdmin(function(nuevosLogs, ultimoCambio) {
           if (Array.isArray(nuevosLogs)) logsRecientesCache = nuevosLogs;
           renderizarDashboardClientes();
+          renderizarFeedActividadGlobal();
           if (ultimoCambio && ultimoCambio.clientId) {
             var clCambio = clientesCache.filter(function(c) { return c.id === ultimoCambio.clientId; })[0];
             mostrarToast('Nuevo entreno recibido de ' + (clCambio ? (clCambio.displayName || clCambio.username) : ultimoCambio.clientId));
@@ -347,6 +349,7 @@
       global.CGM_CUSTOM_EXERCISES = ejerciciosNubeCache;
 
       renderizarDashboardClientes();
+      renderizarFeedActividadGlobal();
       renderizarRutinasMaestras();
       renderizarCatalogoAdmin();
     } catch (err) {
@@ -368,10 +371,149 @@
 
   function obtenerStatsLogsCliente(clientId) {
     var logs = logsRecientesCache.filter(function(l) { return l.clientId === clientId; });
+    var hace7d = Date.now() - (7 * 86400000);
+    var sesSem = 0;
+    for (var i = 0; i < logs.length; i++) {
+      var t = new Date(logs[i].date || 0).getTime();
+      if (!isNaN(t) && t >= hace7d) sesSem++;
+    }
+    var Charts = global.ENTRENO_CHARTS;
+    var racha = (Charts && Charts.calcularRachaSemanas)
+      ? Charts.calcularRachaSemanas(logs.map(function(l) { return { fecha: l.date }; }))
+      : 0;
     return {
       total: logs.length,
+      sesionesSemana: sesSem,
+      racha: racha,
       ultimo: logs[0] || null
     };
+  }
+
+  function calcularFechaRelativa(iso) {
+    if (!iso) return 'Sin datos';
+    var ms = new Date(iso).getTime();
+    if (isNaN(ms)) return iso;
+    var diffMins = Math.max(0, Math.floor((Date.now() - ms) / 60000));
+    if (diffMins < 60) return diffMins <= 1 ? 'Hace 1 min' : ('Hace ' + diffMins + ' min');
+    var diffHrs = Math.floor(diffMins / 60);
+    if (diffHrs < 24) return diffHrs === 1 ? 'Hace 1 h' : ('Hace ' + diffHrs + ' h');
+    var diffDias = Math.floor(diffHrs / 24);
+    if (diffDias <= 6) return diffDias === 1 ? 'Ayer' : ('Hace ' + diffDias + ' días');
+    return formatearFechaCorta(iso);
+  }
+
+  function renderizarFeedActividadGlobal() {
+    var cont = $('adminActivityFeedList');
+    if (!cont) return;
+
+    var ahora = Date.now();
+    var hoyStr = new Date().toISOString().slice(0, 10);
+    var hace7d = ahora - (7 * 86400000);
+    var entrenosHoy = 0;
+    var entrenos7d = 0;
+    var vol7d = 0;
+    var clientes7d = {};
+
+    for (var i = 0; i < logsRecientesCache.length; i++) {
+      var l = logsRecientesCache[i];
+      var dStr = String(l.date || '').slice(0, 10);
+      var dMs = new Date(l.date || 0).getTime();
+      if (dStr === hoyStr) entrenosHoy++;
+      if (!isNaN(dMs) && dMs >= hace7d) {
+        entrenos7d++;
+        vol7d += Number(l.volumeKg) || 0;
+        if (l.clientId) clientes7d[l.clientId] = true;
+      }
+    }
+
+    if ($('actKpiToday')) $('actKpiToday').textContent = entrenosHoy;
+    if ($('actKpiWeek')) $('actKpiWeek').textContent = entrenos7d;
+    if ($('actKpiVol7d')) {
+      $('actKpiVol7d').textContent = vol7d >= 1000 ? ((Math.round(vol7d / 100) / 10) + ' t') : (vol7d + ' kg');
+    }
+    if ($('actKpiClientsWeek')) $('actKpiClientsWeek').textContent = Object.keys(clientes7d).length;
+
+    var selCl = $('activityClientFilter');
+    if (selCl) {
+      var prevVal = selCl.value || 'all';
+      var optHtml = '<option value="all">Todos los clientes</option>';
+      var sortedCls = clientesCache.slice().sort(function(a, b) {
+        return String(a.displayName || a.username || '').localeCompare(String(b.displayName || b.username || ''), 'es');
+      });
+      for (var c = 0; c < sortedCls.length; c++) {
+        var clOpt = sortedCls[c];
+        optHtml += '<option value="' + escaparHTML(clOpt.id) + '">' + escaparHTML(clOpt.displayName || clOpt.username || clOpt.id) + '</option>';
+      }
+      selCl.innerHTML = optHtml;
+      selCl.value = prevVal;
+      if (selCl.value !== prevVal) selCl.value = 'all';
+    }
+
+    var filtroCl = selCl ? selCl.value : 'all';
+    var q = DB ? DB.normalizar(($('activitySearchInput') && $('activitySearchInput').value) || '') : '';
+
+    var items = logsRecientesCache.filter(function(s) {
+      if (filtroCl !== 'all' && s.clientId !== filtroCl) return false;
+      if (!q) return true;
+      var cl = clientesCache.filter(function(x) { return x.id === s.clientId; })[0];
+      var ejNames = (s.exercises || []).map(function(e) { return e.nombre || ''; }).join(' ');
+      var blob = DB.normalizar((cl ? (cl.displayName + ' ' + cl.username) : s.clientId) + ' ' + (s.dayTitle || '') + ' ' + (s.routineTitle || '') + ' ' + ejNames + ' ' + (s.effort || ''));
+      return blob.indexOf(q) !== -1;
+    }).slice(0, 40);
+
+    if (items.length === 0) {
+      cont.innerHTML = '<div class="empty-routines-card"><h3>Sin sesiones que mostrar</h3><p>Cuando tus clientes completen sus entrenos aparecerán aquí en tiempo real.</p></div>';
+      return;
+    }
+
+    var html = '';
+    for (var k = 0; k < items.length; k++) {
+      var ses = items[k];
+      var cli = clientesCache.filter(function(x) { return x.id === ses.clientId; })[0];
+      var nombreCli = cli ? (cli.displayName || cli.username) : (ses.clientId || 'Cliente');
+      var exs = Array.isArray(ses.exercises) ? ses.exercises : [];
+      var msgWa = '¡Buenas ' + nombreCli + '! Acabo de revisar tu entreno "' + (ses.dayTitle || ses.routineTitle || 'de hoy') + '" (' + (ses.completedSets || 0) + ' series · ' + (ses.volumeKg || 0) + ' kg). ';
+      var urlWa = 'https://wa.me/?text=' + encodeURIComponent(msgWa);
+
+      html += '<article class="activity-card">';
+      html += '  <div class="activity-card-head">';
+      html += '    <div style="display:flex; align-items:center; gap:10px; min-width:0;">';
+      html += '      <span class="profile-avatar-badge" style="width:32px; height:32px; font-size:13px;">' + escaparHTML(nombreCli.charAt(0).toUpperCase()) + '</span>';
+      html += '      <div style="min-width:0;">';
+      html += '        <div class="activity-client-title">' + escaparHTML(nombreCli) + ' <span class="activity-time-pill">' + escaparHTML(calcularFechaRelativa(ses.date)) + '</span></div>';
+      html += '        <div class="activity-day-sub">' + escaparHTML(ses.dayTitle || ses.routineTitle || 'Entrenamiento') + '</div>';
+      html += '      </div>';
+      html += '    </div>';
+      if (ses.effort) {
+        html += '    <span class="adherence-pill adh-ok">' + escaparHTML(ses.effort) + '</span>';
+      }
+      html += '  </div>';
+      html += '  <div class="activity-metrics-line">' + (ses.durationMinutes || 0) + ' min · ' + (ses.completedSets || 0) + ' series · <strong>' + (ses.volumeKg || 0) + ' kg movidos</strong></div>';
+      if (exs.length > 0) {
+        html += '  <details class="activity-details">';
+        html += '    <summary>Ver ejercicios y pesos (' + exs.length + ')</summary>';
+        html += '    <div class="activity-ex-list">';
+        for (var e = 0; e < exs.length; e++) {
+          var hechas = (exs[e].series || []).filter(function(sr) { return sr.completada; });
+          if (hechas.length === 0) continue;
+          html += '      <div>• <strong>' + escaparHTML(exs[e].nombre) + ':</strong> ' + escaparHTML(hechas.map(function(sr) { return (sr.peso || '0') + 'kg×' + (sr.repeticiones || '-'); }).join(', ')) + '</div>';
+        }
+        html += '    </div>';
+        html += '  </details>';
+      }
+      html += '  <div class="activity-card-actions">';
+      html += '    <button type="button" class="btn-secondary-sm btn-act-client-hist" data-cid="' + escaparHTML(ses.clientId) + '">Ver ficha y gráficas</button>';
+      html += '    <a href="' + urlWa + '" target="_blank" rel="noopener noreferrer" class="btn-whatsapp-sm">' + SVG.whatsapp + ' Feedback WA</a>';
+      html += '  </div>';
+      html += '</article>';
+    }
+    cont.innerHTML = html;
+
+    cont.querySelectorAll('.btn-act-client-hist').forEach(function(b) {
+      b.addEventListener('click', function() {
+        abrirModalHistorialCliente(b.dataset.cid);
+      });
+    });
   }
 
   function formatearFechaCorta(iso) {
@@ -434,6 +576,7 @@
 
     var q = DB ? DB.normalizar(($('adminClientsSearch') && $('adminClientsSearch').value) || '') : '';
     var filtroEstado = $('adminClientsStatusFilter') ? $('adminClientsStatusFilter').value : 'all';
+    var ordenClientes = $('adminClientsSort') ? $('adminClientsSort').value : 'recent';
 
     var filtrados = clientesCache.filter(function(cl) {
       var estaActivo = cl.active !== false;
@@ -447,6 +590,23 @@
       var asig = obtenerAsignacionActivaCliente(cl.id);
       var blob = DB.normalizar((cl.displayName || '') + ' ' + (cl.username || '') + ' ' + (asig ? asig.titulo : '') + ' ' + (cl.notes || '') + ' ' + (cl.privateNote || ''));
       return blob.indexOf(q) !== -1;
+    });
+
+    filtrados.sort(function(a, b) {
+      if (ordenClientes === 'name') {
+        return String(a.displayName || a.username || '').localeCompare(String(b.displayName || b.username || ''), 'es');
+      }
+      var stA = obtenerStatsLogsCliente(a.id);
+      var stB = obtenerStatsLogsCliente(b.id);
+      if (ordenClientes === 'urgent') {
+        var actA = a.active !== false ? 0 : 1;
+        var actB = b.active !== false ? 0 : 1;
+        if (actA !== actB) return actA - actB;
+        return calcularAdherenciaCliente(b, stB).diasSin - calcularAdherenciaCliente(a, stA).diasSin;
+      }
+      var tA = stA.ultimo && stA.ultimo.date ? new Date(stA.ultimo.date).getTime() : 0;
+      var tB = stB.ultimo && stB.ultimo.date ? new Date(stB.ultimo.date).getTime() : 0;
+      return tB - tA;
     });
 
     if (filtrados.length === 0) {
@@ -489,9 +649,12 @@
         html += '    <div class="meta-line"><span>Rutina activa:</span> <strong style="color:#f59e0b;">Sin rutina asignada</strong></div>';
       }
       if (stats.ultimo) {
-        html += '    <div class="meta-line"><span>Último entreno:</span> <span>' + formatearFechaCorta(stats.ultimo.date) + ' · ' + escaparHTML(stats.ultimo.dayTitle || '') + ' (' + (stats.ultimo.volumeKg || 0) + ' kg)</span></div>';
+        html += '    <div class="meta-line"><span>Último entreno:</span> <span>' + formatearFechaCorta(stats.ultimo.date) + ' · ' + escaparHTML(stats.ultimo.dayTitle || '') + ' (' + (stats.ultimo.volumeKg || 0) + ' kg' + (stats.ultimo.effort ? ' · ' + escaparHTML(stats.ultimo.effort) : '') + ')</span></div>';
       } else {
         html += '    <div class="meta-line"><span>Último entreno:</span> <span>Aún no ha registrado sesiones</span></div>';
+      }
+      if (estaActivo && (stats.sesionesSemana > 0 || stats.racha > 0)) {
+        html += '    <div class="meta-line"><span>Seguimiento:</span> <span class="client-follow-chips"><strong>' + stats.sesionesSemana + ' esta sem</strong> · Racha ' + stats.racha + ' sem</span></div>';
       }
       if (ultPesoTxt) {
         html += '    <div class="meta-line"><span>Peso corporal:</span> <strong style="color:#38bdf8;">' + escaparHTML(ultPesoTxt) + '</strong></div>';
@@ -509,8 +672,10 @@
         html += '    <button type="button" class="btn-primary-sm btn-cl-edit-routine" data-cid="' + escaparHTML(cl.id) + '">Editar rutina</button>';
         html += '    <button type="button" class="btn-whatsapp-sm btn-cl-wa-routine" data-cid="' + escaparHTML(cl.id) + '">' + SVG.whatsapp + ' WhatsApp rutina</button>';
       }
-      html += '    <button type="button" class="btn-secondary-sm btn-cl-assign" data-cid="' + escaparHTML(cl.id) + '">' + (asig ? 'Cambiar rutina' : 'Asignar rutina') + '</button>';
       html += '    <button type="button" class="btn-secondary-sm btn-cl-logs" data-cid="' + escaparHTML(cl.id) + '">Sesiones (' + stats.total + ')</button>';
+      html += '  </div>';
+      html += '  <div class="admin-client-actions admin-client-actions-sec">';
+      html += '    <button type="button" class="btn-secondary-sm btn-cl-assign" data-cid="' + escaparHTML(cl.id) + '">' + (asig ? 'Cambiar rutina' : 'Asignar rutina') + '</button>';
       html += '    <button type="button" class="btn-secondary-sm btn-cl-pass" data-cid="' + escaparHTML(cl.id) + '">Clave</button>';
       html += '    <button type="button" class="btn-secondary-sm btn-cl-edit" data-cid="' + escaparHTML(cl.id) + '">Datos</button>';
       html += '    <button type="button" class="btn-secondary-sm btn-cl-toggle" data-cid="' + escaparHTML(cl.id) + '">' + (estaActivo ? 'Dar baja' : 'Reactivar') + '</button>';
@@ -935,6 +1100,9 @@
 
     if ($('builderRoutineTitle')) $('builderRoutineTitle').value = rutinaEnConstruccion.titulo || '';
     if ($('builderRoutineDesc')) $('builderRoutineDesc').value = rutinaEnConstruccion.descripcion || '';
+    if ($('btnSaveBuilderAsMaster')) {
+      $('btnSaveBuilderAsMaster').style.display = (builderContext.modo === 'client_direct') ? 'inline-flex' : 'none';
+    }
     renderizarDiasConstructor();
     if ($('routineBuilderModal')) $('routineBuilderModal').classList.add('open');
   }
@@ -958,6 +1126,8 @@
       html += '  <div class="builder-day-header">';
       html += '    <span class="badge-gold">DÍA ' + (d + 1) + '</span>';
       html += '    <input type="text" class="form-input builder-day-name" data-day-idx="' + d + '" value="' + escaparHTML(dia.nombre || '') + '" placeholder="Nombre del día (ej. Torso, Pierna...)">';
+      if (d > 0) html += '    <button type="button" class="btn-secondary-sm btn-builder-up-day" data-day-idx="' + d + '" title="Subir día">▲</button>';
+      if (d < rutinaEnConstruccion.dias.length - 1) html += '    <button type="button" class="btn-secondary-sm btn-builder-down-day" data-day-idx="' + d + '" title="Bajar día">▼</button>';
       html += '    <button type="button" class="btn-secondary-sm btn-builder-dup-day" data-day-idx="' + d + '" title="Duplicar día">' + SVG.copy + '</button>';
       html += '    <button type="button" class="btn-danger-ghost btn-builder-del-day" data-day-idx="' + d + '" title="Eliminar día">' + SVG.trash + '</button>';
       html += '  </div>';
@@ -985,6 +1155,7 @@
         html += '        <div>' + badgeEstado + (ex.nombreOriginalPdf && ex.nombreOriginalPdf !== ex.nombre ? ' <span style="font-size:10px; color:var(--text-dim);">· PDF: ' + escaparHTML(ex.nombreOriginalPdf) + '</span>' : '') + '</div>';
         html += '      </div>';
         html += '      <div style="display:flex; gap:4px; flex-wrap:wrap; justify-content:flex-end;">';
+        html += '        <button type="button" class="btn-secondary-sm btn-b-cgm-drop" data-d="' + d + '" data-e="' + e + '" title="Aplicar estructura Top Set + Descarga −20%">Top + −20%</button>';
         html += '        <button type="button" class="btn-secondary-sm btn-b-swap" data-d="' + d + '" data-e="' + e + '">Asociar BD</button>';
         if (e > 0) html += '<button type="button" class="btn-secondary-sm btn-b-up" data-d="' + d + '" data-e="' + e + '">▲</button>';
         if (e < dia.ejercicios.length - 1) html += '<button type="button" class="btn-secondary-sm btn-b-down" data-d="' + d + '" data-e="' + e + '">▼</button>';
@@ -1029,6 +1200,28 @@
     cont.querySelectorAll('.b-ex-name').forEach(function(inp) {
       inp.addEventListener('input', function() {
         rutinaEnConstruccion.dias[inp.dataset.d].ejercicios[inp.dataset.e].nombre = inp.value;
+      });
+    });
+
+    cont.querySelectorAll('.btn-builder-up-day').forEach(function(b) {
+      b.addEventListener('click', function() {
+        var idxD = parseInt(b.dataset.dayIdx, 10);
+        if (idxD <= 0) return;
+        var tmpD = rutinaEnConstruccion.dias[idxD - 1];
+        rutinaEnConstruccion.dias[idxD - 1] = rutinaEnConstruccion.dias[idxD];
+        rutinaEnConstruccion.dias[idxD] = tmpD;
+        renderizarDiasConstructor();
+      });
+    });
+
+    cont.querySelectorAll('.btn-builder-down-day').forEach(function(b) {
+      b.addEventListener('click', function() {
+        var idxD = parseInt(b.dataset.dayIdx, 10);
+        if (idxD >= rutinaEnConstruccion.dias.length - 1) return;
+        var tmpD = rutinaEnConstruccion.dias[idxD + 1];
+        rutinaEnConstruccion.dias[idxD + 1] = rutinaEnConstruccion.dias[idxD];
+        rutinaEnConstruccion.dias[idxD] = tmpD;
+        renderizarDiasConstructor();
       });
     });
 
@@ -1120,6 +1313,21 @@
     cont.querySelectorAll('.btn-b-swap').forEach(function(b) {
       b.addEventListener('click', function() {
         abrirBuscadorEjercicios('builder-swap', parseInt(b.dataset.d, 10), parseInt(b.dataset.e, 10));
+      });
+    });
+
+    cont.querySelectorAll('.btn-b-cgm-drop').forEach(function(b) {
+      b.addEventListener('click', function() {
+        var ex = rutinaEnConstruccion.dias[b.dataset.d].ejercicios[b.dataset.e];
+        if (!ex) return;
+        ex.series = [
+          { tipo: 'calentamiento', insignia: 'CAL', repeticionesObjetivo: 12 },
+          { tipo: 'pesada', insignia: 'FUERTE', repeticionesObjetivo: 8 },
+          { tipo: 'descarga', insignia: 'LIGERA -20%', repeticionesObjetivo: 10 },
+          { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 12 }
+        ];
+        renderizarDiasConstructor();
+        mostrarToast('Series Top Set + −20% aplicadas a ' + ex.nombre);
       });
     });
   }
@@ -1477,6 +1685,47 @@
         } else if (nCard) {
           nCard.style.display = 'none';
         }
+
+        var prsCard = $('adminHistoryPrsCard');
+        var prsMapa = {};
+        for (var pS = 0; pS < sesiones.length; pS++) {
+          var pExs = sesiones[pS].exercises || [];
+          for (var pE = 0; pE < pExs.length; pE++) {
+            var pEx = pExs[pE];
+            var pKey = pEx.dbId || pEx.nombre;
+            if (!pKey) continue;
+            var hechasPr = (pEx.series || []).filter(function(sr) { return sr.completada && parseFloat(sr.peso) > 0; });
+            for (var pR = 0; pR < hechasPr.length; pR++) {
+              var kgVal = parseFloat(hechasPr[pR].peso) || 0;
+              var repsVal = parseInt(hechasPr[pR].repeticiones, 10) || 0;
+              if (!prsMapa[pKey] || kgVal > prsMapa[pKey].kg) {
+                prsMapa[pKey] = { nombre: pEx.nombre || pKey, kg: kgVal, reps: repsVal };
+              }
+            }
+          }
+        }
+        var topPrs = Object.keys(prsMapa).map(function(k) { return prsMapa[k]; }).sort(function(a, b) { return b.kg - a.kg; }).slice(0, 6);
+        if (prsCard && topPrs.length > 0) {
+          prsCard.style.display = 'block';
+          prsCard.innerHTML = '<strong style="font-size:12px; display:block; margin-bottom:6px; color:#4ade80;">Mejores marcas actuales</strong>' +
+            '<div class="pr-chips-grid">' +
+            topPrs.map(function(pr) {
+              return '<div class="pr-chip-item"><span>' + escaparHTML(pr.nombre) + '</span><strong>' + pr.kg + ' kg × ' + (pr.reps || '-') + '</strong></div>';
+            }).join('') +
+            '</div>';
+        } else if (prsCard) {
+          prsCard.style.display = 'none';
+        }
+      }
+
+      var waHistBtn = $('btnSendClientHistoryWa');
+      if (waHistBtn) {
+        var nomWa = cl ? (cl.displayName || cl.username) : clientId;
+        var ultSes = sesiones && sesiones[0] ? sesiones[0] : null;
+        var msgHistWa = ultSes
+          ? ('¡Buenas ' + nomWa + '! Acabo de revisar tu último entreno "' + (ultSes.dayTitle || ultSes.routineTitle || '') + '" (' + (ultSes.volumeKg || 0) + ' kg movidos). ')
+          : ('¡Buenas ' + nomWa + '! ¿Cómo va la semana de entrenos? Recuerda registrar tus series en la app para que podamos ir ajustando pesos.');
+        waHistBtn.href = 'https://wa.me/?text=' + encodeURIComponent(msgHistWa);
       }
 
       if (!sesiones || sesiones.length === 0) {
@@ -1704,9 +1953,12 @@
       btn.addEventListener('click', function() { cambiarPestanaAdmin(btn.dataset.adminTab); });
     });
 
-    // Filtros clientes
+    // Filtros clientes y feed actividad
     escuchar($('adminClientsSearch'), 'input', renderizarDashboardClientes);
     escuchar($('adminClientsStatusFilter'), 'change', renderizarDashboardClientes);
+    escuchar($('adminClientsSort'), 'change', renderizarDashboardClientes);
+    escuchar($('activitySearchInput'), 'input', renderizarFeedActividadGlobal);
+    escuchar($('activityClientFilter'), 'change', renderizarFeedActividadGlobal);
 
     // Nuevo cliente
     escuchar($('btnOpenNewClientModal'), 'click', function() {
@@ -1889,6 +2141,23 @@
     escuchar($('btnCancelBuilder'), 'click', cerrarConstructorRutina);
     escuchar($('btnSaveBuilder'), 'click', guardarRutinaDesdeConstructor);
     escuchar($('btnSaveBuilderTop'), 'click', guardarRutinaDesdeConstructor);
+    escuchar($('btnSaveBuilderAsMaster'), 'click', async function() {
+      if (!rutinaEnConstruccion) return;
+      var titulo = ($('builderRoutineTitle') && $('builderRoutineTitle').value || '').trim();
+      if (!titulo) return global.alert('Escribe un nombre para la rutina.');
+      var copiaMaestra = JSON.parse(JSON.stringify(rutinaEnConstruccion));
+      copiaMaestra.id = 'rut_' + Date.now().toString(36);
+      copiaMaestra.titulo = titulo;
+      copiaMaestra.descripcion = ($('builderRoutineDesc') && $('builderRoutineDesc').value || '').trim();
+      copiaMaestra.createdAt = new Date().toISOString();
+      try {
+        await AdminCloud().guardarRutinaMaestra(copiaMaestra);
+        mostrarToast('Copia guardada en tu Biblioteca Maestra');
+        await cargarTodosLosDatosAdmin();
+      } catch (err) {
+        global.alert('Error guardando en biblioteca: ' + traducirErrorFirebase(err));
+      }
+    });
     escuchar($('btnBuilderAddDay'), 'click', function() {
       if (!rutinaEnConstruccion) return;
       var n = rutinaEnConstruccion.dias.length + 1;
