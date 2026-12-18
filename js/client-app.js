@@ -22,7 +22,7 @@
   var trofeoCelebrandoActual = null;
   var vitrinaTrofeosCache = [];
   var ejerciciosColapsados = {};
-  var pesoDiscosRapido = 60;
+  var cronoLibre = { modo: 'countdown', objetivoSegs: 45, segundos: 45, corriendo: false, timerId: null };
   var bloqueoPantalla = null;
   var peticionPWA = null;
   var videoActual = { video_type: 'none', video_url: '', driveId: '', vimeoId: '' };
@@ -45,8 +45,7 @@
     share: '<svg class="svg-icon svg-icon-sm" style="color:#4ade80;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
     trash: '<svg class="svg-icon svg-icon-sm" style="color:#fb7185;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>',
     play: '<svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill="#dfb85b" fill-opacity="0.22" stroke="#f6dc92" stroke-width="1.8"/><polygon points="10 8 16 12 10 16 10 8" fill="#f6dc92"/></svg>',
-    history: '<svg class="svg-icon svg-icon-sm" style="color:#38bdf8;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>',
-    weights: '<svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6.5 6.5 11 11" stroke="#f6dc92"/><path d="m21 21-1-1" stroke="#38bdf8"/><path d="m3 3 1 1" stroke="#38bdf8"/><path d="m18 22 4-4" stroke="#38bdf8"/><path d="m2 6 4-4" stroke="#38bdf8"/><path d="m3 10 7-7" stroke="#f6dc92"/><path d="m14 21 7-7" stroke="#f6dc92"/></svg>'
+    history: '<svg class="svg-icon svg-icon-sm" style="color:#38bdf8;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>'
   };
 
   function traducirErrorLogin(err) {
@@ -269,6 +268,7 @@
 
     renderizarPestanaProgreso(est);
     renderizarCatalogoVideos();
+    renderizarUtilidadesCliente();
     renderizarMiCuenta(est);
   }
 
@@ -785,7 +785,6 @@
       }
       if (!colapsado) {
         html += '      <button type="button" class="icon-btn btn-ex-history" data-ex-idx="' + exIdx + '" title="Ver última vez">' + SVG.history + '</button>';
-        html += '      <button type="button" class="icon-btn btn-ex-plates" data-ex-idx="' + exIdx + '" title="Ver discos para la barra">' + SVG.weights + '</button>';
       }
       html += '    </div>';
       html += '  </div>';
@@ -873,18 +872,6 @@
         var idx = parseInt(b.dataset.exIdx, 10);
         ejerciciosColapsados[idx] = !ejerciciosColapsados[idx];
         dibujarEjerciciosActivos();
-      });
-    });
-
-    cont.querySelectorAll('.btn-ex-plates').forEach(function(b) {
-      b.addEventListener('click', function() {
-        var ex = entrenoActivo.ejercicios[b.dataset.exIdx];
-        var pesoRef = 60;
-        for (var s = 0; s < ex.series.length; s++) {
-          var v = parseFloat(ex.series[s].peso);
-          if (!isNaN(v) && v >= 20) { pesoRef = v; break; }
-        }
-        abrirCalculadoraDiscosRapida(pesoRef);
       });
     });
 
@@ -1689,72 +1676,177 @@
     });
   }
 
-  function calcularDesgloseDiscos(pesoTotal, pesoBarra) {
-    var porLado = Math.max(0, (pesoTotal - pesoBarra) / 2);
-    var discos = [25, 20, 15, 10, 5, 2.5, 1.25];
-    var rest = porLado;
-    var res = [];
-    for (var i = 0; i < discos.length; i++) {
-      if (rest >= discos[i]) {
-        var cant = Math.floor(rest / discos[i]);
-        res.push({ peso: discos[i], cant: cant });
-        rest = Math.round((rest - cant * discos[i]) * 100) / 100;
+  function formatearRelojCrono(segs) {
+    var total = Math.max(0, Math.floor(segs || 0));
+    var m = Math.floor(total / 60);
+    var s = total % 60;
+    return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+  }
+
+  function actualizarUiCronoLibre() {
+    if ($('qtClockDisplay')) $('qtClockDisplay').textContent = formatearRelojCrono(cronoLibre.segundos);
+    if ($('qtStatusLabel')) {
+      $('qtStatusLabel').textContent = cronoLibre.modo === 'countdown'
+        ? (cronoLibre.corriendo ? 'Cuenta atrás en marcha' : 'Plancha / Isométrico / Descanso')
+        : (cronoLibre.corriendo ? 'Cronómetro contando' : 'Cronómetro libre listo');
+    }
+    if ($('qtStartPauseBtn')) {
+      $('qtStartPauseBtn').textContent = cronoLibre.corriendo ? 'Pausar' : 'Iniciar';
+    }
+    if ($('qtModeCountdown')) $('qtModeCountdown').classList.toggle('active', cronoLibre.modo === 'countdown');
+    if ($('qtModeStopwatch')) $('qtModeStopwatch').classList.toggle('active', cronoLibre.modo === 'stopwatch');
+    if ($('qtPresetsRow')) $('qtPresetsRow').style.display = cronoLibre.modo === 'countdown' ? 'flex' : 'none';
+    document.querySelectorAll('.qt-preset-btn').forEach(function(b) {
+      b.classList.toggle('active', parseInt(b.dataset.qtPreset, 10) === cronoLibre.objetivoSegs);
+    });
+  }
+
+  function detenerCronoLibre() {
+    if (cronoLibre.timerId) { clearInterval(cronoLibre.timerId); cronoLibre.timerId = null; }
+    cronoLibre.corriendo = false;
+  }
+
+  function alternarCronoLibre() {
+    if (cronoLibre.corriendo) {
+      detenerCronoLibre();
+      actualizarUiCronoLibre();
+      return;
+    }
+    if (cronoLibre.modo === 'countdown' && cronoLibre.segundos <= 0) {
+      cronoLibre.segundos = cronoLibre.objetivoSegs;
+    }
+    cronoLibre.corriendo = true;
+    actualizarUiCronoLibre();
+    cronoLibre.timerId = setInterval(function() {
+      if (cronoLibre.modo === 'countdown') {
+        cronoLibre.segundos--;
+        if (cronoLibre.segundos <= 3 && cronoLibre.segundos >= 1) {
+          AudioGym.sonar(760, 'sine', 0.08);
+        }
+        if (cronoLibre.segundos <= 0) {
+          cronoLibre.segundos = 0;
+          detenerCronoLibre();
+          AudioGym.finDescanso();
+          vibrar([180, 90, 220]);
+          mostrarToast('¡Tiempo completado!');
+        }
+      } else {
+        cronoLibre.segundos++;
+      }
+      actualizarUiCronoLibre();
+    }, 1000);
+  }
+
+  function abrirCronoRapido(segsOpcionales, autoIniciar) {
+    if (typeof segsOpcionales === 'number') {
+      detenerCronoLibre();
+      if (segsOpcionales > 0) {
+        cronoLibre.modo = 'countdown';
+        cronoLibre.objetivoSegs = segsOpcionales;
+        cronoLibre.segundos = segsOpcionales;
+      } else {
+        cronoLibre.modo = 'stopwatch';
+        cronoLibre.segundos = 0;
       }
     }
-    return { porLado: porLado, discos: res };
+    actualizarUiCronoLibre();
+    if ($('quickTimerModal')) $('quickTimerModal').classList.add('open');
+    if (autoIniciar) alternarCronoLibre();
   }
 
-  function renderizarChipsDiscos(discos) {
-    if (!discos || discos.length === 0) return '';
-    return discos.map(function(d) {
-      var cls = 'plate-color-' + String(d.peso).replace('.', '_');
-      return '<span class="quick-plate-chip ' + cls + '">' + d.cant + ' × ' + d.peso + ' kg</span>';
-    }).join('');
-  }
-
-  function abrirCalculadoraDiscosRapida(peso) {
-    pesoDiscosRapido = Math.max(20, Math.round((parseFloat(peso) || 60) / 2.5) * 2.5);
-    actualizarModalDiscosRapida();
-    if ($('quickPlateModal')) $('quickPlateModal').classList.add('open');
-  }
-
-  function actualizarModalDiscosRapida() {
-    if ($('quickPlateWeightDisplay')) $('quickPlateWeightDisplay').textContent = pesoDiscosRapido;
-    var info = calcularDesgloseDiscos(pesoDiscosRapido, 20);
-    if ($('quickPlateSideInfo')) $('quickPlateSideInfo').textContent = 'Barra olímpica de 20 kg · ' + info.porLado + ' kg por cada lado';
-    if ($('quickPlateChipsContainer')) {
-      $('quickPlateChipsContainer').innerHTML = info.discos.length === 0
-        ? '<span style="font-size:12px; color:var(--text-dim);">Solo la barra vacía (20 kg)</span>'
-        : renderizarChipsDiscos(info.discos);
+  function renderizarUtilidadesCliente() {
+    var datos = Storage.obtenerDatos();
+    var prChips = $('toolsPrChips');
+    if (prChips) {
+      var recs = datos.records || {};
+      var keys = Object.keys(recs).filter(function(k) { return parseFloat(recs[k]) > 0; }).slice(0, 6);
+      if (keys.length === 0) {
+        prChips.style.display = 'none';
+        prChips.innerHTML = '';
+      } else {
+        prChips.style.display = 'flex';
+        prChips.innerHTML = keys.map(function(k) {
+          var ejBD = DB ? DB.buscar(k) : null;
+          var nom = ejBD ? ejBD.nombre : k;
+          var kg = recs[k];
+          return '<button type="button" class="pr-quick-chip" data-pr-kg="' + kg + '">' + escaparHTML(nom) + ': ' + kg + ' kg</button>';
+        }).join('');
+        prChips.querySelectorAll('.pr-quick-chip').forEach(function(btn) {
+          btn.addEventListener('click', function() {
+            if ($('onermWeightInput')) $('onermWeightInput').value = btn.dataset.prKg;
+            if ($('onermRepsInput')) $('onermRepsInput').value = 5;
+            actualizarCalculadoras();
+          });
+        });
+      }
     }
+    var pesos = Array.isArray(datos.pesosCorporales) ? datos.pesosCorporales : [];
+    var ultPesoObj = pesos.length > 0 ? pesos[pesos.length - 1] : null;
+    var ultKg = ultPesoObj ? parseFloat(ultPesoObj.peso !== undefined ? ultPesoObj.peso : ultPesoObj.pesoKg) : NaN;
+    if (!isNaN(ultKg) && ultKg > 25 && $('macrosWeightInput') && $('macrosWeightInput').dataset.editado !== '1') {
+      $('macrosWeightInput').value = ultKg;
+    }
+    actualizarCalculadoras();
   }
 
   function actualizarCalculadoras() {
-    var wTot = parseFloat($('calcTargetWeight').value) || 0;
-    var wBar = parseFloat($('calcBarWeight').value) || 0;
-    var info = calcularDesgloseDiscos(wTot, wBar);
-    if ($('calcPlatesResult')) {
-      $('calcPlatesResult').innerHTML = '<div style="font-size:13px; margin-bottom:8px;">Carga por cada lado: <strong style="color:var(--accent-light);">' + info.porLado + ' kg</strong></div>' +
-        '<div style="display:flex; flex-wrap:wrap; gap:6px;">' +
-        (info.discos.length > 0 ? renderizarChipsDiscos(info.discos) : '<span style="font-size:12px; color:var(--text-dim);">Sin discos adicionales</span>') +
-        '</div>';
-    }
-
-    var w1 = parseFloat($('onermWeightInput').value) || 0;
-    var r1 = parseInt($('onermRepsInput').value, 10) || 1;
+    var w1 = parseFloat($('onermWeightInput') && $('onermWeightInput').value) || 0;
+    var r1 = Math.max(1, parseInt($('onermRepsInput') && $('onermRepsInput').value, 10) || 1);
     var rm = r1 === 1 ? w1 : Math.round(w1 * (1 + r1 / 30) * 10) / 10;
-    var pcts = [95, 90, 85, 80, 75, 70];
+    var desc20 = Math.round((w1 * 0.8) / 2.5) * 2.5;
+    var objetivos = [
+      { reps: '3 reps', factor: 0.93, nota: 'Fuerza' },
+      { reps: '5 reps', factor: 0.87, nota: 'Fuerza' },
+      { reps: '6 reps', factor: 0.85, nota: 'Top Set' },
+      { reps: '8 reps', factor: 0.80, nota: 'Hipertrofia' },
+      { reps: '10 reps', factor: 0.75, nota: 'Hipertrofia' },
+      { reps: '12 reps', factor: 0.70, nota: 'Metabólico' }
+    ];
+    var aprox = [
+      { serie: 'Aprox 1 · 8 reps', pct: 0.50 },
+      { serie: 'Aprox 2 · 5 reps', pct: 0.70 },
+      { serie: 'Aprox 3 · 2 reps', pct: 0.85 }
+    ];
     if ($('onermResultBox')) {
-      $('onermResultBox').innerHTML = '<div style="font-size:14px; margin-bottom:8px;">Peso máximo estimado (1 repe): <strong style="font-size:20px; color:var(--accent-light);">' + rm + ' kg</strong></div>' +
-        '<div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; font-size:12px;">' +
-        pcts.map(function(p) { return '<div style="background:rgba(255,255,255,0.03); padding:6px; border-radius:6px; text-align:center;"><strong>' + p + '%</strong><br>' + (Math.round((rm * p / 100) / 2.5) * 2.5) + ' kg</div>'; }).join('') +
+      $('onermResultBox').innerHTML =
+        '<div class="planner-summary-row">' +
+        '  <div class="planner-kpi-pill"><small>1RM máximo estimado</small><strong>' + rm + ' kg</strong></div>' +
+        '  <div class="planner-kpi-pill"><small>Serie ligera (−20 %)</small><strong>' + desc20 + ' kg</strong></div>' +
+        '</div>' +
+        '<div class="planner-section-sub">Peso estimado según tus repeticiones</div>' +
+        '<div class="planner-reps-grid">' +
+        objetivos.map(function(o) {
+          var kgObj = Math.round((rm * o.factor) / 2.5) * 2.5;
+          return '<div class="planner-rep-cell"><strong>' + kgObj + ' kg</strong><span>' + o.reps + ' · ' + o.nota + '</span></div>';
+        }).join('') +
+        '</div>' +
+        '<div class="planner-section-sub">Calentamiento antes de cargar ' + w1 + ' kg</div>' +
+        '<div class="planner-reps-grid">' +
+        aprox.map(function(a) {
+          var kgAp = Math.round((w1 * a.pct) / 2.5) * 2.5;
+          return '<div class="planner-rep-cell"><strong>' + kgAp + ' kg</strong><span>' + a.serie + '</span></div>';
+        }).join('') +
         '</div>';
     }
 
-    var top = parseFloat($('topSetInput').value) || 0;
-    var desc = Math.round((top * 0.8) / 2.5) * 2.5;
-    if ($('backOffResultBox')) {
-      $('backOffResultBox').innerHTML = '<div style="font-size:13px;">Peso para la serie más ligera (−20 %): <strong style="font-size:18px; color:var(--accent-light);">' + desc + ' kg</strong></div>';
+    var pesoCorp = parseFloat($('macrosWeightInput') && $('macrosWeightInput').value) || 75;
+    var goal = ($('macrosGoalSelect') && $('macrosGoalSelect').value) || 'maintain';
+    var act = parseFloat($('macrosActivitySelect') && $('macrosActivitySelect').value) || 1.58;
+    var multObj = goal === 'cut' ? 0.85 : (goal === 'bulk' ? 1.12 : 1.0);
+    var kcalMant = Math.round(pesoCorp * 22 * act);
+    var kcalObj = Math.round((kcalMant * multObj) / 25) * 25;
+    var protG = Math.round(pesoCorp * (goal === 'cut' ? 2.1 : 1.9));
+    var grasasG = Math.round(pesoCorp * 0.85);
+    var kcalRest = Math.max(200, kcalObj - (protG * 4 + grasasG * 9));
+    var hidratosG = Math.round(kcalRest / 4);
+    if ($('macrosResultBox')) {
+      $('macrosResultBox').innerHTML =
+        '<div class="planner-kpi-pill" style="margin-bottom:8px;"><small>Calorías diarias orientativas</small><strong>' + kcalObj + ' kcal / día</strong></div>' +
+        '<div class="macros-grid">' +
+        '  <div class="macros-pill"><strong style="color:#4ade80;">' + protG + ' g</strong><small>Proteína</small></div>' +
+        '  <div class="macros-pill"><strong style="color:#f6dc92;">' + hidratosG + ' g</strong><small>Hidratos</small></div>' +
+        '  <div class="macros-pill"><strong style="color:#38bdf8;">' + grasasG + ' g</strong><small>Grasas</small></div>' +
+        '</div>';
     }
   }
 
@@ -2404,7 +2496,7 @@
       vibrar([15]);
       mostrarToast(d.ajustes.sonidoActivado ? 'Sonido activado' : 'Sonido silenciado');
     });
-    escuchar($('plateCalcQuickBtn'), 'click', function() { vibrar([15]); abrirCalculadoraDiscosRapida(60); });
+    escuchar($('quickTimerBtn'), 'click', function() { vibrar([15]); abrirCronoRapido(null, false); });
     escuchar($('wakeLockBtn'), 'click', function() {
       if (!('wakeLock' in navigator)) return mostrarToast('Tu navegador no soporta bloqueo de pantalla');
       if (bloqueoPantalla) {
@@ -2464,9 +2556,29 @@
         cerrarTecladoGym();
       }
     });
-    escuchar($('keypadQuickPlateBtn'), 'click', function() {
-      var s = keypadActivo.exIdx !== null ? entrenoActivo.ejercicios[keypadActivo.exIdx].series[keypadActivo.sIdx] : null;
-      abrirCalculadoraDiscosRapida(s && s.peso ? parseFloat(s.peso) : 60);
+    escuchar($('keypadDrop20Btn'), 'click', function() {
+      if (keypadActivo.exIdx === null || !entrenoActivo) return;
+      var ex = entrenoActivo.ejercicios[keypadActivo.exIdx];
+      var sIdx = keypadActivo.sIdx;
+      var s = ex && ex.series[sIdx];
+      if (!s) return;
+      var ref = parseFloat(s.peso || s.pesoAnterior || 0) || 0;
+      for (var p = sIdx - 1; p >= 0; p--) {
+        var prevS = ex.series[p];
+        if (prevS && prevS.tipo !== 'calentamiento' && prevS.tipo !== 'descarga') {
+          var wPrev = parseFloat(prevS.peso || prevS.pesoAnterior || 0);
+          if (!isNaN(wPrev) && wPrev > 0) { ref = wPrev; break; }
+        }
+      }
+      if (ref <= 0) return mostrarToast('Introduce primero el peso de tu serie fuerte');
+      var descVal = Math.round((ref * 0.8) / 2.5) * 2.5;
+      s.peso = String(descVal);
+      keypadActivo.buffer = '';
+      seleccionarCampoKeypad('peso');
+      actualizarPantallaKeypad();
+      dibujarEjerciciosActivos();
+      vibrar([20]);
+      mostrarToast('Calculado −20 %: ' + descVal + ' kg');
     });
     document.querySelectorAll('.numpad-key').forEach(function(b) {
       b.addEventListener('click', function() { presionarTeclaKeypad(b.dataset.key); });
@@ -2555,13 +2667,56 @@
     escuchar($('catalogSearchInput'), 'input', renderizarCatalogoVideos);
     escuchar($('catalogGroupSelect'), 'change', renderizarCatalogoVideos);
 
-    // Calculadoras
-    ['calcTargetWeight', 'calcBarWeight', 'onermWeightInput', 'onermRepsInput', 'topSetInput'].forEach(function(id) {
+    // Utilidades y Planificador CGM
+    ['onermWeightInput', 'onermRepsInput', 'macrosGoalSelect', 'macrosActivitySelect'].forEach(function(id) {
       escuchar($(id), 'input', actualizarCalculadoras);
       escuchar($(id), 'change', actualizarCalculadoras);
     });
+    escuchar($('macrosWeightInput'), 'input', function() {
+      if ($('macrosWeightInput')) $('macrosWeightInput').dataset.editado = '1';
+      actualizarCalculadoras();
+    });
+    document.querySelectorAll('.qt-launch-btn').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        vibrar([15]);
+        abrirCronoRapido(parseInt(btn.dataset.qtSecs, 10) || 0, true);
+      });
+    });
 
-    // Modales Fin de Entreno, Discos, Vídeo, Tipo Serie, Guía Instalación
+    // Cronómetro Rápido (Modal)
+    escuchar($('closeQuickTimerBtn'), 'click', function() { $('quickTimerModal').classList.remove('open'); });
+    escuchar($('quickTimerModal'), 'click', function(e) {
+      if (e.target === $('quickTimerModal')) $('quickTimerModal').classList.remove('open');
+    });
+    escuchar($('qtModeCountdown'), 'click', function() {
+      detenerCronoLibre();
+      cronoLibre.modo = 'countdown';
+      cronoLibre.segundos = cronoLibre.objetivoSegs;
+      actualizarUiCronoLibre();
+    });
+    escuchar($('qtModeStopwatch'), 'click', function() {
+      detenerCronoLibre();
+      cronoLibre.modo = 'stopwatch';
+      cronoLibre.segundos = 0;
+      actualizarUiCronoLibre();
+    });
+    document.querySelectorAll('.qt-preset-btn').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        detenerCronoLibre();
+        cronoLibre.modo = 'countdown';
+        cronoLibre.objetivoSegs = parseInt(btn.dataset.qtPreset, 10) || 45;
+        cronoLibre.segundos = cronoLibre.objetivoSegs;
+        actualizarUiCronoLibre();
+      });
+    });
+    escuchar($('qtStartPauseBtn'), 'click', alternarCronoLibre);
+    escuchar($('qtResetBtn'), 'click', function() {
+      detenerCronoLibre();
+      cronoLibre.segundos = cronoLibre.modo === 'countdown' ? cronoLibre.objetivoSegs : 0;
+      actualizarUiCronoLibre();
+    });
+
+    // Modales Fin de Entreno, Vídeo, Tipo Serie, Guía Instalación
     escuchar($('closeWorkoutCompleteBtn'), 'click', function() { $('workoutCompleteModal').classList.remove('open'); });
     escuchar($('btnCloseWorkoutComplete'), 'click', function() { $('workoutCompleteModal').classList.remove('open'); });
     escuchar($('btnCopyWorkoutSummary'), 'click', function() {
@@ -2605,12 +2760,6 @@
       if (e.target === $('videoModal')) cerrarModalVideo();
     });
     escuchar($('closeExHistoryBtn'), 'click', function() { $('exHistoryModal').classList.remove('open'); });
-    escuchar($('closeQuickPlateBtn'), 'click', function() { $('quickPlateModal').classList.remove('open'); });
-    escuchar($('btnCloseQuickPlateFooter'), 'click', function() { $('quickPlateModal').classList.remove('open'); });
-    escuchar($('btnQPMinus5'), 'click', function() { pesoDiscosRapido = Math.max(20, pesoDiscosRapido - 5); actualizarModalDiscosRapida(); });
-    escuchar($('btnQPMinus25'), 'click', function() { pesoDiscosRapido = Math.max(20, pesoDiscosRapido - 2.5); actualizarModalDiscosRapida(); });
-    escuchar($('btnQPPlus25'), 'click', function() { pesoDiscosRapido += 2.5; actualizarModalDiscosRapida(); });
-    escuchar($('btnQPPlus5'), 'click', function() { pesoDiscosRapido += 5; actualizarModalDiscosRapida(); });
 
     escuchar($('closeSetTypePickerBtn'), 'click', function() { $('setTypePickerModal').classList.remove('open'); });
     document.querySelectorAll('.btn-set-type-opt').forEach(function(btn) {
@@ -2682,7 +2831,7 @@
 
     // Service Worker & PWA install banner
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js?v=58').then(function(reg) {
+      navigator.serviceWorker.register('./sw.js?v=59').then(function(reg) {
         reg.addEventListener('updatefound', function() {
           var nuevoSw = reg.installing;
           if (!nuevoSw) return;

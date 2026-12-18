@@ -11,6 +11,9 @@ import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
+  EmailAuthProvider,
+  reauthenticateWithCredential,
+  updatePassword,
   setPersistence,
   inMemoryPersistence,
   signOut
@@ -160,6 +163,35 @@ async function loginEntrenador(identificador, password) {
 async function cerrarSesion() {
   detenerSuscripcionLogsAdmin();
   await signOut(auth);
+}
+
+async function cambiarMiPasswordAdmin(passwordActual, nuevaPassword) {
+  const user = auth.currentUser;
+  if (!user || !user.email) {
+    throw new Error('Debes iniciar sesión como entrenador para cambiar tu contraseña.');
+  }
+  if (!passwordActual) {
+    throw new Error('Introduce tu contraseña actual.');
+  }
+  if (!nuevaPassword || String(nuevaPassword).length < 6) {
+    throw new Error('La nueva contraseña debe tener al menos 6 caracteres.');
+  }
+  try {
+    const cred = EmailAuthProvider.credential(user.email, passwordActual);
+    await reauthenticateWithCredential(user, cred);
+    await updatePassword(user, nuevaPassword);
+  } catch (err) {
+    if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password') {
+      throw new Error('La contraseña actual no es correcta.');
+    }
+    if (err.code === 'auth/weak-password') {
+      throw new Error('La nueva contraseña es demasiado débil (mínimo 6 caracteres).');
+    }
+    if (err.code === 'auth/requires-recent-login') {
+      throw new Error('Por seguridad, cierra sesión y vuelve a entrar antes de cambiar tu contraseña.');
+    }
+    throw err;
+  }
 }
 
 // =============================================================================
@@ -681,6 +713,7 @@ window.CGM_FIREBASE_ADMIN = {
   alCambiarEstado: (fn) => { callbackEstado = fn; },
   loginEntrenador,
   cerrarSesion,
+  cambiarMiPasswordAdmin,
   listarClientes,
   crearCliente,
   actualizarDatosCliente,

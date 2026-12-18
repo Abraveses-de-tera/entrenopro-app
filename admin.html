@@ -9,7 +9,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=58">
+  <link rel="stylesheet" href="styles.css?v=59">
 </head>
 <body class="admin-body">
 
@@ -77,6 +77,7 @@
         </div>
         <div class="header-actions" style="width:auto; flex-wrap:wrap;">
           <a href="./?vista=cliente" target="_blank" rel="noopener noreferrer" class="btn-secondary-sm" title="Abrir vista de cliente">App Cliente ↗</a>
+          <button id="btnAdminOpenMyPass" type="button" class="btn-secondary-sm" title="Cambiar tu contraseña de administrador">Mi clave</button>
           <button id="btnAdminRefreshAll" type="button" class="btn-secondary-sm" title="Recargar datos de Firebase">Actualizar</button>
           <button id="btnAdminLogout" type="button" class="btn-danger-ghost">Salir</button>
         </div>
@@ -299,6 +300,37 @@
            SECCIÓN 4: AJUSTES DEL ENTRENADOR
            =============================================================== -->
       <section id="admin-tab-settings" class="tab-view">
+        <div id="adminChangePasswordCard" class="card-block">
+          <div class="card-header-row">
+            <div>
+              <h2 class="card-title">Mi cuenta de administrador · Cambiar contraseña</h2>
+              <small id="adminPassAccountLabel" style="font-size:11.5px; color:var(--accent-light); font-weight:700;">Sesión activa: ---</small>
+            </div>
+            <span class="badge-gold">Seguridad</span>
+          </div>
+          <p class="helper-text" style="margin:6px 0 10px;">Cambia tu contraseña personal de acceso al panel (funciona de forma independiente para <strong>andoniabra29</strong>, <strong>carlos</strong> o cualquier cuenta de entrenador conectada).</p>
+          <div class="form-stack">
+            <div>
+              <label class="input-label" for="adminCurPassInput">Contraseña actual</label>
+              <input type="password" id="adminCurPassInput" class="form-input" placeholder="Tu contraseña actual" autocomplete="current-password">
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:10px;">
+              <div>
+                <label class="input-label" for="adminNewPassInput">Nueva contraseña</label>
+                <input type="password" id="adminNewPassInput" class="form-input" placeholder="Mínimo 6 caracteres" autocomplete="new-password">
+              </div>
+              <div>
+                <label class="input-label" for="adminConfirmPassInput">Repetir nueva contraseña</label>
+                <input type="password" id="adminConfirmPassInput" class="form-input" placeholder="Confirma la nueva clave" autocomplete="new-password">
+              </div>
+            </div>
+            <div id="adminChangePassErrorBox" class="auth-error-box" style="display:none;"></div>
+            <div>
+              <button id="btnSaveAdminPass" type="button" class="btn-primary">Actualizar mi contraseña</button>
+            </div>
+          </div>
+        </div>
+
         <div class="card-block">
           <h2 class="card-title">Contacto WhatsApp del Entrenador</h2>
           <p class="helper-text">Cuando un cliente termine un entreno podrá enviarte el resumen directamente a este número (si lo dejas guardado al asignarle su plan).</p>
@@ -812,12 +844,12 @@
   <script src="lib/pdf.min.js"></script>
   <script src="lib/pdf.worker.min.js"></script>
   <script src="lib/xlsx.mini.min.js"></script>
-  <script src="js/video-utils.js?v=58"></script>
-  <script src="js/ejercicios-db.js?v=58"></script>
-  <script src="js/charts.js?v=58"></script>
-  <script src="js/pdf-parser.js?v=58"></script>
-  <script src="js/excel-catalog-importer.js?v=58"></script>
-  <script type="module" src="js/firebase-admin.js?v=58"></script>
-  <script src="js/admin-app.js?v=58"></script>
+  <script src="js/video-utils.js?v=59"></script>
+  <script src="js/ejercicios-db.js?v=59"></script>
+  <script src="js/charts.js?v=59"></script>
+  <script src="js/pdf-parser.js?v=59"></script>
+  <script src="js/excel-catalog-importer.js?v=59"></script>
+  <script type="module" src="js/firebase-admin.js?v=59"></script>
+  <script src="js/admin-app.js?v=59"></script>
 </body>
 </html>

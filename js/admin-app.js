@@ -267,6 +267,7 @@
       if (loginView) loginView.style.display = 'none';
       if (mainApp) mainApp.style.display = 'block';
       if ($('adminLoggedEmail')) $('adminLoggedEmail').textContent = estado.email || '';
+      if ($('adminPassAccountLabel')) $('adminPassAccountLabel').textContent = 'Sesión activa: ' + (estado.email || estado.uid || 'Entrenador');
       if ($('adminTrainerWaInput')) $('adminTrainerWaInput').value = obtenerWaAdmin();
       cargarTodosLosDatosAdmin();
       var cAdmin = AdminCloud();
@@ -2258,6 +2259,14 @@
     };
     escuchar($('btnAdminForceSignout'), 'click', salirAlLoginUnico);
     escuchar($('btnAdminLogout'), 'click', salirAlLoginUnico);
+    escuchar($('btnAdminOpenMyPass'), 'click', function() {
+      cambiarPestanaAdmin('admin-tab-settings');
+      if ($('adminChangePassErrorBox')) $('adminChangePassErrorBox').style.display = 'none';
+      if ($('adminCurPassInput')) {
+        $('adminCurPassInput').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setTimeout(function() { if ($('adminCurPassInput')) $('adminCurPassInput').focus(); }, 180);
+      }
+    });
     escuchar($('btnAdminRefreshAll'), 'click', async function() {
       var btn = $('btnAdminRefreshAll');
       if (btn) { btn.disabled = true; btn.textContent = 'Actualizando...'; }
@@ -2624,6 +2633,43 @@
         c.guardarConfigAdmin({ synonyms: obtenerSinonimosPdfAdmin(), trainerWhatsapp: tel }).catch(function() {});
       }
       mostrarToast(tel ? 'WhatsApp guardado: +' + tel : 'WhatsApp borrado');
+    });
+
+    escuchar($('btnSaveAdminPass'), 'click', async function() {
+      var actual = ($('adminCurPassInput') && $('adminCurPassInput').value) || '';
+      var nueva = ($('adminNewPassInput') && $('adminNewPassInput').value) || '';
+      var conf = ($('adminConfirmPassInput') && $('adminConfirmPassInput').value) || '';
+      var errBox = $('adminChangePassErrorBox');
+      var btn = $('btnSaveAdminPass');
+      if (errBox) errBox.style.display = 'none';
+
+      if (!actual) {
+        if (errBox) { errBox.style.display = 'block'; errBox.textContent = 'Escribe tu contraseña actual.'; }
+        return;
+      }
+      if (nueva.length < 6) {
+        if (errBox) { errBox.style.display = 'block'; errBox.textContent = 'La nueva contraseña debe tener al menos 6 caracteres.'; }
+        return;
+      }
+      if (nueva !== conf) {
+        if (errBox) { errBox.style.display = 'block'; errBox.textContent = 'Las contraseñas nuevas no coinciden.'; }
+        return;
+      }
+      if (btn) { btn.disabled = true; btn.textContent = 'Actualizando...'; }
+      try {
+        await AdminCloud().cambiarMiPasswordAdmin(actual, nueva);
+        if ($('adminCurPassInput')) $('adminCurPassInput').value = '';
+        if ($('adminNewPassInput')) $('adminNewPassInput').value = '';
+        if ($('adminConfirmPassInput')) $('adminConfirmPassInput').value = '';
+        mostrarToast('Contraseña de administrador actualizada correctamente');
+      } catch (err) {
+        if (errBox) {
+          errBox.style.display = 'block';
+          errBox.textContent = traducirErrorFirebase(err);
+        }
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Actualizar mi contraseña'; }
+      }
     });
 
     // Historial cliente + Previsualización vídeo + Trofeos Admin

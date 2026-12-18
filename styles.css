@@ -1821,12 +1821,213 @@ body.admin-body::before {
   margin-bottom: 12px;
 }
 
-.plates-result-box, .onerm-result-box, .backoff-result-box {
+.tools-macros-inputs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.tools-pr-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.pr-quick-chip {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-input);
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pr-quick-chip:hover {
+  border-color: var(--border-accent);
+  color: var(--accent-light);
+}
+
+.onerm-result-box {
   background: var(--bg-input);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
   padding: 12px;
   margin-top: 8px;
+}
+
+.planner-summary-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.planner-kpi-pill {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+  padding: 9px 10px;
+  text-align: center;
+}
+
+.planner-kpi-pill small {
+  display: block;
+  font-size: 11px;
+  color: var(--text-dim);
+  margin-bottom: 2px;
+}
+
+.planner-kpi-pill strong {
+  font-size: 19px;
+  font-weight: 900;
+  color: var(--accent-light);
+  font-variant-numeric: tabular-nums;
+}
+
+.planner-section-sub {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: var(--text-dim);
+  margin: 10px 0 6px;
+}
+
+.planner-reps-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.planner-rep-cell {
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 7px 6px;
+  text-align: center;
+  font-size: 12px;
+}
+
+.planner-rep-cell strong {
+  display: block;
+  color: var(--text-main);
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.planner-rep-cell span {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.macros-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.macros-pill {
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+  padding: 8px 6px;
+  text-align: center;
+}
+
+.macros-pill strong {
+  display: block;
+  font-size: 16px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.macros-pill small {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.qt-tools-launch-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.qt-mode-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.qt-mode-btn {
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-input);
+  color: var(--text-muted);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.qt-mode-btn.active {
+  background: rgba(223, 184, 91, 0.16);
+  border-color: var(--border-accent);
+  color: var(--accent-light);
+}
+
+.qt-clock-box {
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 18px 12px;
+  margin-bottom: 12px;
+}
+
+.qt-status-label {
+  font-size: 11.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-dim);
+  margin-bottom: 4px;
+}
+
+.qt-clock-display {
+  font-size: 46px;
+  font-weight: 900;
+  color: var(--accent-light);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.05;
+}
+
+.qt-presets-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.qt-preset-btn {
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--text-main);
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.qt-preset-btn.active {
+  background: rgba(223, 184, 91, 0.18);
+  border-color: var(--border-accent);
+  color: var(--accent-light);
 }
 
 .settings-list {
@@ -2412,14 +2613,6 @@ body.admin-body::before {
   color: var(--text-muted);
 }
 
-.plate-color-25 { border-color: #ef4444; background: rgba(239, 68, 68, 0.16); color: #fca5a5; }
-.plate-color-20 { border-color: #3b82f6; background: rgba(59, 130, 246, 0.16); color: #93c5fd; }
-.plate-color-15 { border-color: #eab308; background: rgba(234, 179, 8, 0.16); color: #fde047; }
-.plate-color-10 { border-color: #22c55e; background: rgba(34, 197, 94, 0.16); color: #86efac; }
-.plate-color-5  { border-color: #e4e4e7; background: rgba(244, 244, 245, 0.14); color: #ffffff; }
-.plate-color-2_5 { border-color: #a1a1aa; background: rgba(161, 161, 170, 0.14); color: #e4e4e7; }
-.plate-color-1_25 { border-color: #71717a; background: rgba(113, 113, 122, 0.14); color: #d4d4d8; }
-
 /* Dropzone PDF */
 .pdf-drop-zone {
   border: 2px dashed var(--border-accent);
@@ -2447,42 +2640,7 @@ body.admin-body::before {
   text-align: center;
 }
 
-/* Discos rápidos y tipo serie */
-.quick-plate-box {
-  background: var(--bg-input);
-  border-radius: var(--radius-sm);
-  padding: 12px;
-  margin-bottom: 12px;
-}
-
-.quick-plate-total strong { font-size: 30px; font-variant-numeric: tabular-nums; color: var(--accent-light); }
-.quick-plate-adj-row { display: flex; justify-content: center; gap: 8px; margin-top: 10px; }
-.quick-plate-adj-btn {
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-subtle);
-  color: var(--text-main);
-  padding: 6px 12px;
-  border-radius: 6px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.quick-plate-chips-wrap {
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.quick-plate-chip {
-  padding: 5px 10px;
-  border-radius: 6px;
-  border: 1px solid var(--border-accent);
-  background: var(--bg-input);
-  font-size: 12px;
-  font-weight: 800;
-}
-
+/* Selector de tipo de serie */
 .set-type-options-stack {
   display: flex;
   flex-direction: column;
@@ -3167,19 +3325,44 @@ html[data-theme="light"] {
   background: rgba(34, 197, 94, 0.14);
   border-color: rgba(21, 128, 61, 0.35);
 }
-[data-theme="light"] .plate-color-25 { border-color: #dc2626; background: #fee2e2; color: #991b1b; }
-[data-theme="light"] .plate-color-20 { border-color: #2563eb; background: #dbeafe; color: #1e40af; }
-[data-theme="light"] .plate-color-15 { border-color: #ca8a04; background: #fef9c3; color: #854d0e; }
-[data-theme="light"] .plate-color-10 { border-color: #16a34a; background: #dcfce7; color: #166534; }
-[data-theme="light"] .plate-color-5  { border-color: #64748b; background: #f1f5f9; color: #0f172a; }
-[data-theme="light"] .plate-color-2_5 { border-color: #94a3b8; background: #e2e8f0; color: #1e293b; }
-[data-theme="light"] .plate-color-1_25 { border-color: #94a3b8; background: #e2e8f0; color: #334155; }
 [data-theme="light"] .ico-gold { background: #fef3c7; border-color: #d97706; color: #78350f; }
 [data-theme="light"] .ico-emerald { background: #dcfce7; border-color: #16a34a; color: #15803d; }
 [data-theme="light"] .ico-sky { background: #e0f2fe; border-color: #0284c7; color: #0369a1; }
 [data-theme="light"] .ico-amber { background: #ffedd5; border-color: #ea580c; color: #c2410c; }
 [data-theme="light"] .ico-purple { background: #f3e8ff; border-color: #9333ea; color: #7e22ce; }
 [data-theme="light"] .ico-rose { background: #ffe4e6; border-color: #e11d48; color: #be123c; }
+[data-theme="light"] .onerm-result-box,
+[data-theme="light"] .qt-clock-box {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+}
+[data-theme="light"] .planner-kpi-pill,
+[data-theme="light"] .planner-rep-cell,
+[data-theme="light"] .macros-pill,
+[data-theme="light"] .pr-quick-chip {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+[data-theme="light"] .planner-kpi-pill strong,
+[data-theme="light"] .qt-clock-display {
+  color: #92400e;
+}
+[data-theme="light"] .qt-mode-btn,
+[data-theme="light"] .qt-preset-btn {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+[data-theme="light"] .qt-mode-btn.active,
+[data-theme="light"] .qt-preset-btn.active {
+  background: #fef3c7;
+  border-color: #d97706;
+  color: #78350f;
+}
+@media (max-width: 560px) {
+  .tools-macros-inputs { grid-template-columns: 1fr; }
+}
 [data-theme="light"] .app-toast {
   background: #0f172a;
   color: #f8fafc;

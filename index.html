@@ -42,7 +42,7 @@
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 
   <script>try{if(localStorage.getItem('cgm_theme_mode')==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}</script>
-  <link rel="stylesheet" href="styles.css?v=58">
+  <link rel="stylesheet" href="styles.css?v=59">
 </head>
 <body>
 
@@ -139,8 +139,8 @@
           <button id="soundToggleBtn" type="button" class="icon-btn active" title="Sonido del descanso" aria-label="Sonido del descanso">
             <svg class="svg-icon" style="color:#38bdf8;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" fill="#38bdf8" fill-opacity="0.2"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
           </button>
-          <button id="plateCalcQuickBtn" type="button" class="icon-btn" title="¿Qué discos pongo?" aria-label="Discos de la barra">
-            <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6.5 6.5 11 11" stroke="#f6dc92"/><path d="m21 21-1-1" stroke="#38bdf8"/><path d="m3 3 1 1" stroke="#38bdf8"/><path d="m18 22 4-4" stroke="#fb7185"/><path d="m2 6 4-4" stroke="#fb7185"/><path d="m3 10 7-7" stroke="#f6dc92"/><path d="m14 21 7-7" stroke="#f6dc92"/></svg>
+          <button id="quickTimerBtn" type="button" class="icon-btn" title="Cronómetro rápido (planchas / isométricos)" aria-label="Cronómetro rápido">
+            <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8" fill="#fb923c" fill-opacity="0.16" stroke="#fb923c"/><path d="M12 9v4l2.5 2" stroke="#f6dc92"/><path d="M9.5 2.5h5" stroke="#38bdf8"/><path d="M12 2.5V5" stroke="#38bdf8"/><path d="m18.5 6.5 1.5-1.5" stroke="#fb923c"/></svg>
           </button>
         </div>
       </div>
@@ -412,53 +412,30 @@
       </section>
 
       <!-- =================================================================
-           PESTAÑA 4: CALCULADORAS Y GUÍA
+           PESTAÑA 4: UTILIDADES PRO Y GUÍA CGM
            ================================================================= -->
       <section id="tab-tools" class="tab-view">
-        <div class="card-block">
-          <div class="card-header-row">
-            <div class="card-title-with-ico">
-              <span class="ui-ico-badge ico-sky" aria-hidden="true">
-                <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>
-              </span>
-              <h2 class="card-title">¿Qué discos pongo en la barra?</h2>
-            </div>
-          </div>
-          <div class="tools-input-grid">
-            <div>
-              <label class="input-label" for="calcTargetWeight">Peso total que quieres (kg)</label>
-              <input type="number" step="2.5" id="calcTargetWeight" class="form-input" value="80">
-            </div>
-            <div>
-              <label class="input-label" for="calcBarWeight">Peso de la barra</label>
-              <select id="calcBarWeight" class="form-select">
-                <option value="20" selected>Barra grande normal (20 kg)</option>
-                <option value="15">Barra mediana (15 kg)</option>
-                <option value="10">Barra pequeña / Z (10 kg)</option>
-                <option value="0">Sin barra (Multipower)</option>
-              </select>
-            </div>
-          </div>
-          <div id="calcPlatesResult" class="plates-result-box"></div>
-        </div>
-
         <div class="card-block">
           <div class="card-header-row">
             <div class="card-title-with-ico">
               <span class="ui-ico-badge ico-gold" aria-hidden="true">
                 <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" fill="#dfb85b" fill-opacity="0.25"/></svg>
               </span>
-              <h2 class="card-title">¿Cuál sería tu peso máximo (1 repetición)?</h2>
+              <div>
+                <h2 class="card-title">Planificador de Cargas y Aproximación</h2>
+                <small style="font-size:11px; color:var(--text-dim);">Calcula tu 1RM, pesos por repeticiones, aproximaciones y descarga −20 %</small>
+              </div>
             </div>
           </div>
+          <div id="toolsPrChips" class="tools-pr-chips" style="display:none;"></div>
           <div class="tools-input-grid">
             <div>
-              <label class="input-label" for="onermWeightInput">Kilos levantados</label>
+              <label class="input-label" for="onermWeightInput">Kilos levantados (o Top Set)</label>
               <input type="number" step="0.5" id="onermWeightInput" class="form-input" value="80">
             </div>
             <div>
               <label class="input-label" for="onermRepsInput">Repeticiones hechas</label>
-              <input type="number" step="1" id="onermRepsInput" class="form-input" value="6">
+              <input type="number" step="1" min="1" max="30" id="onermRepsInput" class="form-input" value="6">
             </div>
           </div>
           <div id="onermResultBox" class="onerm-result-box"></div>
@@ -468,14 +445,59 @@
           <div class="card-header-row">
             <div class="card-title-with-ico">
               <span class="ui-ico-badge ico-amber" aria-hidden="true">
-                <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+                <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2"/><path d="M9.5 2.5h5"/><path d="M12 2.5V5"/></svg>
               </span>
-              <h2 class="card-title">Calcular serie más ligera (−20 %)</h2>
+              <div>
+                <h2 class="card-title">Cronómetro · Planchas, HIIT e Isométricos</h2>
+                <small style="font-size:11px; color:var(--text-dim);">Útil para planchas abdominales, colgadas, pausas o cardio con aviso sonoro</small>
+              </div>
             </div>
           </div>
-          <label class="input-label" for="topSetInput">Kilos de tu serie más fuerte</label>
-          <input type="number" step="2.5" id="topSetInput" class="form-input" value="100">
-          <div id="backOffResultBox" class="backoff-result-box"></div>
+          <div class="qt-tools-launch-grid">
+            <button type="button" class="btn-secondary-sm qt-launch-btn" data-qt-secs="30">30s Plancha</button>
+            <button type="button" class="btn-secondary-sm qt-launch-btn" data-qt-secs="45">45s Trabajo</button>
+            <button type="button" class="btn-secondary-sm qt-launch-btn" data-qt-secs="60">1 min</button>
+            <button type="button" class="btn-secondary-sm qt-launch-btn" data-qt-secs="90">1:30 min</button>
+            <button type="button" class="btn-secondary-sm qt-launch-btn" data-qt-secs="120">2:00 min</button>
+            <button type="button" class="btn-primary-sm qt-launch-btn" data-qt-secs="0">Crono libre →</button>
+          </div>
+        </div>
+
+        <div class="card-block">
+          <div class="card-header-row">
+            <div class="card-title-with-ico">
+              <span class="ui-ico-badge ico-emerald" aria-hidden="true">
+                <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4"/><path d="m16.2 7.8 2.9-2.9"/><path d="M18 12h4"/><path d="M4.9 4.9 7.8 7.8"/><path d="M2 12h4"/><circle cx="12" cy="14" r="5" fill="#4ade80" fill-opacity="0.2"/></svg>
+              </span>
+              <div>
+                <h2 class="card-title">Calorías y Macros Diarios CGM</h2>
+                <small style="font-size:11px; color:var(--text-dim);">Referencia rápida según tu peso actual y objetivo nutricional</small>
+              </div>
+            </div>
+          </div>
+          <div class="tools-macros-inputs">
+            <div>
+              <label class="input-label" for="macrosWeightInput">Tu peso (kg)</label>
+              <input type="number" step="0.5" min="35" max="220" id="macrosWeightInput" class="form-input" value="75">
+            </div>
+            <div>
+              <label class="input-label" for="macrosGoalSelect">Objetivo</label>
+              <select id="macrosGoalSelect" class="form-select">
+                <option value="cut">Definición (−15 % kcal)</option>
+                <option value="maintain" selected>Recomposición / Mantener</option>
+                <option value="bulk">Volumen limpio (+12 % kcal)</option>
+              </select>
+            </div>
+            <div>
+              <label class="input-label" for="macrosActivitySelect">Entrenos/actividad</label>
+              <select id="macrosActivitySelect" class="form-select">
+                <option value="1.45">3 días/sem (Moderada)</option>
+                <option value="1.58" selected>4-5 días/sem (Activa)</option>
+                <option value="1.72">Alta exigencia diaria</option>
+              </select>
+            </div>
+          </div>
+          <div id="macrosResultBox" class="onerm-result-box"></div>
         </div>
 
         <div class="card-block">
@@ -611,9 +633,9 @@
       </button>
       <button type="button" class="nav-btn" data-tab="tab-tools">
         <span class="nav-icon">
-          <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke-width="2"><rect width="16" height="20" x="4" y="2" rx="2.5" stroke="#fb923c" fill="#fb923c" fill-opacity="0.12"/><line x1="8" x2="16" y1="6.5" y2="6.5" stroke="#f6dc92" stroke-width="2.4" stroke-linecap="round"/><circle cx="9" cy="11.5" r="1" fill="#38bdf8"/><circle cx="12" cy="11.5" r="1" fill="#4ade80"/><circle cx="15" cy="11.5" r="1" fill="#fb923c"/><circle cx="9" cy="15.5" r="1" fill="#38bdf8"/><circle cx="12" cy="15.5" r="1" fill="#4ade80"/><path d="M15 14v3" stroke="#f6dc92" stroke-width="2.2" stroke-linecap="round"/></svg>
+          <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8" stroke="#fb923c" fill="#fb923c" fill-opacity="0.14"/><path d="M12 9v4l2.5 2" stroke="#f6dc92"/><path d="M9.5 2.5h5" stroke="#38bdf8"/><path d="M12 2.5V5" stroke="#38bdf8"/></svg>
         </span>
-        <span class="nav-label">Calcular</span>
+        <span class="nav-label">Utilidades</span>
       </button>
       <button type="button" class="nav-btn" data-tab="tab-account">
         <span class="nav-icon">
@@ -710,7 +732,7 @@
       </div>
 
       <div class="gym-keypad-actions">
-        <button id="keypadQuickPlateBtn" class="keypad-action-ghost" type="button">Discos</button>
+        <button id="keypadDrop20Btn" class="keypad-action-ghost" type="button" title="Calcular 20 % menos de peso">−20%</button>
         <button id="keypadNextFieldBtn" class="keypad-action-next" type="button">Siguiente</button>
         <button id="keypadDoneSetBtn" class="keypad-action-done" type="button">Hecha</button>
       </div>
@@ -865,25 +887,36 @@
     </div>
   </div>
 
-  <!-- Modal Calculadora Rápida de Discos -->
-  <div id="quickPlateModal" class="modal-overlay">
+  <!-- Modal Cronómetro y Temporizador Libre -->
+  <div id="quickTimerModal" class="modal-overlay">
     <div class="modal-content" style="max-width:420px; text-align:center;">
       <div class="modal-header">
-        <h3 style="font-size:16px;">Discos por Lado</h3>
-        <button id="closeQuickPlateBtn" type="button" class="modal-close-btn">✕</button>
-      </div>
-      <div class="quick-plate-box">
-        <div class="quick-plate-total"><strong id="quickPlateWeightDisplay">60</strong> <small>kg</small></div>
-        <div id="quickPlateSideInfo" style="font-size:12px; color:var(--text-dim);">Barra 20 kg · 20 kg por extremo</div>
-        <div class="quick-plate-adj-row">
-          <button id="btnQPMinus5" type="button" class="quick-plate-adj-btn">-5</button>
-          <button id="btnQPMinus25" type="button" class="quick-plate-adj-btn">-2.5</button>
-          <button id="btnQPPlus25" type="button" class="quick-plate-adj-btn">+2.5</button>
-          <button id="btnQPPlus5" type="button" class="quick-plate-adj-btn">+5</button>
+        <div>
+          <span class="badge-gold">Utilidad Rápida</span>
+          <h3 style="font-size:16px; margin-top:4px;">Cronómetro e Isométricos</h3>
         </div>
+        <button id="closeQuickTimerBtn" type="button" class="modal-close-btn">✕</button>
       </div>
-      <div id="quickPlateChipsContainer" class="quick-plate-chips-wrap"></div>
-      <button id="btnCloseQuickPlateFooter" type="button" class="btn-secondary" style="width:100%; margin-top:12px;">Cerrar</button>
+      <div class="qt-mode-tabs">
+        <button id="qtModeCountdown" type="button" class="qt-mode-btn active">Cuenta atrás</button>
+        <button id="qtModeStopwatch" type="button" class="qt-mode-btn">Cronómetro libre</button>
+      </div>
+      <div class="qt-clock-box">
+        <div id="qtStatusLabel" class="qt-status-label">Plancha / Descanso</div>
+        <div id="qtClockDisplay" class="qt-clock-display">00:45</div>
+      </div>
+      <div id="qtPresetsRow" class="qt-presets-row">
+        <button type="button" class="qt-preset-btn" data-qt-preset="30">30s</button>
+        <button type="button" class="qt-preset-btn active" data-qt-preset="45">45s</button>
+        <button type="button" class="qt-preset-btn" data-qt-preset="60">1:00</button>
+        <button type="button" class="qt-preset-btn" data-qt-preset="90">1:30</button>
+        <button type="button" class="qt-preset-btn" data-qt-preset="120">2:00</button>
+        <button type="button" class="qt-preset-btn" data-qt-preset="180">3:00</button>
+      </div>
+      <div style="display:flex; gap:8px; margin-top:14px;">
+        <button id="qtResetBtn" type="button" class="btn-secondary" style="flex:1;">Reiniciar</button>
+        <button id="qtStartPauseBtn" type="button" class="btn-primary" style="flex:2;">Iniciar</button>
+      </div>
     </div>
   </div>
 
@@ -1011,11 +1044,11 @@
   <div id="appToast" class="app-toast"></div>
 
   <!-- Scripts Exclusivos de Cliente (SIN parser PDF, SIN lector Excel, SIN Admin, SIN URLs públicas) -->
-  <script src="js/client-storage.js?v=58"></script>
-  <script src="js/video-utils.js?v=58"></script>
-  <script src="js/client-exercises.js?v=58"></script>
-  <script src="js/charts.js?v=58"></script>
-  <script type="module" src="js/firebase-client.js?v=58"></script>
-  <script src="js/client-app.js?v=58"></script>
+  <script src="js/client-storage.js?v=59"></script>
+  <script src="js/video-utils.js?v=59"></script>
+  <script src="js/client-exercises.js?v=59"></script>
+  <script src="js/charts.js?v=59"></script>
+  <script type="module" src="js/firebase-client.js?v=59"></script>
+  <script src="js/client-app.js?v=59"></script>
 </body>
 </html>
