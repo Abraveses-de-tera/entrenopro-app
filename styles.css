@@ -4105,6 +4105,38 @@ button.trophy-card-client.is-shining {
   margin-top: 5px;
 }
 
+.tc-autoclose-wrap {
+  margin: 10px auto 4px;
+  max-width: 280px;
+}
+.tc-autoclose-text {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-bottom: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.tc-autoclose-track {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.tc-autoclose-bar {
+  height: 100%;
+  width: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), #f6dc92);
+  transform-origin: left center;
+}
+.tc-autoclose-bar.is-running {
+  animation: tcAutoCloseDrain 5s linear forwards;
+}
+@keyframes tcAutoCloseDrain {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
 @keyframes trophyRaySpin {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
@@ -4242,6 +4274,12 @@ button.trophy-card-client.is-shining {
 }
 [data-theme="light"] .trophy-modal-reason {
   color: #78350f;
+}
+[data-theme="light"] .tc-autoclose-text {
+  color: #334155;
+}
+[data-theme="light"] .tc-autoclose-track {
+  background: #e2e8f0;
 }
 [data-theme="light"] .btn-whatsapp {
   background-color: #15803d;

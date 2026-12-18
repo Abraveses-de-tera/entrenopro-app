@@ -42,7 +42,7 @@
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 
   <script>try{if(localStorage.getItem('cgm_theme_mode')==='light')document.documentElement.setAttribute('data-theme','light');if(localStorage.getItem('cgm_last_client_id')&&String(location.search||'').indexOf('vista=')===-1)document.documentElement.classList.add('cgm-restoring-session');}catch(e){}</script>
-  <link rel="stylesheet" href="styles.css?v=62">
+  <link rel="stylesheet" href="styles.css?v=63">
 </head>
 <body>
 
@@ -986,7 +986,7 @@
   <!-- Modal Celebración Épica al Desbloquear Trofeo -->
   <div id="trophyCelebrationModal" class="modal-overlay trophy-celebration-overlay">
     <div id="trophyCelebrationBox" class="modal-content trophy-celebration-box" style="max-width:420px;">
-      <button id="closeTrophyCelebrationBtn" type="button" class="modal-close-btn trophy-cel-close">✕</button>
+      <button id="closeTrophyCelebrationBtn" type="button" class="modal-close-btn trophy-cel-close" aria-label="Quitar" title="Quitar">✕</button>
       <div id="tcKicker" class="trophy-cel-kicker">¡LOGRO DESBLOQUEADO!</div>
       <button id="tcStageBtn" type="button" class="trophy-stage trophy-stage-hero" title="Toca para celebrar otra vez">
         <span class="trophy-aura-rays" aria-hidden="true"></span>
@@ -998,13 +998,17 @@
       <h2 id="tcTitle" class="trophy-modal-title" style="font-size:22px; margin-top:8px;">Trofeo</h2>
       <p id="tcReason" class="trophy-modal-reason"></p>
       <p id="tcQuote" class="trophy-modal-quote"></p>
+      <div id="tcAutoCloseWrap" class="tc-autoclose-wrap" style="display:none;">
+        <div id="tcAutoCloseNotice" class="tc-autoclose-text">Se quita automáticamente en 5s</div>
+        <div class="tc-autoclose-track"><div id="tcAutoCloseBar" class="tc-autoclose-bar"></div></div>
+      </div>
       <div class="modal-footer" style="flex-direction:column; gap:8px; width:100%; border-top:none; padding-top:8px;">
         <button id="btnTcShareWa" type="button" class="btn-whatsapp" style="width:100%;">Compartir medalla en WhatsApp</button>
         <div style="display:flex; gap:8px; width:100%;">
           <button id="btnTcReplay" type="button" class="btn-secondary" style="flex:1;">Repetir destello</button>
           <button id="btnTcSaveImg" type="button" class="btn-secondary" style="flex:1;">Guardar imagen</button>
         </div>
-        <button id="btnCloseTrophyCelebration" type="button" class="btn-primary" style="width:100%;">¡A por el siguiente!</button>
+        <button id="btnCloseTrophyCelebration" type="button" class="btn-primary" style="width:100%;">Quitar</button>
       </div>
     </div>
   </div>
@@ -1013,11 +1017,11 @@
   <div id="appToast" class="app-toast"></div>
 
   <!-- Scripts Exclusivos de Cliente (SIN parser PDF, SIN lector Excel, SIN Admin, SIN URLs públicas) -->
-  <script src="js/client-storage.js?v=62"></script>
-  <script src="js/video-utils.js?v=62"></script>
-  <script src="js/client-exercises.js?v=62"></script>
-  <script src="js/charts.js?v=62"></script>
-  <script type="module" src="js/firebase-client.js?v=62"></script>
-  <script src="js/client-app.js?v=62"></script>
+  <script src="js/client-storage.js?v=63"></script>
+  <script src="js/video-utils.js?v=63"></script>
+  <script src="js/client-exercises.js?v=63"></script>
+  <script src="js/charts.js?v=63"></script>
+  <script type="module" src="js/firebase-client.js?v=63"></script>
+  <script src="js/client-app.js?v=63"></script>
 </body>
 </html>
