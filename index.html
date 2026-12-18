@@ -42,7 +42,7 @@
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 
   <script>try{if(localStorage.getItem('cgm_theme_mode')==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}</script>
-  <link rel="stylesheet" href="styles.css?v=51">
+  <link rel="stylesheet" href="styles.css?v=52">
 </head>
 <body>
 
@@ -968,9 +968,10 @@
         <p id="tiQuote" class="trophy-modal-quote"></p>
       </div>
       <div class="modal-footer" style="flex-direction:column; gap:8px;">
+        <button id="btnTiShareWa" type="button" class="btn-whatsapp" style="width:100%;">Compartir medalla en WhatsApp</button>
         <div style="display:flex; gap:8px; width:100%;">
           <button id="btnTiCelebrate" type="button" class="btn-secondary" style="flex:1;">Repetir celebración</button>
-          <a id="btnTiShareWa" href="#" target="_blank" rel="noopener noreferrer" class="btn-whatsapp" style="flex:1;">Compartir logro</a>
+          <button id="btnTiSaveImg" type="button" class="btn-secondary" style="flex:1;">Guardar PNG</button>
         </div>
         <button id="btnCloseTrophyInspectFooter" type="button" class="btn-primary" style="width:100%;">Seguir entrenando</button>
       </div>
@@ -993,11 +994,12 @@
       <p id="tcReason" class="trophy-modal-reason"></p>
       <p id="tcQuote" class="trophy-modal-quote"></p>
       <div class="modal-footer" style="flex-direction:column; gap:8px; width:100%; border-top:none; padding-top:8px;">
-        <button id="btnCloseTrophyCelebration" type="button" class="btn-primary" style="width:100%;">¡A por el siguiente!</button>
+        <button id="btnTcShareWa" type="button" class="btn-whatsapp" style="width:100%;">Compartir medalla en WhatsApp</button>
         <div style="display:flex; gap:8px; width:100%;">
           <button id="btnTcReplay" type="button" class="btn-secondary" style="flex:1;">Repetir destello</button>
-          <a id="btnTcShareWa" href="#" target="_blank" rel="noopener noreferrer" class="btn-whatsapp" style="flex:1;">Presumir en WhatsApp</a>
+          <button id="btnTcSaveImg" type="button" class="btn-secondary" style="flex:1;">Guardar imagen</button>
         </div>
+        <button id="btnCloseTrophyCelebration" type="button" class="btn-primary" style="width:100%;">¡A por el siguiente!</button>
       </div>
     </div>
   </div>
@@ -1006,11 +1008,11 @@
   <div id="appToast" class="app-toast"></div>
 
   <!-- Scripts Exclusivos de Cliente (SIN parser PDF, SIN lector Excel, SIN Admin, SIN URLs públicas) -->
-  <script src="js/client-storage.js?v=51"></script>
-  <script src="js/video-utils.js?v=51"></script>
-  <script src="js/client-exercises.js?v=51"></script>
-  <script src="js/charts.js?v=51"></script>
-  <script type="module" src="js/firebase-client.js?v=51"></script>
-  <script src="js/client-app.js?v=51"></script>
+  <script src="js/client-storage.js?v=52"></script>
+  <script src="js/video-utils.js?v=52"></script>
+  <script src="js/client-exercises.js?v=52"></script>
+  <script src="js/charts.js?v=52"></script>
+  <script type="module" src="js/firebase-client.js?v=52"></script>
+  <script src="js/client-app.js?v=52"></script>
 </body>
 </html>

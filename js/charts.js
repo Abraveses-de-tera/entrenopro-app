@@ -498,6 +498,232 @@
     }
   }
 
+  function trazarRectRedondeado(ctx, x, y, w, h, r) {
+    var rad = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.lineTo(x + w - rad, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+    ctx.lineTo(x + w, y + h - rad);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+    ctx.lineTo(x + rad, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+    ctx.lineTo(x, y + rad);
+    ctx.quadraticCurveTo(x, y, x + rad, y);
+    ctx.closePath();
+  }
+
+  function dibujarTextoEnvuelto(ctx, texto, cx, startY, maxW, lineH, maxLines) {
+    var palabras = String(texto || '').split(/\s+/).filter(Boolean);
+    var lineas = [];
+    var actual = '';
+    for (var i = 0; i < palabras.length; i++) {
+      var prueba = actual ? (actual + ' ' + palabras[i]) : palabras[i];
+      if (ctx.measureText(prueba).width > maxW && actual) {
+        lineas.push(actual);
+        actual = palabras[i];
+        if (maxLines && lineas.length >= maxLines) break;
+      } else {
+        actual = prueba;
+      }
+    }
+    if (actual && (!maxLines || lineas.length < maxLines)) lineas.push(actual);
+    for (var j = 0; j < lineas.length; j++) {
+      ctx.fillText(lineas[j], cx, startY + (j * lineH));
+    }
+    return startY + (lineas.length * lineH);
+  }
+
+  function cargarImagenSegura(src, timeoutMs) {
+    return new Promise(function(resolve) {
+      var listo = false;
+      var img = new Image();
+      var tm = setTimeout(function() {
+        if (!listo) { listo = true; resolve(null); }
+      }, timeoutMs || 1500);
+      img.onload = function() {
+        if (!listo) { listo = true; clearTimeout(tm); resolve(img); }
+      };
+      img.onerror = function() {
+        if (!listo) { listo = true; clearTimeout(tm); resolve(null); }
+      };
+      img.src = src;
+    });
+  }
+
+  async function generarPosterTrofeoPNG(trf, metaAtleta) {
+    var tier = (trf && trf.tier) || 'oro';
+    var metaTier = TROPHY_TIER_META[tier] || TROPHY_TIER_META.oro;
+    var colorAcento = metaTier.color || '#dfb85b';
+    var rangoTexto = 'RANGO ' + String((trf && trf.rangoLabel) || metaTier.rango || tier).toUpperCase();
+    var atleta = metaAtleta || {};
+    var nombreAtleta = String(atleta.nombreAtleta || 'Atleta CGM');
+    var totalSes = Number(atleta.totalSesiones || 0);
+    var rachaSem = Number(atleta.rachaSemanas || 0);
+
+    var W = 1080;
+    var H = 1350;
+    var canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    var ctx = canvas.getContext('2d');
+
+    // Fondo degradado oscuro + halo del rango
+    var bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+    bgGrad.addColorStop(0, '#070a12');
+    bgGrad.addColorStop(0.5, '#0f1626');
+    bgGrad.addColorStop(1, '#080b13');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    var halo = ctx.createRadialGradient(W / 2, 470, 30, W / 2, 470, 480);
+    halo.addColorStop(0, colorAcento + '48');
+    halo.addColorStop(0.45, colorAcento + '18');
+    halo.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = halo;
+    ctx.fillRect(0, 0, W, H);
+
+    // Marco interior elegante
+    ctx.save();
+    trazarRectRedondeado(ctx, 44, 44, W - 88, H - 88, 42);
+    ctx.strokeStyle = colorAcento + '66';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.restore();
+
+    // Cabecera CGM Performance + Logo
+    var logoImg = await cargarImagenSegura('./icon-192.png', 1200);
+    if (logoImg) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(146, 134, 46, 0, Math.PI * 2);
+      ctx.closePath();
+      ctx.clip();
+      ctx.drawImage(logoImg, 100, 88, 92, 92);
+      ctx.restore();
+
+      ctx.beginPath();
+      ctx.arc(146, 134, 48, 0, Math.PI * 2);
+      ctx.strokeStyle = '#dfb85b';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+
+    ctx.textAlign = logoImg ? 'left' : 'center';
+    var headerX = logoImg ? 214 : W / 2;
+    ctx.fillStyle = '#f6dc92';
+    ctx.font = '900 32px system-ui, -apple-system, Segoe UI, sans-serif';
+    ctx.fillText('CGM PERFORMANCE', headerX, 128);
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '700 22px system-ui, -apple-system, Segoe UI, sans-serif';
+    ctx.fillText('CARLOS GRAÑA · ENTRENAMIENTO PERSONAL', headerX, 160);
+
+    // Rayos sutiles y anillo orbital detrás de la medalla
+    var cx = W / 2;
+    var cy = 465;
+    ctx.save();
+    ctx.translate(cx, cy);
+    for (var r = 0; r < 12; r++) {
+      ctx.rotate((Math.PI * 2) / 12);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(-22, -270);
+      ctx.lineTo(22, -270);
+      ctx.closePath();
+      ctx.fillStyle = colorAcento + '14';
+      ctx.fill();
+    }
+    ctx.restore();
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, 215, 0, Math.PI * 2);
+    ctx.setLineDash([12, 12]);
+    ctx.strokeStyle = colorAcento + '99';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, 185, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.03)';
+    ctx.fill();
+
+    // Dibujar el SVG del trofeo nítido en 380x380
+    var svgMarkup = svgTrofeoPorTier(tier).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" ');
+    var trfImg = await cargarImagenSegura('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgMarkup), 1500);
+    if (trfImg) {
+      ctx.drawImage(trfImg, cx - 190, cy - 190, 380, 380);
+    }
+
+    // Pastilla de rango
+    ctx.textAlign = 'center';
+    ctx.font = '900 24px system-ui, -apple-system, Segoe UI, sans-serif';
+    var badgeW = Math.max(250, ctx.measureText(rangoTexto).width + 72);
+    trazarRectRedondeado(ctx, cx - badgeW / 2, 712, badgeW, 52, 26);
+    ctx.fillStyle = colorAcento + '29';
+    ctx.fill();
+    ctx.strokeStyle = colorAcento;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(rangoTexto, cx, 747);
+
+    // Título y motivo
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 56px system-ui, -apple-system, Segoe UI, sans-serif';
+    var yDespuesTitulo = dibujarTextoEnvuelto(ctx, (trf && trf.nombre) || 'Trofeo CGM', cx, 830, 900, 66, 2);
+
+    ctx.fillStyle = colorAcento;
+    ctx.font = '800 32px system-ui, -apple-system, Segoe UI, sans-serif';
+    var yDespuesMotivo = dibujarTextoEnvuelto(ctx, (trf && trf.motivo) || '', cx, yDespuesTitulo + 8, 880, 42, 2);
+
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = 'italic 600 26px system-ui, -apple-system, Segoe UI, sans-serif';
+    dibujarTextoEnvuelto(ctx, '«' + ((trf && trf.frase) || 'La constancia siempre paga.') + '»', cx, yDespuesMotivo + 16, 860, 36, 2);
+
+    // Tarjeta de estadísticas del atleta abajo
+    trazarRectRedondeado(ctx, 88, 1086, W - 176, 152, 26);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    var cols = [
+      { label: 'ATLETA', val: nombreAtleta },
+      { label: 'ENTRENOS', val: String(totalSes) },
+      { label: 'RACHA', val: rachaSem + ' sem' }
+    ];
+    for (var c = 0; c < cols.length; c++) {
+      var colX = 88 + ((W - 176) / 6) * (c * 2 + 1);
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '800 20px system-ui, -apple-system, Segoe UI, sans-serif';
+      ctx.fillText(cols[c].label, colX, 1138);
+      ctx.fillStyle = c === 0 ? '#f6dc92' : '#ffffff';
+      ctx.font = '900 34px system-ui, -apple-system, Segoe UI, sans-serif';
+      var valTxt = cols[c].val.length > 14 ? (cols[c].val.slice(0, 13) + '…') : cols[c].val;
+      ctx.fillText(valTxt, colX, 1192);
+    }
+
+    ctx.fillStyle = '#64748b';
+    ctx.font = '700 21px system-ui, -apple-system, Segoe UI, sans-serif';
+    ctx.fillText('cgmperformance.web.app', cx, 1278);
+
+    var dataUrl = canvas.toDataURL('image/png');
+    var blob = await new Promise(function(resolve) {
+      if (canvas.toBlob) {
+        canvas.toBlob(function(b) { resolve(b); }, 'image/png');
+      } else {
+        resolve(null);
+      }
+    });
+    return {
+      blob: blob,
+      dataUrl: dataUrl,
+      fileName: 'trofeo-cgm-' + tier + '.png'
+    };
+  }
+
   global.CGM_UTILS = {
     $: $,
     escuchar: escuchar,
@@ -512,7 +738,8 @@
     renderizarGraficaPesoCorporal: renderizarGraficaPesoCorporal,
     calcularRachaSemanas: calcularRachaSemanas,
     svgTrofeoPorTier: svgTrofeoPorTier,
-    calcularTrofeosCliente: calcularTrofeosCliente
+    calcularTrofeosCliente: calcularTrofeosCliente,
+    generarPosterTrofeoPNG: generarPosterTrofeoPNG
   };
 
 })(typeof window !== 'undefined' ? window : this);

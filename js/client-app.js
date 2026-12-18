@@ -1856,16 +1856,103 @@
     }
   }
 
-  function construirUrlWhatsAppTrofeo(trf) {
-    if (!trf) return 'https://wa.me/';
+  function obtenerResumenAtletaParaMedalla() {
+    var est = ClientCloud() ? ClientCloud().obtenerEstado() : null;
+    var datos = Storage.obtenerDatos();
+    var perfil = (est && est.perfil) || datos.perfil || {};
+    var hist = datos.historial || [];
+    var racha = (Charts && Charts.calcularRachaSemanas) ? Charts.calcularRachaSemanas(hist) : 0;
+    return {
+      nombreAtleta: perfil.displayName || perfil.username || 'Atleta CGM',
+      totalSesiones: hist.length,
+      rachaSemanas: racha
+    };
+  }
+
+  function construirTextoWhatsAppTrofeo(trf, meta) {
+    if (!trf) return '';
+    var m = meta || obtenerResumenAtletaParaMedalla();
     var lineas = [
-      '¡Nuevo logro en CGM Performance! 🏆',
-      '*' + trf.nombre + '* · Rango ' + (trf.rangoLabel || trf.tier),
-      trf.motivo || '',
+      '*CGM PERFORMANCE · LOGRO DESBLOQUEADO*',
+      '━━━━━━━━━━━━━━━━━━',
       '',
-      trf.frase || '¡Seguimos sumando constancia día a día!'
+      '🏅 *' + trf.nombre + '* _(Rango ' + (trf.rangoLabel || trf.tier) + ')_',
+      '👤 Atleta: *' + m.nombreAtleta + '*',
+      '🎯 Hito: ' + (trf.motivo || 'Constancia en la rutina'),
+      '🔥 Constancia: ' + m.totalSesiones + ' entrenos · Racha ' + m.rachaSemanas + ' sem',
+      '',
+      '_«' + (trf.frase || 'La constancia siempre paga.') + '»_',
+      '',
+      '📲 Entrena en:',
+      'https://cgmperformance.web.app/'
     ];
-    return 'https://wa.me/?text=' + encodeURIComponent(lineas.filter(Boolean).join('\n'));
+    return lineas.filter(function(l) { return l !== null && l !== undefined; }).join('\n');
+  }
+
+  function descargarDataUrl(dataUrl, fileName) {
+    var a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = fileName || 'medalla-cgm.png';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }
+
+  async function compartirODescargarMedalla(trf, soloDescargar, btnEl) {
+    if (!trf || !Charts || !Charts.generarPosterTrofeoPNG) return;
+    var txtOrig = btnEl ? btnEl.textContent : '';
+    if (btnEl) {
+      btnEl.disabled = true;
+      btnEl.textContent = soloDescargar ? 'Guardando...' : 'Preparando medalla...';
+    }
+    try {
+      var meta = obtenerResumenAtletaParaMedalla();
+      var poster = await Charts.generarPosterTrofeoPNG(trf, meta);
+      var texto = construirTextoWhatsAppTrofeo(trf, meta);
+
+      if (soloDescargar) {
+        descargarDataUrl(poster.dataUrl, poster.fileName);
+        mostrarToast('Medalla PNG guardada en tu dispositivo');
+        return;
+      }
+
+      var archivo = null;
+      try {
+        if (poster.blob && typeof File === 'function') {
+          archivo = new File([poster.blob], poster.fileName, { type: 'image/png' });
+        }
+      } catch (eFile) {}
+
+      if (archivo && navigator.share && navigator.canShare && navigator.canShare({ files: [archivo] })) {
+        try {
+          await navigator.share({
+            files: [archivo],
+            title: trf.nombre + ' · CGM Performance',
+            text: texto
+          });
+          mostrarToast('¡Medalla compartida!');
+          return;
+        } catch (errShare) {
+          if (errShare && errShare.name === 'AbortError') return;
+        }
+      }
+
+      // Respaldo en ordenador / navegador sin Web Share de archivos:
+      // descarga la imagen PNG de la medalla, copia el mensaje y abre WhatsApp
+      descargarDataUrl(poster.dataUrl, poster.fileName);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(texto).catch(function() {});
+      }
+      mostrarToast('Medalla descargada: adjúntala en el chat de WhatsApp');
+      global.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank', 'noopener,noreferrer');
+    } catch (err) {
+      mostrarToast('No se pudo generar la medalla');
+    } finally {
+      if (btnEl) {
+        btnEl.disabled = false;
+        btnEl.textContent = txtOrig;
+      }
+    }
   }
 
   function animarEscenarioTrofeo(stageEl, conSonido) {
@@ -1908,10 +1995,8 @@
     if ($('tiProgressText')) $('tiProgressText').textContent = trf.progresoTexto || (desb ? '¡Conquistado!' : '');
     if ($('tiQuote')) $('tiQuote').textContent = '«' + (trf.frase || 'Cada entrenamiento cuenta.') + '»';
     if ($('btnTiCelebrate')) $('btnTiCelebrate').style.display = desb ? '' : 'none';
-    if ($('btnTiShareWa')) {
-      $('btnTiShareWa').style.display = desb ? '' : 'none';
-      $('btnTiShareWa').href = construirUrlWhatsAppTrofeo(trf);
-    }
+    if ($('btnTiSaveImg')) $('btnTiSaveImg').style.display = desb ? '' : 'none';
+    if ($('btnTiShareWa')) $('btnTiShareWa').style.display = desb ? '' : 'none';
     if ($('trophyInspectModal')) $('trophyInspectModal').classList.add('open');
     if ($('tiStageBtn')) {
       setTimeout(function() { animarEscenarioTrofeo($('tiStageBtn'), false); }, 120);
@@ -1935,7 +2020,6 @@
     if ($('tcTitle')) $('tcTitle').textContent = trf.nombre || 'Trofeo';
     if ($('tcReason')) $('tcReason').textContent = trf.motivo || '';
     if ($('tcQuote')) $('tcQuote').textContent = '«' + (trf.frase || 'La constancia siempre paga.') + '»';
-    if ($('btnTcShareWa')) $('btnTcShareWa').href = construirUrlWhatsAppTrofeo(trf);
     if ($('trophyCelebrationModal')) $('trophyCelebrationModal').classList.add('open');
 
     if ($('tcStageBtn')) {
@@ -2352,6 +2436,12 @@
       if ($('trophyInspectModal')) $('trophyInspectModal').classList.remove('open');
       if (trofeoInspeccionActual) abrirCelebracionTrofeo(trofeoInspeccionActual, trofeoInspeccionActual.origen === 'coach');
     });
+    escuchar($('btnTiShareWa'), 'click', function() {
+      if (trofeoInspeccionActual) compartirODescargarMedalla(trofeoInspeccionActual, false, $('btnTiShareWa'));
+    });
+    escuchar($('btnTiSaveImg'), 'click', function() {
+      if (trofeoInspeccionActual) compartirODescargarMedalla(trofeoInspeccionActual, true, $('btnTiSaveImg'));
+    });
 
     escuchar($('closeTrophyCelebrationBtn'), 'click', function() { if ($('trophyCelebrationModal')) $('trophyCelebrationModal').classList.remove('open'); });
     escuchar($('btnCloseTrophyCelebration'), 'click', function() { if ($('trophyCelebrationModal')) $('trophyCelebrationModal').classList.remove('open'); });
@@ -2360,13 +2450,19 @@
     escuchar($('btnTcReplay'), 'click', function() {
       if (trofeoCelebrandoActual) abrirCelebracionTrofeo(trofeoCelebrandoActual, trofeoCelebrandoActual.origen === 'coach');
     });
+    escuchar($('btnTcShareWa'), 'click', function() {
+      if (trofeoCelebrandoActual) compartirODescargarMedalla(trofeoCelebrandoActual, false, $('btnTcShareWa'));
+    });
+    escuchar($('btnTcSaveImg'), 'click', function() {
+      if (trofeoCelebrandoActual) compartirODescargarMedalla(trofeoCelebrandoActual, true, $('btnTcSaveImg'));
+    });
     escuchar($('wcTrophyBox'), 'click', function() {
       if (trofeoRecienDesbloqueado) abrirCelebracionTrofeo(trofeoRecienDesbloqueado, false);
     });
 
     // Service Worker & PWA install banner
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js?v=51').then(function(reg) {
+      navigator.serviceWorker.register('./sw.js?v=52').then(function(reg) {
         reg.addEventListener('updatefound', function() {
           var nuevoSw = reg.installing;
           if (!nuevoSw) return;
