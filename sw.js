@@ -1,8 +1,7 @@
 // Service Worker exclusivo App Cliente CGM Performance (v44)
-const NOMBRE_CACHE = 'cgm-performance-v50';
+const NOMBRE_CACHE = 'cgm-performance-v51';
 const ARCHIVOS_CACHE = [
   './',
-  './index.html',
   './styles.css',
   './manifest.webmanifest',
   './favicon-32.png',
@@ -45,13 +44,14 @@ self.addEventListener('fetch', (evento) => {
   try {
     const reqUrl = new URL(evento.request.url);
     if (reqUrl.origin !== self.location.origin) return;
+    if (reqUrl.pathname === '/index.html') return;
   } catch (e) {
     return;
   }
   evento.respondWith(
     fetch(evento.request)
       .then((resp) => {
-        if (resp && resp.status === 200) {
+        if (resp && resp.status === 200 && !resp.redirected) {
           const copia = resp.clone();
           caches.open(NOMBRE_CACHE).then((c) => c.put(evento.request, copia));
         }
