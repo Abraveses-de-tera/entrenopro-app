@@ -212,7 +212,7 @@ async function listarClientes() {
   return lista;
 }
 
-async function crearCliente({ username, displayName, password, notes, routineObj, trainerWhatsapp }) {
+async function crearCliente({ username, displayName, password, notes, routineObj, trainerWhatsapp, clientPhone }) {
   if (!estadoAdmin.esAdminVerificado) throw new Error('Sesión de entrenador requerida.');
   const userNorm = normalizarNombreUsuario(username);
   if (!userNorm || userNorm.length < 3 || userNorm.length > 32) {
@@ -245,7 +245,8 @@ async function crearCliente({ username, displayName, password, notes, routineObj
         displayName,
         notes,
         routineObj,
-        trainerWhatsapp
+        trainerWhatsapp,
+        clientPhone
       });
     }
     throw errAuth;
@@ -260,11 +261,12 @@ async function crearCliente({ username, displayName, password, notes, routineObj
     displayName,
     notes,
     routineObj,
-    trainerWhatsapp
+    trainerWhatsapp,
+    clientPhone
   });
 }
 
-async function finalizarAltaClienteFirestore({ userNorm, authEmail, nuevoUid, displayName, notes, routineObj, trainerWhatsapp }) {
+async function finalizarAltaClienteFirestore({ userNorm, authEmail, nuevoUid, displayName, notes, routineObj, trainerWhatsapp, clientPhone }) {
   const ahora = new Date().toISOString();
   const perfil = {
     id: userNorm,
@@ -277,6 +279,8 @@ async function finalizarAltaClienteFirestore({ userNorm, authEmail, nuevoUid, di
     notes: String(notes || '').trim().slice(0, 400),
     privateNote: '',
     trainerWhatsapp: String(trainerWhatsapp || '').replace(/[^0-9]/g, '').slice(0, 20),
+    clientPhone: String(clientPhone || '').replace(/[^0-9]/g, '').slice(0, 24),
+    awardedTrophies: [],
     createdAt: ahora,
     updatedAt: ahora
   };
@@ -316,10 +320,43 @@ async function actualizarDatosCliente(clientId, cambios) {
     notes: cambios.notes !== undefined ? String(cambios.notes).trim().slice(0, 400) : (actual.notes || ''),
     privateNote: cambios.privateNote !== undefined ? String(cambios.privateNote).trim().slice(0, 600) : (actual.privateNote || ''),
     trainerWhatsapp: cambios.trainerWhatsapp !== undefined ? String(cambios.trainerWhatsapp).replace(/[^0-9]/g, '').slice(0, 20) : (actual.trainerWhatsapp || ''),
+    clientPhone: cambios.clientPhone !== undefined ? String(cambios.clientPhone).replace(/[^0-9]/g, '').slice(0, 24) : (actual.clientPhone || ''),
     updatedAt: ahora
   };
   await updateDoc(ref, payload);
   return Object.assign({}, actual, payload);
+}
+
+async function otorgarTrofeoCliente(clientId, premio) {
+  if (!estadoAdmin.esAdminVerificado) throw new Error('Sesión de entrenador requerida.');
+  const ref = doc(db, 'profiles', clientId);
+  const snap = await getDoc(ref);
+  if (!snap.exists()) throw new Error('Cliente no encontrado.');
+  const actual = snap.data();
+  const listaPrev = Array.isArray(actual.awardedTrophies) ? actual.awardedTrophies.slice(0, 19) : [];
+  const tiersValidos = ['bronce', 'plata', 'oro', 'diamante', 'leyenda'];
+  const tier = tiersValidos.indexOf(premio && premio.tier) !== -1 ? premio.tier : 'oro';
+  const nuevoTrofeo = {
+    id: 'trf_' + Date.now().toString(36),
+    title: String((premio && premio.title) || 'Reconocimiento CGM').trim().slice(0, 60),
+    tier: tier,
+    reason: String((premio && premio.reason) || 'Constancia y compromiso').trim().slice(0, 120),
+    awardedAt: new Date().toISOString().slice(0, 10)
+  };
+  const listaFinal = [nuevoTrofeo].concat(listaPrev).slice(0, 20);
+  await updateDoc(ref, { awardedTrophies: listaFinal, updatedAt: new Date().toISOString() });
+  return listaFinal;
+}
+
+async function revocarTrofeoCliente(clientId, trophyId) {
+  if (!estadoAdmin.esAdminVerificado) throw new Error('Sesión de entrenador requerida.');
+  const ref = doc(db, 'profiles', clientId);
+  const snap = await getDoc(ref);
+  if (!snap.exists()) throw new Error('Cliente no encontrado.');
+  const actual = snap.data();
+  const listaFinal = (Array.isArray(actual.awardedTrophies) ? actual.awardedTrophies : []).filter((t) => t && t.id !== trophyId);
+  await updateDoc(ref, { awardedTrophies: listaFinal, updatedAt: new Date().toISOString() });
+  return listaFinal;
 }
 
 async function cambiarEstadoActivoCliente(clientId, active) {
@@ -651,6 +688,8 @@ window.CGM_FIREBASE_ADMIN = {
   listarClientes,
   crearCliente,
   actualizarDatosCliente,
+  otorgarTrofeoCliente,
+  revocarTrofeoCliente,
   cambiarEstadoActivoCliente,
   restablecerContrasenaCliente,
   eliminarClienteCompleto,

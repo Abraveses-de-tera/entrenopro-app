@@ -40,6 +40,8 @@ rules_version = '2';
 //   - notes: string | null (optional, <= 400 chars)
 //   - privateNote: string | null (optional, <= 600 chars)
 //   - trainerWhatsapp: string | null (optional, <= 24 chars)
+//   - clientPhone: string | null (optional, <= 24 chars)
+//   - awardedTrophies: list | null (optional, <= 20 map items, each <= 6 keys)
 //   - createdAt: string | timestamp (required, immutable on update)
 //   - updatedAt: string | timestamp (required)
 //
@@ -253,7 +255,7 @@ service cloud.firestore {
       return data.keys().hasOnly([
           'id', 'username', 'displayName', 'role', 'active',
           'authUid', 'authEmail', 'notes', 'privateNote', 'trainerWhatsapp',
-          'createdAt', 'updatedAt'
+          'clientPhone', 'awardedTrophies', 'createdAt', 'updatedAt'
         ]) &&
         data.keys().hasAll([
           'id', 'username', 'displayName', 'role', 'active',
@@ -275,6 +277,19 @@ service cloud.firestore {
         isValidOptionalNullableString(data, 'notes', 400) &&
         isValidOptionalNullableString(data, 'privateNote', 600) &&
         isValidOptionalNullableString(data, 'trainerWhatsapp', 24) &&
+        isValidOptionalNullableString(data, 'clientPhone', 24) &&
+        (
+          !('awardedTrophies' in data) ||
+          data.awardedTrophies == null ||
+          (
+            data.awardedTrophies is list &&
+            data.awardedTrophies.size() <= 20 &&
+            (
+              data.awardedTrophies.size() == 0 ||
+              (data.awardedTrophies[0] is map && data.awardedTrophies[0].keys().size() <= 6)
+            )
+          )
+        ) &&
         isValidDateOrTimestamp(data.createdAt) &&
         isValidDateOrTimestamp(data.updatedAt);
     }

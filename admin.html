@@ -9,7 +9,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=40">
+  <link rel="stylesheet" href="styles.css?v=41">
 </head>
 <body class="admin-body">
 
@@ -92,7 +92,7 @@
         </button>
         <button type="button" class="admin-nav-btn" data-admin-tab="admin-tab-activity">
           <svg class="svg-icon svg-icon-sm" style="color:#fb923c;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-          Actividad
+          Actividad <span id="adminActivityTodayBadge" class="nav-today-pill" style="display:none;">0</span>
         </button>
         <button type="button" class="admin-nav-btn" data-admin-tab="admin-tab-routines">
           <svg class="svg-icon svg-icon-sm" style="color:#f6dc92;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
@@ -150,7 +150,10 @@
                 <small style="font-size:11px; color:var(--text-dim);">Alta de cuentas por usuario, asignación de rutinas y progreso real.</small>
               </div>
             </div>
-            <button id="btnOpenNewClientModal" type="button" class="btn-primary">+ Nuevo Cliente</button>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <button id="btnToggleClientViewMode" type="button" class="btn-secondary-sm" title="Cambiar entre vista tarjetas o lista compacta">Vista compacta</button>
+              <button id="btnOpenNewClientModal" type="button" class="btn-primary">+ Nuevo Cliente</button>
+            </div>
           </div>
 
           <div class="admin-filter-toolbar admin-filter-toolbar-3">
@@ -253,6 +256,9 @@
               <input type="file" id="adminImportRoutineJsonInput" accept=".json" style="display:none;">
             </div>
           </div>
+          <div style="margin:10px 0 12px;">
+            <input type="text" id="adminRoutinesSearchInput" class="form-input" placeholder="Buscar rutina por nombre o ejercicio...">
+          </div>
           <div id="adminMasterRoutinesList" class="routines-list-wrap">
             <p class="helper-text">Cargando biblioteca...</p>
           </div>
@@ -352,6 +358,10 @@
             <select id="newClientRoutineSelect" class="form-select"></select>
           </div>
           <div>
+            <label class="input-label" for="newClientPhoneInput">WhatsApp del cliente (opcional, con prefijo ej. 34600112233)</label>
+            <input type="tel" id="newClientPhoneInput" class="form-input" placeholder="Para abrir su chat directo con 1 clic">
+          </div>
+          <div>
             <label class="input-label" for="newClientNotesInput">Objetivo / nota para el cliente (opcional)</label>
             <input type="text" id="newClientNotesInput" class="form-input" placeholder="Ej. Ganar masa muscular · 4 días">
           </div>
@@ -445,6 +455,10 @@
           <textarea id="editClientPrivateNoteInput" class="form-input" rows="2" placeholder="Lesiones, molestias, observaciones internas..."></textarea>
         </div>
         <div>
+          <label class="input-label" for="editClientPhoneInput">WhatsApp del cliente (con prefijo país, ej. 34600112233)</label>
+          <input type="tel" id="editClientPhoneInput" class="form-input" placeholder="Ej. 34600112233">
+        </div>
+        <div>
           <label class="input-label" for="editClientWaInput">WhatsApp del entrenador para este cliente</label>
           <input type="tel" id="editClientWaInput" class="form-input" placeholder="Ej. 34611223344">
         </div>
@@ -502,6 +516,7 @@
           <button id="btnAssignNewBlank" type="button" class="btn-secondary-sm" style="flex:1;">Crear desde cero</button>
         </div>
         <label class="input-label">Elegir de tu Biblioteca de Rutinas o Plantillas CGM:</label>
+        <input type="text" id="assignRoutineSearchInput" class="form-input" style="margin:6px 0 10px;" placeholder="Filtrar rutinas por nombre...">
         <div id="assignRoutineOptionsList" style="display:flex; flex-direction:column; gap:8px;"></div>
       </div>
     </div>
@@ -675,6 +690,7 @@
         </div>
         <div id="adminHistoryNotesCard" class="card-block" style="padding:10px 12px; margin:10px 0 0; display:none;"></div>
         <div id="adminHistoryPrsCard" class="card-block" style="padding:10px 12px; margin:10px 0 0; display:none;"></div>
+        <div id="adminHistoryTrophiesCard" class="card-block" style="padding:10px 12px; margin:10px 0 0; display:none;"></div>
       </div>
       <div id="clientHistoryBody" class="modal-body-scroll"></div>
       <div class="modal-footer" style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -726,6 +742,69 @@
     </div>
   </div>
 
+  <!-- Modal Previsualizar Vídeo en Catálogo Admin -->
+  <div id="adminVideoPreviewModal" class="modal-overlay">
+    <div class="modal-content" style="max-width:440px;">
+      <div class="modal-header">
+        <div>
+          <span class="badge-gold">Previsualización R2</span>
+          <h3 id="adminVideoPreviewTitle" style="margin-top:4px;">Ejercicio</h3>
+        </div>
+        <button id="closeAdminVideoPreviewBtn" type="button" class="modal-close-btn">✕</button>
+      </div>
+      <div id="adminVideoPreviewMount" class="video-player-wrap" style="background:#000; border-radius:12px; overflow:hidden;"></div>
+    </div>
+  </div>
+
+  <!-- Modal Otorgar Trofeo / Reconocimiento al Cliente -->
+  <div id="awardTrophyModal" class="modal-overlay">
+    <div class="modal-content" style="max-width:460px;">
+      <div class="modal-header">
+        <div>
+          <span class="badge-gold">Reconocimiento CGM</span>
+          <h3 id="awardTrophyClientLabel" style="margin-top:4px;">Premiar constancia</h3>
+        </div>
+        <button id="closeAwardTrophyBtn" type="button" class="modal-close-btn">✕</button>
+      </div>
+      <div class="modal-body-scroll">
+        <div id="awardTrophyCurrentList" style="margin-bottom:12px;"></div>
+        <div class="form-stack">
+          <div>
+            <label class="input-label">Premios rápidos</label>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;" id="awardTrophyPresetsRow">
+              <button type="button" class="btn-secondary-sm btn-trophy-preset" data-title="Atleta del Mes" data-tier="leyenda" data-reason="Constancia y entrega ejemplar todo el mes">Leyenda · Atleta del Mes</button>
+              <button type="button" class="btn-secondary-sm btn-trophy-preset" data-title="Compromiso 100 %" data-tier="diamante" data-reason="Sin fallar ni un día de su planificación">Diamante · Compromiso 100%</button>
+              <button type="button" class="btn-secondary-sm btn-trophy-preset" data-title="Técnica Impecable" data-tier="oro" data-reason="Ejecución limpia y control de cargas">Oro · Técnica Impecable</button>
+              <button type="button" class="btn-secondary-sm btn-trophy-preset" data-title="Superación Personal" data-tier="plata" data-reason="Progreso constante semana a semana">Plata · Superación</button>
+            </div>
+          </div>
+          <div>
+            <label class="input-label" for="awardTrophyTitleInput">Título del premio</label>
+            <input type="text" id="awardTrophyTitleInput" class="form-input" placeholder="Ej. Atleta del Mes">
+          </div>
+          <div>
+            <label class="input-label" for="awardTrophyTierSelect">Nivel del trofeo</label>
+            <select id="awardTrophyTierSelect" class="form-select">
+              <option value="bronce">Trofeo Bronce</option>
+              <option value="plata">Trofeo Plata</option>
+              <option value="oro" selected>Trofeo Oro</option>
+              <option value="diamante">Trofeo Diamante</option>
+              <option value="leyenda">Copa Real Leyenda</option>
+            </select>
+          </div>
+          <div>
+            <label class="input-label" for="awardTrophyReasonInput">Motivo o dedicatoria para el cliente</label>
+            <input type="text" id="awardTrophyReasonInput" class="form-input" placeholder="Ej. 4 semanas seguidas cumpliendo al 100%">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btnCancelAwardTrophy" type="button" class="btn-secondary">Cerrar</button>
+        <button id="btnSubmitAwardTrophy" type="button" class="btn-primary">Entregar trofeo</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast de Notificaciones -->
   <div id="appToast" class="app-toast"></div>
 
@@ -733,12 +812,12 @@
   <script src="lib/pdf.min.js"></script>
   <script src="lib/pdf.worker.min.js"></script>
   <script src="lib/xlsx.mini.min.js"></script>
-  <script src="js/video-utils.js?v=40"></script>
-  <script src="js/ejercicios-db.js?v=40"></script>
-  <script src="js/charts.js?v=40"></script>
-  <script src="js/pdf-parser.js?v=40"></script>
-  <script src="js/excel-catalog-importer.js?v=40"></script>
-  <script type="module" src="js/firebase-admin.js?v=40"></script>
-  <script src="js/admin-app.js?v=40"></script>
+  <script src="js/video-utils.js?v=41"></script>
+  <script src="js/ejercicios-db.js?v=41"></script>
+  <script src="js/charts.js?v=41"></script>
+  <script src="js/pdf-parser.js?v=41"></script>
+  <script src="js/excel-catalog-importer.js?v=41"></script>
+  <script type="module" src="js/firebase-admin.js?v=41"></script>
+  <script src="js/admin-app.js?v=41"></script>
 </body>
 </html>

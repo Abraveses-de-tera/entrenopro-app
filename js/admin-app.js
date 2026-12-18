@@ -89,10 +89,16 @@
     toastTimer = setTimeout(function() { t.classList.remove('show'); }, 2800);
   }
 
+  var vistaCompactaClientes = false;
+  try { vistaCompactaClientes = global.localStorage.getItem('cgm_admin_compact_view') === '1'; } catch (e) {}
+  var clientePremiandoId = null;
+
   var SVG = {
     copy: '<svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>',
     trash: '<svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>',
-    whatsapp: '<svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>'
+    whatsapp: '<svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>',
+    play: '<svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>',
+    trophy: '<svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>'
   };
 
   // Estado local del panel admin
@@ -199,6 +205,9 @@
   function abrirModalWhatsAppRutina(cl, asig) {
     if (!cl || !asig) return;
     if ($('waRoutineModalTitle')) $('waRoutineModalTitle').textContent = 'Enviar rutina a ' + (cl.displayName || cl.username);
+    if ($('waRoutinePhoneInput')) {
+      $('waRoutinePhoneInput').value = String(cl.clientPhone || '').replace(/[^0-9]/g, '');
+    }
     if ($('waRoutinePreviewTextarea')) {
       $('waRoutinePreviewTextarea').value = construirTextoWhatsAppRutina(cl, asig);
     }
@@ -427,6 +436,14 @@
     }
 
     if ($('actKpiToday')) $('actKpiToday').textContent = entrenosHoy;
+    if ($('adminActivityTodayBadge')) {
+      if (entrenosHoy > 0) {
+        $('adminActivityTodayBadge').style.display = 'inline-flex';
+        $('adminActivityTodayBadge').textContent = entrenosHoy;
+      } else {
+        $('adminActivityTodayBadge').style.display = 'none';
+      }
+    }
     if ($('actKpiWeek')) $('actKpiWeek').textContent = entrenos7d;
     if ($('actKpiVol7d')) {
       $('actKpiVol7d').textContent = vol7d >= 1000 ? ((Math.round(vol7d / 100) / 10) + ' t') : (vol7d + ' kg');
@@ -473,7 +490,8 @@
       var nombreCli = cli ? (cli.displayName || cli.username) : (ses.clientId || 'Cliente');
       var exs = Array.isArray(ses.exercises) ? ses.exercises : [];
       var msgWa = '¡Buenas ' + nombreCli + '! Acabo de revisar tu entreno "' + (ses.dayTitle || ses.routineTitle || 'de hoy') + '" (' + (ses.completedSets || 0) + ' series · ' + (ses.volumeKg || 0) + ' kg). ';
-      var urlWa = 'https://wa.me/?text=' + encodeURIComponent(msgWa);
+      var telCliWa = (cli && cli.clientPhone) ? String(cli.clientPhone).replace(/[^0-9]/g, '') : '';
+      var urlWa = (telCliWa ? ('https://wa.me/' + telCliWa) : 'https://wa.me/') + '?text=' + encodeURIComponent(msgWa);
 
       html += '<article class="activity-card">';
       html += '  <div class="activity-card-head">';
@@ -614,7 +632,12 @@
       return;
     }
 
-    var html = '<div class="admin-clients-grid">';
+    if ($('btnToggleClientViewMode')) {
+      $('btnToggleClientViewMode').textContent = vistaCompactaClientes ? 'Vista tarjetas' : 'Vista compacta';
+    }
+
+    var Charts = global.ENTRENO_CHARTS;
+    var html = vistaCompactaClientes ? '<div class="admin-clients-compact-list">' : '<div class="admin-clients-grid">';
     for (var i = 0; i < filtrados.length; i++) {
       var cl = filtrados[i];
       var asig = obtenerAsignacionActivaCliente(cl.id);
@@ -626,6 +649,33 @@
       var ultPesoTxt = ultPesoObj && (ultPesoObj.peso || ultPesoObj.pesoKg) ? ((ultPesoObj.peso || ultPesoObj.pesoKg) + ' kg') : '';
       var estaActivo = cl.active !== false;
       var numDias = asig && Array.isArray(asig.dias) ? asig.dias.length : 0;
+      var logsCl = logsRecientesCache.filter(function(l) { return l.clientId === cl.id; });
+      var trf = (Charts && Charts.calcularTrofeosCliente) ? Charts.calcularTrofeosCliente(logsCl, cl.awardedTrophies) : null;
+      var totalTrofeos = trf ? trf.todos.length : 0;
+
+      if (vistaCompactaClientes) {
+        html += '<div class="admin-client-row' + (estaActivo ? '' : ' is-disabled') + '">';
+        html += '  <div class="admin-client-row-info">';
+        html += '    <span class="profile-avatar-badge" style="width:32px; height:32px; font-size:13px;">' + escaparHTML((cl.displayName || cl.username || 'C').charAt(0).toUpperCase()) + '</span>';
+        html += '    <div style="min-width:0;">';
+        html += '      <div class="admin-client-row-title"><strong>' + escaparHTML(cl.displayName || cl.username) + '</strong> <span class="adherence-pill ' + adh.clase + '">' + escaparHTML(adh.texto) + '</span></div>';
+        html += '      <div class="admin-client-row-sub">@' + escaparHTML(cl.username || cl.id) + ' · ' + (asig ? escaparHTML(asig.titulo) : 'Sin rutina') + (stats.ultimo ? (' · ' + calcularFechaRelativa(stats.ultimo.date)) : '') + (totalTrofeos > 0 ? (' · ' + totalTrofeos + ' trofeos') : '') + '</div>';
+        html += '    </div>';
+        html += '  </div>';
+        html += '  <div class="admin-client-row-btns">';
+        if (asig) {
+          html += '    <button type="button" class="btn-primary-sm btn-cl-edit-routine" data-cid="' + escaparHTML(cl.id) + '">Editar</button>';
+          html += '    <button type="button" class="btn-whatsapp-sm btn-cl-wa-routine" data-cid="' + escaparHTML(cl.id) + '" title="Enviar rutina por WhatsApp">' + SVG.whatsapp + '</button>';
+        } else {
+          html += '    <button type="button" class="btn-secondary-sm btn-cl-assign" data-cid="' + escaparHTML(cl.id) + '">Asignar</button>';
+        }
+        html += '    <button type="button" class="btn-secondary-sm btn-cl-logs" data-cid="' + escaparHTML(cl.id) + '">Sesiones (' + stats.total + ')</button>';
+        html += '    <button type="button" class="btn-secondary-sm btn-cl-trophies" data-cid="' + escaparHTML(cl.id) + '" title="Trofeos y reconocimientos">' + SVG.trophy + (totalTrofeos > 0 ? ' ' + totalTrofeos : '') + '</button>';
+        html += '    <button type="button" class="btn-secondary-sm btn-cl-edit" data-cid="' + escaparHTML(cl.id) + '">Datos</button>';
+        html += '  </div>';
+        html += '</div>';
+        continue;
+      }
 
       html += '<article class="admin-client-card' + (estaActivo ? '' : ' is-disabled') + '">';
       html += '  <div class="admin-client-head">';
@@ -633,7 +683,7 @@
       html += '      <span class="profile-avatar-badge">' + escaparHTML((cl.displayName || cl.username || 'C').charAt(0).toUpperCase()) + '</span>';
       html += '      <div style="min-width:0;">';
       html += '        <div class="admin-client-name">' + escaparHTML(cl.displayName || cl.username) + '</div>';
-      html += '        <div class="admin-client-username">Usuario: <strong>' + escaparHTML(cl.username || cl.id) + '</strong></div>';
+      html += '        <div class="admin-client-username">Usuario: <strong>' + escaparHTML(cl.username || cl.id) + '</strong>' + (cl.clientPhone ? ' · Tel listo' : '') + '</div>';
       html += '      </div>';
       html += '    </div>';
       html += '    <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap; justify-content:flex-end;">';
@@ -653,8 +703,8 @@
       } else {
         html += '    <div class="meta-line"><span>Último entreno:</span> <span>Aún no ha registrado sesiones</span></div>';
       }
-      if (estaActivo && (stats.sesionesSemana > 0 || stats.racha > 0)) {
-        html += '    <div class="meta-line"><span>Seguimiento:</span> <span class="client-follow-chips"><strong>' + stats.sesionesSemana + ' esta sem</strong> · Racha ' + stats.racha + ' sem</span></div>';
+      if (estaActivo && (stats.sesionesSemana > 0 || stats.racha > 0 || totalTrofeos > 0)) {
+        html += '    <div class="meta-line"><span>Seguimiento:</span> <span class="client-follow-chips"><strong>' + stats.sesionesSemana + ' esta sem</strong> · Racha ' + stats.racha + ' sem' + (trf && totalTrofeos > 0 ? (' · ' + totalTrofeos + ' trofeos (' + escaparHTML(trf.mejorNombre) + ')') : '') + '</span></div>';
       }
       if (ultPesoTxt) {
         html += '    <div class="meta-line"><span>Peso corporal:</span> <strong style="color:#38bdf8;">' + escaparHTML(ultPesoTxt) + '</strong></div>';
@@ -673,6 +723,7 @@
         html += '    <button type="button" class="btn-whatsapp-sm btn-cl-wa-routine" data-cid="' + escaparHTML(cl.id) + '">' + SVG.whatsapp + ' WhatsApp rutina</button>';
       }
       html += '    <button type="button" class="btn-secondary-sm btn-cl-logs" data-cid="' + escaparHTML(cl.id) + '">Sesiones (' + stats.total + ')</button>';
+      html += '    <button type="button" class="btn-secondary-sm btn-cl-trophies" data-cid="' + escaparHTML(cl.id) + '" title="Premios y trofeos">' + SVG.trophy + ' Premios (' + totalTrofeos + ')</button>';
       html += '  </div>';
       html += '  <div class="admin-client-actions admin-client-actions-sec">';
       html += '    <button type="button" class="btn-secondary-sm btn-cl-assign" data-cid="' + escaparHTML(cl.id) + '">' + (asig ? 'Cambiar rutina' : 'Asignar rutina') + '</button>';
@@ -749,8 +800,15 @@
         if ($('editClientNameInput')) $('editClientNameInput').value = cl.displayName || '';
         if ($('editClientNotesInput')) $('editClientNotesInput').value = cl.notes || '';
         if ($('editClientPrivateNoteInput')) $('editClientPrivateNoteInput').value = cl.privateNote || '';
+        if ($('editClientPhoneInput')) $('editClientPhoneInput').value = cl.clientPhone || '';
         if ($('editClientWaInput')) $('editClientWaInput').value = cl.trainerWhatsapp || obtenerWaAdmin();
         if ($('editClientModal')) $('editClientModal').classList.add('open');
+      });
+    });
+
+    cont.querySelectorAll('.btn-cl-trophies').forEach(function(b) {
+      b.addEventListener('click', function() {
+        abrirModalTrofeosCliente(b.dataset.cid);
       });
     });
 
@@ -837,6 +895,7 @@
     var username = ($('newClientUsernameInput') && $('newClientUsernameInput').value || '').trim();
     var password = ($('newClientPasswordInput') && $('newClientPasswordInput').value || '').trim();
     var notes = ($('newClientNotesInput') && $('newClientNotesInput').value || '').trim();
+    var clientPhone = ($('newClientPhoneInput') && $('newClientPhoneInput').value || '').replace(/[^0-9]/g, '');
     var rutVal = $('newClientRoutineSelect') ? $('newClientRoutineSelect').value : '';
     var errBox = $('newClientErrorBox');
     var btn = $('btnSubmitNewClient');
@@ -855,7 +914,8 @@
         password: password,
         notes: notes,
         routineObj: routineObj,
-        trainerWhatsapp: obtenerWaAdmin()
+        trainerWhatsapp: obtenerWaAdmin(),
+        clientPhone: clientPhone
       });
 
       if ($('newClientModal')) $('newClientModal').classList.remove('open');
@@ -883,14 +943,27 @@
     if (!cl) return;
     clienteAsignandoId = clientId;
     if ($('assignRoutineClientTitle')) $('assignRoutineClientTitle').textContent = 'Rutina para ' + (cl.displayName || cl.username);
+    if ($('assignRoutineSearchInput')) $('assignRoutineSearchInput').value = '';
+    renderizarOpcionesAsignarRutina();
+    if ($('assignRoutineModal')) $('assignRoutineModal').classList.add('open');
+  }
 
+  function renderizarOpcionesAsignarRutina() {
+    var clientId = clienteAsignandoId;
+    if (!clientId) return;
+    var qAsig = DB ? DB.normalizar(($('assignRoutineSearchInput') && $('assignRoutineSearchInput').value) || '') : '';
     var cont = $('assignRoutineOptionsList');
+    if (!cont) return;
     var html = '';
 
-    if (rutinasMaestrasCache.length > 0) {
+    var maestrasFil = rutinasMaestrasCache.filter(function(r) {
+      return !qAsig || (DB && DB.normalizar(r.titulo + ' ' + (r.descripcion || '')).indexOf(qAsig) !== -1);
+    });
+
+    if (maestrasFil.length > 0) {
       html += '<div style="font-size:11px; color:var(--accent-light); font-weight:800; margin-top:4px;">TUS RUTINAS MAESTRAS</div>';
-      for (var i = 0; i < rutinasMaestrasCache.length; i++) {
-        var r = rutinasMaestrasCache[i];
+      for (var i = 0; i < maestrasFil.length; i++) {
+        var r = maestrasFil[i];
         html += '<div class="routine-item-card" style="padding:10px 12px;">';
         html += '  <div class="routine-card-top">';
         html += '    <div><div class="routine-card-title" style="font-size:14px;">' + escaparHTML(r.titulo) + '</div><div class="routine-card-meta">' + ((r.dias && r.dias.length) || 0) + ' días</div></div>';
@@ -900,21 +973,26 @@
       }
     }
 
-    var tpls = (DB && DB.plantillas) || [];
+    var tpls = ((DB && DB.plantillas) || []).map(function(tp, idx) { return { tp: tp, idx: idx }; }).filter(function(x) {
+      return !qAsig || (DB && DB.normalizar(x.tp.nombre + ' ' + (x.tp.nivel || '')).indexOf(qAsig) !== -1);
+    });
     if (tpls.length > 0) {
       html += '<div style="font-size:11px; color:var(--text-dim); font-weight:800; margin-top:8px;">PLANTILLAS CGM</div>';
       for (var t = 0; t < tpls.length; t++) {
-        var tp = tpls[t];
+        var tp = tpls[t].tp;
         html += '<div class="routine-item-card" style="padding:10px 12px;">';
         html += '  <div class="routine-card-top">';
         html += '    <div><div class="routine-card-title" style="font-size:14px;">' + escaparHTML(tp.nombre) + '</div><div class="routine-card-meta">' + tp.dias.length + ' días · ' + escaparHTML(tp.nivel || '') + '</div></div>';
-        html += '    <button type="button" class="btn-secondary-sm btn-pick-assign-tpl" data-tidx="' + t + '">Asignar</button>';
+        html += '    <button type="button" class="btn-secondary-sm btn-pick-assign-tpl" data-tidx="' + tpls[t].idx + '">Asignar</button>';
         html += '  </div>';
         html += '</div>';
       }
     }
 
-    var otrasAsig = asignacionesCache.filter(function(a) { return a.status === 'active' && a.clientId !== clientId; });
+    var otrasAsig = asignacionesCache.filter(function(a) {
+      if (a.status !== 'active' || a.clientId === clientId) return false;
+      return !qAsig || (DB && DB.normalizar(a.titulo || '').indexOf(qAsig) !== -1);
+    });
     if (otrasAsig.length > 0) {
       html += '<div style="font-size:11px; color:var(--text-dim); font-weight:800; margin-top:8px;">DUPLICAR DE OTRO CLIENTE</div>';
       for (var o = 0; o < otrasAsig.length; o++) {
@@ -930,7 +1008,7 @@
       }
     }
 
-    cont.innerHTML = html;
+    cont.innerHTML = html || '<p class="helper-text" style="text-align:center;">Sin rutinas que coincidan con la búsqueda.</p>';
     cont.querySelectorAll('.btn-pick-assign-master').forEach(function(b) {
       b.addEventListener('click', async function() {
         var rut = rutinasMaestrasCache.filter(function(x) { return x.id === b.dataset.rid; })[0];
@@ -940,7 +1018,8 @@
     });
     cont.querySelectorAll('.btn-pick-assign-tpl').forEach(function(b) {
       b.addEventListener('click', async function() {
-        var tp = tpls[parseInt(b.dataset.tidx, 10)];
+        var listaT = (DB && DB.plantillas) || [];
+        var tp = listaT[parseInt(b.dataset.tidx, 10)];
         if (!tp) return;
         await confirmarAsignacionCliente(clientId, { id: 'tpl_' + b.dataset.tidx, titulo: tp.nombre, descripcion: tp.descripcion, dias: tp.dias });
       });
@@ -957,8 +1036,6 @@
         });
       });
     });
-
-    if ($('assignRoutineModal')) $('assignRoutineModal').classList.add('open');
   }
 
   async function confirmarAsignacionCliente(clientId, rutObj) {
@@ -979,31 +1056,83 @@
   // ===========================================================================
   // BIBLIOTECA DE RUTINAS MAESTRAS Y CONSTRUCTOR VISUAL + REVISIÓN PDF
   // ===========================================================================
+  function abrirModalAsignarDesdeBiblioteca(rut) {
+    if (!rut) return;
+    var modal = $('templatesModal');
+    var cont = $('templatesListContainer');
+    var hdr = modal ? modal.querySelector('.modal-header h3') : null;
+    if (hdr) hdr.textContent = 'Asignar "' + rut.titulo + '" a cliente';
+    if (!cont) return;
+
+    var activos = clientesCache.filter(function(c) { return c.active !== false; });
+    if (activos.length === 0) {
+      cont.innerHTML = '<p class="helper-text">Todavía no tienes clientes activos creados.</p>';
+    } else {
+      cont.innerHTML = activos.map(function(c) {
+        var asigAct = obtenerAsignacionActivaCliente(c.id);
+        return '<div class="routine-item-card" style="margin-bottom:8px; padding:10px 12px;">' +
+          '<div class="routine-card-top">' +
+          '  <div><div class="routine-card-title" style="font-size:14px;">' + escaparHTML(c.displayName || c.username) + '</div>' +
+          '  <div class="routine-card-meta">@' + escaparHTML(c.username) + ' · Plan actual: ' + escaparHTML(asigAct ? asigAct.titulo : 'Ninguno') + '</div></div>' +
+          '  <button type="button" class="btn-primary-sm btn-pick-cl-for-master" data-cid="' + escaparHTML(c.id) + '">Asignar</button>' +
+          '</div></div>';
+      }).join('');
+      cont.querySelectorAll('.btn-pick-cl-for-master').forEach(function(b) {
+        b.addEventListener('click', async function() {
+          await confirmarAsignacionCliente(b.dataset.cid, rut);
+          if (modal) modal.classList.remove('open');
+        });
+      });
+    }
+    if (modal) modal.classList.add('open');
+  }
+
   function renderizarRutinasMaestras() {
     var cont = $('adminMasterRoutinesList');
     if (!cont) return;
 
-    if (rutinasMaestrasCache.length === 0) {
-      cont.innerHTML = '<div class="empty-routines-card"><h3>Sin rutinas maestras todavía</h3><p>Crea una manualmente o sube un PDF con "Crear desde PDF" para guardarla aquí y asignarla a cualquier cliente.</p></div>';
+    var qRut = DB ? DB.normalizar(($('adminRoutinesSearchInput') && $('adminRoutinesSearchInput').value) || '') : '';
+    var listaRut = rutinasMaestrasCache.filter(function(r) {
+      if (!qRut || !DB) return true;
+      var exsTxt = (r.dias || []).map(function(d) {
+        return (d.nombre || '') + ' ' + (d.ejercicios || []).map(function(e) { return e.nombre || ''; }).join(' ');
+      }).join(' ');
+      return DB.normalizar((r.titulo || '') + ' ' + (r.descripcion || '') + ' ' + exsTxt).indexOf(qRut) !== -1;
+    });
+
+    if (listaRut.length === 0) {
+      cont.innerHTML = rutinasMaestrasCache.length === 0
+        ? '<div class="empty-routines-card"><h3>Sin rutinas maestras todavía</h3><p>Crea una manualmente o sube un PDF con "Crear desde PDF" para guardarla aquí y asignarla a cualquier cliente.</p></div>'
+        : '<p class="helper-text" style="text-align:center; padding:16px;">No hay rutinas que coincidan con la búsqueda.</p>';
       return;
     }
 
+    var usoPorRutina = {};
+    for (var a = 0; a < asignacionesCache.length; a++) {
+      var asg = asignacionesCache[a];
+      if (asg.status === 'active' && asg.routineId) {
+        usoPorRutina[asg.routineId] = (usoPorRutina[asg.routineId] || 0) + 1;
+      }
+    }
+
     var html = '';
-    for (var i = 0; i < rutinasMaestrasCache.length; i++) {
-      var r = rutinasMaestrasCache[i];
+    for (var i = 0; i < listaRut.length; i++) {
+      var r = listaRut[i];
       var numDias = Array.isArray(r.dias) ? r.dias.length : 0;
       var totalEx = 0;
       for (var d = 0; d < numDias; d++) totalEx += (r.dias[d].ejercicios || []).length;
+      var usos = usoPorRutina[r.id] || 0;
 
       html += '<div class="routine-item-card">';
       html += '  <div class="routine-card-top">';
       html += '    <div>';
-      html += '      <div class="routine-card-title">' + escaparHTML(r.titulo) + '</div>';
+      html += '      <div class="routine-card-title">' + escaparHTML(r.titulo) + (usos > 0 ? ' <span class="badge-info" style="font-size:10px; vertical-align:middle;">Usada por ' + usos + '</span>' : '') + '</div>';
       html += '      <div class="routine-card-meta">' + numDias + ' días · ' + totalEx + ' ejercicios' + (r.descripcion ? ' · ' + escaparHTML(r.descripcion) : '') + '</div>';
       html += '    </div>';
       html += '  </div>';
       html += '  <div class="routine-card-actions">';
-      html += '    <button type="button" class="btn-primary-sm btn-mr-edit" data-rid="' + escaparHTML(r.id) + '">Editar</button>';
+      html += '    <button type="button" class="btn-primary-sm btn-mr-assign" data-rid="' + escaparHTML(r.id) + '">Asignar a cliente</button>';
+      html += '    <button type="button" class="btn-secondary-sm btn-mr-edit" data-rid="' + escaparHTML(r.id) + '">Editar</button>';
       html += '    <button type="button" class="btn-secondary-sm btn-mr-dup" data-rid="' + escaparHTML(r.id) + '">Duplicar</button>';
       html += '    <button type="button" class="btn-secondary-sm btn-mr-export" data-rid="' + escaparHTML(r.id) + '">Exportar JSON</button>';
       html += '    <button type="button" class="btn-danger-ghost btn-mr-del" data-rid="' + escaparHTML(r.id) + '">Eliminar</button>';
@@ -1011,6 +1140,13 @@
       html += '</div>';
     }
     cont.innerHTML = html;
+
+    cont.querySelectorAll('.btn-mr-assign').forEach(function(b) {
+      b.addEventListener('click', function() {
+        var r = rutinasMaestrasCache.filter(function(x) { return x.id === b.dataset.rid; })[0];
+        if (r) abrirModalAsignarDesdeBiblioteca(r);
+      });
+    });
 
     cont.querySelectorAll('.btn-mr-edit').forEach(function(b) {
       b.addEventListener('click', function() {
@@ -1168,6 +1304,31 @@
         html += '      <div><label class="input-label">Descanso (s)</label><input type="number" step="15" min="15" class="form-input b-rest-secs" data-d="' + d + '" data-e="' + e + '" value="' + (ex.descansoSegs || 90) + '"></div>';
         html += '    </div>';
         html += '    <div class="builder-ex-notes-row"><input type="text" class="form-input b-ex-notes" data-d="' + d + '" data-e="' + e + '" value="' + escaparHTML(ex.indicaciones || '') + '" placeholder="Indicaciones / RIR / RPE para el cliente..."></div>';
+        html += '    <details class="builder-sets-details">';
+        html += '      <summary>Personalizar cada serie (' + (ex.series ? ex.series.length : 0) + ')</summary>';
+        html += '      <div class="builder-sets-list">';
+        for (var srIdx = 0; srIdx < (ex.series || []).length; srIdx++) {
+          var srObj = ex.series[srIdx];
+          html += '        <div class="builder-set-line">';
+          html += '          <span class="builder-set-num">#' + (srIdx + 1) + '</span>';
+          html += '          <select class="form-select b-set-type" data-d="' + d + '" data-e="' + e + '" data-s="' + srIdx + '">';
+          var optsTipo = [
+            ['normal', 'SERIE', 'Normal'],
+            ['calentamiento', 'CAL', 'Calentamiento'],
+            ['pesada', 'FUERTE', 'Top Set / Fuerte'],
+            ['descarga', 'LIGERA -20%', 'Ligera −20%'],
+            ['descendente', 'BAJANDO', 'Drop / Bajando'],
+            ['fallo', 'AL LÍMITE', 'Al fallo']
+          ];
+          for (var ot = 0; ot < optsTipo.length; ot++) {
+            html += '            <option value="' + optsTipo[ot][0] + '" data-badge="' + optsTipo[ot][1] + '"' + ((srObj.tipo || 'normal') === optsTipo[ot][0] ? ' selected' : '') + '>' + optsTipo[ot][2] + '</option>';
+          }
+          html += '          </select>';
+          html += '          <input type="text" class="form-input b-set-reps" data-d="' + d + '" data-e="' + e + '" data-s="' + srIdx + '" value="' + escaparHTML(srObj.repeticionesObjetivo || '10') + '" placeholder="Reps">';
+          html += '        </div>';
+        }
+        html += '      </div>';
+        html += '    </details>';
         html += '  </div>';
       }
 
@@ -1286,6 +1447,7 @@
         var repObj = (ex.series[0] ? ex.series[0].repeticionesObjetivo : 10);
         while (ex.series.length < cant) ex.series.push({ tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: repObj });
         if (ex.series.length > cant) ex.series.length = cant;
+        renderizarDiasConstructor();
       });
     });
 
@@ -1328,6 +1490,23 @@
         ];
         renderizarDiasConstructor();
         mostrarToast('Series Top Set + −20% aplicadas a ' + ex.nombre);
+      });
+    });
+
+    cont.querySelectorAll('.b-set-type').forEach(function(sel) {
+      sel.addEventListener('change', function() {
+        var sr = rutinaEnConstruccion.dias[sel.dataset.d].ejercicios[sel.dataset.e].series[sel.dataset.s];
+        if (!sr) return;
+        sr.tipo = sel.value;
+        var opt = sel.options[sel.selectedIndex];
+        sr.insignia = (opt && opt.dataset.badge) ? opt.dataset.badge : 'SERIE';
+      });
+    });
+
+    cont.querySelectorAll('.b-set-reps').forEach(function(inp) {
+      inp.addEventListener('input', function() {
+        var sr = rutinaEnConstruccion.dias[inp.dataset.d].ejercicios[inp.dataset.e].series[inp.dataset.s];
+        if (sr) sr.repeticionesObjetivo = inp.value;
       });
     });
   }
@@ -1542,11 +1721,21 @@
       html += '  </div>';
       html += '  <div style="display:flex; gap:6px; align-items:center; flex-shrink:0;">';
       html += '    ' + badgeVid;
+      if (tieneVid) {
+        html += '    <button type="button" class="btn-primary-sm btn-admin-play-ex" data-ex-id="' + escaparHTML(ex.id) + '" title="Ver vídeo">' + SVG.play + ' Ver</button>';
+      }
       html += '    <button type="button" class="btn-secondary-sm btn-admin-edit-ex" data-ex-id="' + escaparHTML(ex.id) + '">Editar vídeo</button>';
       html += '  </div>';
       html += '</div>';
     }
     cont.innerHTML = html;
+
+    cont.querySelectorAll('.btn-admin-play-ex').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        var ej = DB.buscar(btn.dataset.exId);
+        if (ej) abrirPrevisualizacionVideoAdmin(ej);
+      });
+    });
 
     cont.querySelectorAll('.btn-admin-edit-ex').forEach(function(btn) {
       btn.addEventListener('click', function() {
@@ -1625,13 +1814,20 @@
       });
 
       var Charts = global.ENTRENO_CHARTS;
-      if (analyticsWrap && (sesiones.length > 0 || pesos.length > 0 || Object.keys(notasObj).length > 0)) {
+      if (analyticsWrap && (sesiones.length > 0 || pesos.length > 0 || Object.keys(notasObj).length > 0 || (cl && Array.isArray(cl.awardedTrophies) && cl.awardedTrophies.length > 0))) {
         analyticsWrap.style.display = 'block';
-        var hace7 = Date.now() - (7 * 24 * 60 * 60 * 1000);
+        var ahoraMs = Date.now();
+        var hace7 = ahoraMs - (7 * 86400000);
+        var hace14 = ahoraMs - (14 * 86400000);
         var vol7 = 0;
+        var volPrev7 = 0;
         for (var v = 0; v < sesiones.length; v++) {
-          if (new Date(sesiones[v].date).getTime() >= hace7) vol7 += (sesiones[v].volumeKg || 0);
+          var tSes = new Date(sesiones[v].date).getTime();
+          if (tSes >= hace7) vol7 += (sesiones[v].volumeKg || 0);
+          else if (tSes >= hace14) volPrev7 += (sesiones[v].volumeKg || 0);
         }
+        var diffPct = volPrev7 > 0 ? Math.round(((vol7 - volPrev7) / volPrev7) * 100) : null;
+        var trendStr = diffPct !== null ? ((diffPct >= 0 ? ' +' : ' ') + diffPct + '% vs sem. ant.') : '';
         var racha = Charts && Charts.calcularRachaSemanas ? Charts.calcularRachaSemanas(historialClienteActualCharts) : 0;
         var ultPeso = pesos.length > 0 ? pesos[pesos.length - 1] : null;
         var pesoTxt = ultPeso && (ultPeso.peso || ultPeso.pesoKg) ? ((ultPeso.peso || ultPeso.pesoKg) + ' kg') : '--';
@@ -1640,7 +1836,7 @@
           $('adminHistoryKpisRow').innerHTML =
             '<div class="cloud-stat-chip"><strong>' + sesiones.length + '</strong><small>Sesiones</small></div>' +
             '<div class="cloud-stat-chip"><strong>' + racha + ' sem</strong><small>Racha</small></div>' +
-            '<div class="cloud-stat-chip"><strong>' + (vol7 >= 1000 ? (Math.round(vol7 / 100) / 10) + ' t' : vol7 + ' kg') + '</strong><small>Vol. 7 días</small></div>' +
+            '<div class="cloud-stat-chip"><strong>' + (vol7 >= 1000 ? (Math.round(vol7 / 100) / 10) + ' t' : vol7 + ' kg') + '</strong><small>Vol. 7d' + escaparHTML(trendStr) + '</small></div>' +
             '<div class="cloud-stat-chip"><strong>' + escaparHTML(pesoTxt) + '</strong><small>Peso actual</small></div>';
         }
 
@@ -1716,16 +1912,37 @@
         } else if (prsCard) {
           prsCard.style.display = 'none';
         }
+
+        var trfCard = $('adminHistoryTrophiesCard');
+        if (trfCard && Charts && Charts.calcularTrofeosCliente) {
+          var trfInfo = Charts.calcularTrofeosCliente(sesiones, cl ? cl.awardedTrophies : []);
+          trfCard.style.display = 'block';
+          var trfHtml = '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">' +
+            '<strong style="font-size:12px; color:var(--accent-light);">Trofeos y reconocimientos (' + trfInfo.todos.length + ')</strong>' +
+            '<button type="button" class="btn-secondary-sm btn-hist-open-trophy">+ Entregar premio</button></div>';
+          if (trfInfo.todos.length === 0) {
+            trfHtml += '<div style="font-size:11px; color:var(--text-dim);">Aún no ha desbloqueado trofeos.</div>';
+          } else {
+            trfHtml += '<div class="trophy-shelf-mini">' + trfInfo.todos.map(function(t) {
+              return '<div class="trophy-mini-badge tier-' + escaparHTML(t.tier) + '">' + Charts.svgTrofeoPorTier(t.tier) +
+                '<div><strong>' + escaparHTML(t.nombre) + '</strong><small>' + escaparHTML(t.motivo) + '</small></div></div>';
+            }).join('') + '</div>';
+          }
+          trfCard.innerHTML = trfHtml;
+          var btnHT = trfCard.querySelector('.btn-hist-open-trophy');
+          if (btnHT) btnHT.addEventListener('click', function() { abrirModalTrofeosCliente(clientId); });
+        }
       }
 
       var waHistBtn = $('btnSendClientHistoryWa');
       if (waHistBtn) {
         var nomWa = cl ? (cl.displayName || cl.username) : clientId;
+        var telHistWa = cl && cl.clientPhone ? String(cl.clientPhone).replace(/[^0-9]/g, '') : '';
         var ultSes = sesiones && sesiones[0] ? sesiones[0] : null;
         var msgHistWa = ultSes
           ? ('¡Buenas ' + nomWa + '! Acabo de revisar tu último entreno "' + (ultSes.dayTitle || ultSes.routineTitle || '') + '" (' + (ultSes.volumeKg || 0) + ' kg movidos). ')
           : ('¡Buenas ' + nomWa + '! ¿Cómo va la semana de entrenos? Recuerda registrar tus series en la app para que podamos ir ajustando pesos.');
-        waHistBtn.href = 'https://wa.me/?text=' + encodeURIComponent(msgHistWa);
+        waHistBtn.href = (telHistWa ? ('https://wa.me/' + telHistWa) : 'https://wa.me/') + '?text=' + encodeURIComponent(msgHistWa);
       }
 
       if (!sesiones || sesiones.length === 0) {
@@ -1764,7 +1981,89 @@
   // ===========================================================================
   // PLANTILLAS Y EJERCICIOS CUSTOM
   // ===========================================================================
+  function abrirPrevisualizacionVideoAdmin(ej) {
+    var vidInfo = global.CGM_VIDEO_UTILS ? global.CGM_VIDEO_UTILS.resolverVideoDeEjercicio(ej) : null;
+    if (!vidInfo || !vidInfo.tieneVideo) return;
+    if ($('adminVideoPreviewTitle')) $('adminVideoPreviewTitle').textContent = ej.nombre || 'Vídeo';
+    var mount = $('adminVideoPreviewMount');
+    if (mount) {
+      mount.innerHTML = '';
+      if (vidInfo.video_type === 'mp4') {
+        var v = document.createElement('video');
+        v.src = vidInfo.video_url;
+        v.controls = true;
+        v.autoplay = true;
+        v.loop = true;
+        v.muted = true;
+        v.playsInline = true;
+        v.setAttribute('playsinline', '');
+        v.setAttribute('webkit-playsinline', '');
+        v.style.width = '100%';
+        v.style.maxHeight = '65vh';
+        mount.appendChild(v);
+      } else {
+        var ifr = document.createElement('iframe');
+        ifr.src = vidInfo.embed_url || vidInfo.video_url;
+        ifr.style.width = '100%';
+        ifr.style.height = '380px';
+        ifr.style.border = '0';
+        ifr.allowFullscreen = true;
+        mount.appendChild(ifr);
+      }
+    }
+    if ($('adminVideoPreviewModal')) $('adminVideoPreviewModal').classList.add('open');
+  }
+
+  function cerrarPrevisualizacionVideoAdmin() {
+    var mount = $('adminVideoPreviewMount');
+    if (mount) {
+      var v = mount.querySelector('video');
+      if (v) { try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) {} }
+      mount.innerHTML = '';
+    }
+    if ($('adminVideoPreviewModal')) $('adminVideoPreviewModal').classList.remove('open');
+  }
+
+  function abrirModalTrofeosCliente(clientId) {
+    var cl = clientesCache.filter(function(c) { return c.id === clientId; })[0];
+    if (!cl) return;
+    clientePremiandoId = clientId;
+    if ($('awardTrophyClientLabel')) $('awardTrophyClientLabel').textContent = 'Premiar a ' + (cl.displayName || cl.username);
+    if ($('awardTrophyTitleInput')) $('awardTrophyTitleInput').value = '';
+    if ($('awardTrophyReasonInput')) $('awardTrophyReasonInput').value = '';
+    if ($('awardTrophyTierSelect')) $('awardTrophyTierSelect').value = 'oro';
+
+    var Charts = global.ENTRENO_CHARTS;
+    var logsCl = logsRecientesCache.filter(function(l) { return l.clientId === clientId; });
+    var trf = (Charts && Charts.calcularTrofeosCliente) ? Charts.calcularTrofeosCliente(logsCl, cl.awardedTrophies) : null;
+    var curList = $('awardTrophyCurrentList');
+    if (curList && trf) {
+      var out = '<div style="font-size:11px; color:var(--text-dim); font-weight:700; margin-bottom:6px;">Logros por constancia (' + trf.desbloqueados.length + '/5): ' + escaparHTML(trf.mejorNombre) + '</div>';
+      if (trf.premiosCoach.length > 0) {
+        out += '<div style="font-size:11px; color:var(--accent-light); font-weight:700; margin-bottom:4px;">Trofeos entregados por ti:</div>';
+        out += trf.premiosCoach.map(function(p) {
+          return '<div class="trophy-admin-item">' + Charts.svgTrofeoPorTier(p.tier) +
+            '<div style="flex:1; min-width:0;"><strong>' + escaparHTML(p.nombre) + '</strong><small>' + escaparHTML(p.motivo) + '</small></div>' +
+            '<button type="button" class="btn-danger-ghost btn-revoke-trophy" data-tid="' + escaparHTML(p.id) + '" style="padding:4px 8px; font-size:11px;">Quitar</button></div>';
+        }).join('');
+      }
+      curList.innerHTML = out;
+      curList.querySelectorAll('.btn-revoke-trophy').forEach(function(b) {
+        b.addEventListener('click', async function() {
+          await AdminCloud().revocarTrofeoCliente(clientId, b.dataset.tid);
+          mostrarToast('Trofeo retirado');
+          await cargarTodosLosDatosAdmin();
+          abrirModalTrofeosCliente(clientId);
+        });
+      });
+    }
+    if ($('awardTrophyModal')) $('awardTrophyModal').classList.add('open');
+  }
+
   function abrirModalPlantillasAdmin() {
+    var modal = $('templatesModal');
+    var hdr = modal ? modal.querySelector('.modal-header h3') : null;
+    if (hdr) hdr.textContent = 'Plantillas CGM listas para usar';
     var cont = $('templatesListContainer');
     var tpls = (DB && DB.plantillas) || [];
     var html = '';
@@ -1957,6 +2256,13 @@
     escuchar($('adminClientsSearch'), 'input', renderizarDashboardClientes);
     escuchar($('adminClientsStatusFilter'), 'change', renderizarDashboardClientes);
     escuchar($('adminClientsSort'), 'change', renderizarDashboardClientes);
+    escuchar($('btnToggleClientViewMode'), 'click', function() {
+      vistaCompactaClientes = !vistaCompactaClientes;
+      try { global.localStorage.setItem('cgm_admin_compact_view', vistaCompactaClientes ? '1' : '0'); } catch (e) {}
+      renderizarDashboardClientes();
+    });
+    escuchar($('adminRoutinesSearchInput'), 'input', renderizarRutinasMaestras);
+    escuchar($('assignRoutineSearchInput'), 'input', renderizarOpcionesAsignarRutina);
     escuchar($('activitySearchInput'), 'input', renderizarFeedActividadGlobal);
     escuchar($('activityClientFilter'), 'change', renderizarFeedActividadGlobal);
 
@@ -1969,6 +2275,7 @@
         $('newClientUsernameInput').dataset.editadoManual = '0';
       }
       if ($('newClientPasswordInput')) $('newClientPasswordInput').value = generarClaveLegible();
+      if ($('newClientPhoneInput')) $('newClientPhoneInput').value = '';
       if ($('newClientNotesInput')) $('newClientNotesInput').value = '';
       if ($('newClientErrorBox')) $('newClientErrorBox').style.display = 'none';
       if ($('newClientModal')) $('newClientModal').classList.add('open');
@@ -2007,6 +2314,7 @@
           displayName: $('editClientNameInput').value,
           notes: $('editClientNotesInput').value,
           privateNote: $('editClientPrivateNoteInput') ? $('editClientPrivateNoteInput').value : '',
+          clientPhone: $('editClientPhoneInput') ? $('editClientPhoneInput').value : '',
           trainerWhatsapp: $('editClientWaInput').value
         });
         $('editClientModal').classList.remove('open');
@@ -2291,7 +2599,35 @@
       mostrarToast(tel ? 'WhatsApp guardado: +' + tel : 'WhatsApp borrado');
     });
 
-    // Historial cliente
+    // Historial cliente + Previsualización vídeo + Trofeos Admin
+    escuchar($('closeAdminVideoPreviewBtn'), 'click', cerrarPrevisualizacionVideoAdmin);
+    escuchar($('adminVideoPreviewModal'), 'click', function(e) {
+      if (e.target === $('adminVideoPreviewModal')) cerrarPrevisualizacionVideoAdmin();
+    });
+    escuchar($('closeAwardTrophyBtn'), 'click', function() { $('awardTrophyModal').classList.remove('open'); });
+    escuchar($('btnCancelAwardTrophy'), 'click', function() { $('awardTrophyModal').classList.remove('open'); });
+    document.querySelectorAll('.btn-trophy-preset').forEach(function(b) {
+      b.addEventListener('click', function() {
+        if ($('awardTrophyTitleInput')) $('awardTrophyTitleInput').value = b.dataset.title || '';
+        if ($('awardTrophyTierSelect')) $('awardTrophyTierSelect').value = b.dataset.tier || 'oro';
+        if ($('awardTrophyReasonInput')) $('awardTrophyReasonInput').value = b.dataset.reason || '';
+      });
+    });
+    escuchar($('btnSubmitAwardTrophy'), 'click', async function() {
+      if (!clientePremiandoId) return;
+      var titulo = ($('awardTrophyTitleInput') && $('awardTrophyTitleInput').value || '').trim();
+      var tier = ($('awardTrophyTierSelect') && $('awardTrophyTierSelect').value) || 'oro';
+      var reason = ($('awardTrophyReasonInput') && $('awardTrophyReasonInput').value || '').trim();
+      if (!titulo) return global.alert('Escribe o elige un título para el trofeo.');
+      try {
+        await AdminCloud().otorgarTrofeoCliente(clientePremiandoId, { title: titulo, tier: tier, reason: reason });
+        mostrarToast('Trofeo entregado al cliente');
+        await cargarTodosLosDatosAdmin();
+        abrirModalTrofeosCliente(clientePremiandoId);
+      } catch (err) {
+        global.alert('Error entregando trofeo: ' + traducirErrorFirebase(err));
+      }
+    });
     escuchar($('closeClientHistoryBtn'), 'click', function() { $('clientHistoryModal').classList.remove('open'); });
     escuchar($('btnCopyClientHistoryWa'), 'click', function() {
       if (!historialClienteWaTexto) return mostrarToast('No hay sesiones para copiar');

@@ -1248,6 +1248,34 @@
       if (Charts) Charts.renderizarGraficaProgresionEjercicio('exerciseChartContainer', selEx.value, hist, rangoGraficaDias);
     }
 
+    if ($('clientTrophiesContainer') && Charts && Charts.calcularTrofeosCliente) {
+      var perfTrf = (datos.perfil && Array.isArray(datos.perfil.awardedTrophies)) ? datos.perfil.awardedTrophies : [];
+      var trfCli = Charts.calcularTrofeosCliente(hist, perfTrf);
+      if ($('clientTrophyCountBadge')) {
+        $('clientTrophyCountBadge').textContent = trfCli.todos.length + (trfCli.todos.length === 1 ? ' trofeo' : ' trofeos');
+      }
+      var tHtml = '';
+      if (trfCli.todos.length === 0) {
+        tHtml = '<p class="helper-text" style="margin:0;">Completa tu primer entrenamiento para desbloquear tu Trofeo Bronce.</p>';
+      } else {
+        tHtml += '<div class="trophy-shelf-client">';
+        tHtml += trfCli.todos.map(function(t) {
+          var esCoach = t.origen === 'coach';
+          return '<div class="trophy-card-client tier-' + escaparHTML(t.tier) + '">' +
+            Charts.svgTrofeoPorTier(t.tier) +
+            '<div class="trophy-card-info">' +
+            '  <div class="trophy-card-title">' + escaparHTML(t.nombre) + (esCoach ? ' <span class="badge-gold" style="font-size:9px; padding:2px 6px;">Coach</span>' : '') + '</div>' +
+            '  <div class="trophy-card-desc">' + escaparHTML(t.motivo) + '</div>' +
+            '</div></div>';
+        }).join('');
+        tHtml += '</div>';
+      }
+      if (trfCli.proximo) {
+        tHtml += '<div class="trophy-next-goal">Próximo hito: <strong>' + escaparHTML(trfCli.proximo.nombre) + '</strong> (' + escaparHTML(trfCli.proximo.requisito) + ')</div>';
+      }
+      $('clientTrophiesContainer').innerHTML = tHtml;
+    }
+
     var recCont = $('recordsListContainer');
     if (recCont) {
       var prKeys = Object.keys(datos.records || {});
@@ -2073,7 +2101,7 @@
 
     // Service Worker & PWA install banner
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js?v=39').then(function(reg) {
+      navigator.serviceWorker.register('./sw.js?v=41').then(function(reg) {
         reg.addEventListener('updatefound', function() {
           var nuevoSw = reg.installing;
           if (!nuevoSw) return;

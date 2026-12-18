@@ -1,5 +1,5 @@
-// Service Worker exclusivo App Cliente CGM Performance (v40)
-const NOMBRE_CACHE = 'cgm-performance-v40';
+// Service Worker exclusivo App Cliente CGM Performance (v41)
+const NOMBRE_CACHE = 'cgm-performance-v41';
 const ARCHIVOS_CACHE = [
   './',
   './index.html',

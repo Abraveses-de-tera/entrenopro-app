@@ -42,7 +42,7 @@
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 
   <script>try{if(localStorage.getItem('cgm_theme_mode')==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}</script>
-  <link rel="stylesheet" href="styles.css?v=40">
+  <link rel="stylesheet" href="styles.css?v=41">
 </head>
 <body>
 
@@ -293,6 +293,19 @@
               <strong id="statWeeklyVolumeKg">0 kg</strong>
             </div>
           </div>
+        </div>
+
+        <div id="clientTrophiesCard" class="card-block">
+          <div class="card-header-row">
+            <div class="card-title-with-ico">
+              <span class="ui-ico-badge ico-gold" aria-hidden="true">
+                <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" fill="#dfb85b" fill-opacity="0.25"/></svg>
+              </span>
+              <h2 class="card-title">Tus trofeos y constancia</h2>
+            </div>
+            <span id="clientTrophyCountBadge" class="badge-gold">0 premios</span>
+          </div>
+          <div id="clientTrophiesContainer"></div>
         </div>
 
         <div class="card-block">
@@ -933,11 +946,11 @@
   <div id="appToast" class="app-toast"></div>
 
   <!-- Scripts Exclusivos de Cliente (SIN parser PDF, SIN lector Excel, SIN Admin, SIN URLs públicas) -->
-  <script src="js/client-storage.js?v=40"></script>
-  <script src="js/video-utils.js?v=40"></script>
-  <script src="js/client-exercises.js?v=40"></script>
-  <script src="js/charts.js?v=40"></script>
-  <script type="module" src="js/firebase-client.js?v=40"></script>
-  <script src="js/client-app.js?v=40"></script>
+  <script src="js/client-storage.js?v=41"></script>
+  <script src="js/video-utils.js?v=41"></script>
+  <script src="js/client-exercises.js?v=41"></script>
+  <script src="js/charts.js?v=41"></script>
+  <script type="module" src="js/firebase-client.js?v=41"></script>
+  <script src="js/client-app.js?v=41"></script>
 </body>
 </html>

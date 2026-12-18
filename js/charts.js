@@ -256,11 +256,91 @@
     return svg;
   }
 
+  var HITOS_TROFEOS = [
+    { id: 'tr_1', tier: 'bronce', nombre: 'Primer Paso', requisito: '1 entreno completado', check: function(total, racha) { return total >= 1 || racha >= 1; } },
+    { id: 'tr_5', tier: 'plata', nombre: 'Ritmo Sólido', requisito: '5 entrenos o 2 sem racha', check: function(total, racha) { return total >= 5 || racha >= 2; } },
+    { id: 'tr_15', tier: 'oro', nombre: 'Constancia de Oro', requisito: '15 entrenos o 4 sem racha', check: function(total, racha) { return total >= 15 || racha >= 4; } },
+    { id: 'tr_30', tier: 'diamante', nombre: 'Élite CGM', requisito: '30 entrenos o 8 sem racha', check: function(total, racha) { return total >= 30 || racha >= 8; } },
+    { id: 'tr_50', tier: 'leyenda', nombre: 'Leyenda del Hierro', requisito: '50 entrenos o 12 sem racha', check: function(total, racha) { return total >= 50 || racha >= 12; } }
+  ];
+
+  function svgTrofeoPorTier(tier) {
+    if (tier === 'leyenda') {
+      return '<svg class="trophy-svg" viewBox="0 0 36 36" fill="none"><path d="M7 11 11 21h14l4-10-6 4-5-8-5 8-6-4Z" fill="#dfb85b" fill-opacity="0.3" stroke="#f6dc92" stroke-width="2" stroke-linejoin="round"/><path d="M11 21v3a7 7 0 0 0 14 0v-3" stroke="#c084fc" stroke-width="2"/><path d="M13 29h10M18 24v5" stroke="#f6dc92" stroke-width="2.2" stroke-linecap="round"/><circle cx="18" cy="6" r="1.8" fill="#c084fc"/></svg>';
+    }
+    if (tier === 'diamante') {
+      return '<svg class="trophy-svg" viewBox="0 0 36 36" fill="none"><polygon points="11,7 25,7 30,14 18,29 6,14" fill="#38bdf8" fill-opacity="0.22" stroke="#38bdf8" stroke-width="2" stroke-linejoin="round"/><path d="M6 14h24M11 7l3 7 4 15 4-15 3-7" stroke="#f6dc92" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+    }
+    if (tier === 'oro') {
+      return '<svg class="trophy-svg" viewBox="0 0 36 36" fill="none"><path d="M11 7h14v9a7 7 0 0 1-14 0V7Z" fill="#dfb85b" fill-opacity="0.28" stroke="#f6dc92" stroke-width="2.1"/><path d="M11 9H7v3a4 4 0 0 0 4 4M25 9h4v3a4 4 0 0 1-4 4" stroke="#dfb85b" stroke-width="2" stroke-linecap="round"/><path d="M18 23v5M13 28h10" stroke="#f6dc92" stroke-width="2.2" stroke-linecap="round"/></svg>';
+    }
+    if (tier === 'plata') {
+      return '<svg class="trophy-svg" viewBox="0 0 36 36" fill="none"><path d="M12 8h12v8a6 6 0 0 1-12 0V8Z" fill="#cbd5e1" fill-opacity="0.22" stroke="#e2e8f0" stroke-width="2"/><path d="M12 10H8.5v2.5A3.5 3.5 0 0 0 12 16M24 10h3.5v2.5A3.5 3.5 0 0 1 24 16" stroke="#94a3b8" stroke-width="1.8"/><path d="M18 22v5M14 27h8" stroke="#e2e8f0" stroke-width="2" stroke-linecap="round"/></svg>';
+    }
+    return '<svg class="trophy-svg" viewBox="0 0 36 36" fill="none"><path d="M12 9h12v7a6 6 0 0 1-12 0V9Z" fill="#d97706" fill-opacity="0.22" stroke="#f59e0b" stroke-width="2"/><path d="M18 22v5M14 27h8" stroke="#f59e0b" stroke-width="2" stroke-linecap="round"/></svg>';
+  }
+
+  function calcularTrofeosCliente(sesiones, awardedTrophies) {
+    var lista = Array.isArray(sesiones) ? sesiones : [];
+    var total = lista.length;
+    var racha = calcularRachaSemanas(lista.map(function(s) {
+      return { fecha: s.fecha || s.date };
+    }));
+
+    var desbloqueados = [];
+    var proximo = null;
+    for (var i = 0; i < HITOS_TROFEOS.length; i++) {
+      var h = HITOS_TROFEOS[i];
+      var ok = h.check(total, racha);
+      if (ok) {
+        desbloqueados.push({
+          id: h.id,
+          tier: h.tier,
+          nombre: h.nombre,
+          motivo: h.requisito,
+          origen: 'auto'
+        });
+      } else if (!proximo) {
+        proximo = h;
+      }
+    }
+
+    var premiosCoach = [];
+    if (Array.isArray(awardedTrophies)) {
+      for (var c = 0; c < awardedTrophies.length; c++) {
+        var pt = awardedTrophies[c];
+        if (!pt || !pt.title) continue;
+        premiosCoach.push({
+          id: String(pt.id || ('coach_' + c)),
+          tier: String(pt.tier || 'oro'),
+          nombre: String(pt.title),
+          motivo: String(pt.reason || 'Premio del entrenador'),
+          awardedAt: pt.awardedAt || '',
+          origen: 'coach'
+        });
+      }
+    }
+
+    var mejorAuto = desbloqueados.length > 0 ? desbloqueados[desbloqueados.length - 1] : null;
+    return {
+      totalSesiones: total,
+      rachaSemanas: racha,
+      desbloqueados: desbloqueados,
+      premiosCoach: premiosCoach,
+      todos: premiosCoach.concat(desbloqueados),
+      mejorTier: mejorAuto ? mejorAuto.tier : (premiosCoach[0] ? premiosCoach[0].tier : 'none'),
+      mejorNombre: mejorAuto ? mejorAuto.nombre : (premiosCoach[0] ? premiosCoach[0].nombre : 'Sin trofeo aún'),
+      proximo: proximo
+    };
+  }
+
   global.ENTRENO_CHARTS = {
     renderizarVolumenMuscular: renderizarVolumenMuscular,
     renderizarGraficaProgresionEjercicio: renderizarGraficaProgresionEjercicio,
     renderizarGraficaPesoCorporal: renderizarGraficaPesoCorporal,
-    calcularRachaSemanas: calcularRachaSemanas
+    calcularRachaSemanas: calcularRachaSemanas,
+    svgTrofeoPorTier: svgTrofeoPorTier,
+    calcularTrofeosCliente: calcularTrofeosCliente
   };
 
 })(typeof window !== 'undefined' ? window : this);
