@@ -2003,13 +2003,21 @@
         v.controls = true;
         v.autoplay = true;
         v.loop = true;
-        v.muted = true;
+        v.muted = false;
+        v.defaultMuted = false;
+        v.volume = 1;
         v.playsInline = true;
         v.setAttribute('playsinline', '');
         v.setAttribute('webkit-playsinline', '');
         v.style.width = '100%';
         v.style.maxHeight = '65vh';
         mount.appendChild(v);
+        try {
+          var pAdm = v.play();
+          if (pAdm && typeof pAdm.catch === 'function') {
+            pAdm.catch(function() { v.muted = true; v.play().catch(function() {}); });
+          }
+        } catch (e) {}
       } else {
         var ifr = document.createElement('iframe');
         ifr.src = vidInfo.embed_url || vidInfo.video_url;

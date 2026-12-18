@@ -1683,11 +1683,14 @@
 
     if (fuente === 'mp4' && videoActual.video_url) {
       var vidMp4 = document.createElement('video');
+      var audioBloqueadoAuto = false;
       vidMp4.id = 'videoNativePlayer';
       vidMp4.preload = 'none';
       vidMp4.autoplay = true;
       vidMp4.loop = true;
-      vidMp4.muted = true;
+      vidMp4.muted = false;
+      vidMp4.defaultMuted = false;
+      vidMp4.volume = 1;
       vidMp4.playsInline = true;
       vidMp4.disablePictureInPicture = true;
       vidMp4.setAttribute('playsinline', '');
@@ -1710,8 +1713,16 @@
       vidMp4.onplay = function() { actualizarIconosHudVideo(vidMp4); programarOcultadoHudVideo(); };
       vidMp4.onpause = function() { actualizarIconosHudVideo(vidMp4); programarOcultadoHudVideo(); };
       vidMp4.onclick = function() {
-        if (vidMp4.paused) vidMp4.play().catch(function() {});
-        else vidMp4.pause();
+        if (audioBloqueadoAuto && vidMp4.muted) {
+          audioBloqueadoAuto = false;
+          vidMp4.muted = false;
+          actualizarIconosHudVideo(vidMp4);
+        } else if (vidMp4.paused) {
+          if (audioBloqueadoAuto) { audioBloqueadoAuto = false; vidMp4.muted = false; }
+          vidMp4.play().catch(function() {});
+        } else {
+          vidMp4.pause();
+        }
         programarOcultadoHudVideo();
       };
       vidMp4.src = videoActual.video_url;
@@ -1719,7 +1730,17 @@
       if ($('videoCustomHud')) $('videoCustomHud').style.display = 'block';
       actualizarIconosHudVideo(vidMp4);
       programarOcultadoHudVideo();
-      try { vidMp4.play().catch(function() {}); } catch (e) {}
+      try {
+        var pPlay = vidMp4.play();
+        if (pPlay && typeof pPlay.catch === 'function') {
+          pPlay.catch(function() {
+            audioBloqueadoAuto = true;
+            vidMp4.muted = true;
+            actualizarIconosHudVideo(vidMp4);
+            vidMp4.play().catch(function() {});
+          });
+        }
+      } catch (e) {}
     } else if ((fuente === 'drive' || fuente === 'drive_iframe') && videoActual.driveId) {
       mount.style.backgroundImage = 'url("https://lh3.googleusercontent.com/d/' + encodeURIComponent(videoActual.driveId) + '=w600")';
       var ifrDr = document.createElement('iframe');
@@ -1740,7 +1761,7 @@
       ifrVim.allow = 'autoplay; fullscreen; picture-in-picture';
       ifrVim.allowFullscreen = true;
       ifrVim.onload = ocultarHint;
-      ifrVim.src = 'https://player.vimeo.com/video/' + videoActual.vimeoId + '?autoplay=1&loop=1&muted=1&dnt=1&title=0&byline=0&portrait=0';
+      ifrVim.src = 'https://player.vimeo.com/video/' + videoActual.vimeoId + '?autoplay=1&loop=1&muted=0&dnt=1&title=0&byline=0&portrait=0';
       mount.appendChild(ifrVim);
     } else if (videoActual.video_url) {
       var ifrExt = document.createElement('iframe');
@@ -2462,7 +2483,7 @@
 
     // Service Worker & PWA install banner
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js?v=53').then(function(reg) {
+      navigator.serviceWorker.register('./sw.js?v=54').then(function(reg) {
         reg.addEventListener('updatefound', function() {
           var nuevoSw = reg.installing;
           if (!nuevoSw) return;
