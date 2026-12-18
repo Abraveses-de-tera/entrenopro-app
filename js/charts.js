@@ -256,28 +256,133 @@
     return svg;
   }
 
+  var trophySvgSeq = 0;
+
+  var TROPHY_TIER_META = {
+    bronce: {
+      rango: 'Bronce',
+      color: '#f59e0b',
+      frase: 'Cada gran físico empezó con un primer entrenamiento cumplido.'
+    },
+    plata: {
+      rango: 'Plata',
+      color: '#cbd5e1',
+      frase: 'Ya no dependes de las ganas de un día: estás forjando un hábito real.'
+    },
+    oro: {
+      rango: 'Oro',
+      color: '#facc15',
+      frase: 'Disciplina de hierro. Tu constancia ya marca la diferencia cada semana.'
+    },
+    diamante: {
+      rango: 'Diamante',
+      color: '#38bdf8',
+      frase: 'Mentalidad de élite CGM: pocos mantienen este nivel de entrega.'
+    },
+    leyenda: {
+      rango: 'Leyenda',
+      color: '#c084fc',
+      frase: 'Referente absoluto en CGM Performance. El hierro ya forma parte de ti.'
+    }
+  };
+
   var HITOS_TROFEOS = [
-    { id: 'tr_1', tier: 'bronce', nombre: 'Primer Paso', requisito: '1 entreno completado', check: function(total, racha) { return total >= 1 || racha >= 1; } },
-    { id: 'tr_5', tier: 'plata', nombre: 'Ritmo Sólido', requisito: '5 entrenos o 2 sem racha', check: function(total, racha) { return total >= 5 || racha >= 2; } },
-    { id: 'tr_15', tier: 'oro', nombre: 'Constancia de Oro', requisito: '15 entrenos o 4 sem racha', check: function(total, racha) { return total >= 15 || racha >= 4; } },
-    { id: 'tr_30', tier: 'diamante', nombre: 'Élite CGM', requisito: '30 entrenos o 8 sem racha', check: function(total, racha) { return total >= 30 || racha >= 8; } },
-    { id: 'tr_50', tier: 'leyenda', nombre: 'Leyenda del Hierro', requisito: '50 entrenos o 12 sem racha', check: function(total, racha) { return total >= 50 || racha >= 12; } }
+    { id: 'tr_1', tier: 'bronce', nombre: 'Primer Paso', requisito: '1 entreno completado', reqSesiones: 1, reqRacha: 1, check: function(total, racha) { return total >= 1 || racha >= 1; } },
+    { id: 'tr_5', tier: 'plata', nombre: 'Ritmo Sólido', requisito: '5 entrenos o 2 sem racha', reqSesiones: 5, reqRacha: 2, check: function(total, racha) { return total >= 5 || racha >= 2; } },
+    { id: 'tr_15', tier: 'oro', nombre: 'Constancia de Oro', requisito: '15 entrenos o 4 sem racha', reqSesiones: 15, reqRacha: 4, check: function(total, racha) { return total >= 15 || racha >= 4; } },
+    { id: 'tr_30', tier: 'diamante', nombre: 'Élite CGM', requisito: '30 entrenos o 8 sem racha', reqSesiones: 30, reqRacha: 8, check: function(total, racha) { return total >= 30 || racha >= 8; } },
+    { id: 'tr_50', tier: 'leyenda', nombre: 'Leyenda del Hierro', requisito: '50 entrenos o 12 sem racha', reqSesiones: 50, reqRacha: 12, check: function(total, racha) { return total >= 50 || racha >= 12; } }
   ];
 
-  function svgTrofeoPorTier(tier) {
+  function svgTrofeoPorTier(tier, extraClass) {
+    var gid = 'trf' + (++trophySvgSeq);
+    var cls = 'trophy-svg' + (extraClass ? (' ' + extraClass) : '');
+
     if (tier === 'leyenda') {
-      return '<svg class="trophy-svg" viewBox="0 0 36 36" fill="none"><path d="M7 11 11 21h14l4-10-6 4-5-8-5 8-6-4Z" fill="#dfb85b" fill-opacity="0.3" stroke="#f6dc92" stroke-width="2" stroke-linejoin="round"/><path d="M11 21v3a7 7 0 0 0 14 0v-3" stroke="#c084fc" stroke-width="2"/><path d="M13 29h10M18 24v5" stroke="#f6dc92" stroke-width="2.2" stroke-linecap="round"/><circle cx="18" cy="6" r="1.8" fill="#c084fc"/></svg>';
+      return '<svg class="' + cls + '" viewBox="0 0 64 64" fill="none">' +
+        '<defs>' +
+        '  <linearGradient id="' + gid + 'g" x1="10" y1="8" x2="54" y2="58" gradientUnits="userSpaceOnUse">' +
+        '    <stop offset="0%" stop-color="#fef08a"/><stop offset="45%" stop-color="#dfb85b"/><stop offset="100%" stop-color="#9a6b16"/>' +
+        '  </linearGradient>' +
+        '  <linearGradient id="' + gid + 'v" x1="20" y1="16" x2="44" y2="46" gradientUnits="userSpaceOnUse">' +
+        '    <stop offset="0%" stop-color="#f3e8ff"/><stop offset="50%" stop-color="#c084fc"/><stop offset="100%" stop-color="#6b21a8"/>' +
+        '  </linearGradient>' +
+        '</defs>' +
+        '<circle cx="32" cy="30" r="24" fill="url(#' + gid + 'v)" fill-opacity="0.18"/>' +
+        '<path d="M12 22c-4 1-6 5-4 9 2 3 6 4 10 3M52 22c4 1 6 5 4 9-2 3-6 4-10 3" stroke="url(#' + gid + 'g)" stroke-width="2.6" stroke-linecap="round"/>' +
+        '<path d="M14 19 20 35h24l6-16-9 6-9-11-9 11-9-6Z" fill="url(#' + gid + 'g)" fill-opacity="0.34" stroke="url(#' + gid + 'g)" stroke-width="2.4" stroke-linejoin="round"/>' +
+        '<path d="M20 35v5a12 12 0 0 0 24 0v-5" fill="url(#' + gid + 'v)" fill-opacity="0.45" stroke="url(#' + gid + 'v)" stroke-width="2.4"/>' +
+        '<polygon points="32,20 35.5,27 32,33 28.5,27" fill="#fef08a" stroke="#fff" stroke-width="1"/>' +
+        '<path d="M32 51v4M22 55h20M25 51h14" stroke="url(#' + gid + 'g)" stroke-width="2.8" stroke-linecap="round"/>' +
+        '<circle cx="32" cy="9" r="2.6" fill="#e9d5ff" stroke="#dfb85b" stroke-width="1.2"/>' +
+        '<path d="M13 13l2 2M51 13l-2 2M32 4v2" stroke="#fef08a" stroke-width="1.8" stroke-linecap="round"/>' +
+        '</svg>';
     }
+
     if (tier === 'diamante') {
-      return '<svg class="trophy-svg" viewBox="0 0 36 36" fill="none"><polygon points="11,7 25,7 30,14 18,29 6,14" fill="#38bdf8" fill-opacity="0.22" stroke="#38bdf8" stroke-width="2" stroke-linejoin="round"/><path d="M6 14h24M11 7l3 7 4 15 4-15 3-7" stroke="#f6dc92" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+      return '<svg class="' + cls + '" viewBox="0 0 64 64" fill="none">' +
+        '<defs>' +
+        '  <linearGradient id="' + gid + 'd" x1="12" y1="10" x2="52" y2="54" gradientUnits="userSpaceOnUse">' +
+        '    <stop offset="0%" stop-color="#e0f2fe"/><stop offset="48%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#0369a1"/>' +
+        '  </linearGradient>' +
+        '  <linearGradient id="' + gid + 'o" x1="16" y1="8" x2="48" y2="56" gradientUnits="userSpaceOnUse">' +
+        '    <stop offset="0%" stop-color="#fef08a"/><stop offset="100%" stop-color="#ca8a04"/>' +
+        '  </linearGradient>' +
+        '</defs>' +
+        '<circle cx="32" cy="31" r="23" fill="#38bdf8" fill-opacity="0.14"/>' +
+        '<polygon points="18,14 46,14 55,26 32,53 9,26" fill="url(#' + gid + 'd)" fill-opacity="0.32" stroke="url(#' + gid + 'd)" stroke-width="2.5" stroke-linejoin="round"/>' +
+        '<polygon points="24,14 40,14 43,26 32,53 21,26" fill="#bae6fd" fill-opacity="0.22"/>' +
+        '<path d="M9 26h46M18 14l3 12 11 27 11-27 3-12" stroke="url(#' + gid + 'o)" stroke-width="2" stroke-linejoin="round"/>' +
+        '<path d="M24 14l8 12 8-12" stroke="#ffffff" stroke-opacity="0.7" stroke-width="1.6" stroke-linejoin="round"/>' +
+        '<path d="M14 9l1.5 3.5L19 14l-3.5 1.5L14 19l-1.5-3.5L9 14l3.5-1.5Z" fill="#fef08a"/>' +
+        '<circle cx="51" cy="11" r="2" fill="#e0f2fe"/>' +
+        '</svg>';
     }
+
     if (tier === 'oro') {
-      return '<svg class="trophy-svg" viewBox="0 0 36 36" fill="none"><path d="M11 7h14v9a7 7 0 0 1-14 0V7Z" fill="#dfb85b" fill-opacity="0.28" stroke="#f6dc92" stroke-width="2.1"/><path d="M11 9H7v3a4 4 0 0 0 4 4M25 9h4v3a4 4 0 0 1-4 4" stroke="#dfb85b" stroke-width="2" stroke-linecap="round"/><path d="M18 23v5M13 28h10" stroke="#f6dc92" stroke-width="2.2" stroke-linecap="round"/></svg>';
+      return '<svg class="' + cls + '" viewBox="0 0 64 64" fill="none">' +
+        '<defs>' +
+        '  <linearGradient id="' + gid + 'g" x1="14" y1="10" x2="50" y2="54" gradientUnits="userSpaceOnUse">' +
+        '    <stop offset="0%" stop-color="#fef9c3"/><stop offset="45%" stop-color="#facc15"/><stop offset="100%" stop-color="#a16207"/>' +
+        '  </linearGradient>' +
+        '</defs>' +
+        '<circle cx="32" cy="30" r="23" fill="#facc15" fill-opacity="0.14"/>' +
+        '<path d="M19 13h26v15a13 13 0 0 1-26 0V13Z" fill="url(#' + gid + 'g)" fill-opacity="0.34" stroke="url(#' + gid + 'g)" stroke-width="2.6" stroke-linejoin="round"/>' +
+        '<path d="M19 17h-7v5a6 6 0 0 0 7 6M45 17h7v5a6 6 0 0 1-7 6" stroke="url(#' + gid + 'g)" stroke-width="2.5" stroke-linecap="round"/>' +
+        '<polygon points="32,19 34.4,24 39.8,24.8 35.9,28.5 36.8,33.9 32,31.3 27.2,33.9 28.1,28.5 24.2,24.8 29.6,24" fill="#fef9c3" stroke="#ca8a04" stroke-width="1.2"/>' +
+        '<path d="M32 41v9M24 50h16M21 54h22" stroke="url(#' + gid + 'g)" stroke-width="2.8" stroke-linecap="round"/>' +
+        '<path d="M14 44c-3-4-4-8-3-12M50 44c3-4 4-8 3-12" stroke="#dfb85b" stroke-width="2" stroke-linecap="round"/>' +
+        '</svg>';
     }
+
     if (tier === 'plata') {
-      return '<svg class="trophy-svg" viewBox="0 0 36 36" fill="none"><path d="M12 8h12v8a6 6 0 0 1-12 0V8Z" fill="#cbd5e1" fill-opacity="0.22" stroke="#e2e8f0" stroke-width="2"/><path d="M12 10H8.5v2.5A3.5 3.5 0 0 0 12 16M24 10h3.5v2.5A3.5 3.5 0 0 1 24 16" stroke="#94a3b8" stroke-width="1.8"/><path d="M18 22v5M14 27h8" stroke="#e2e8f0" stroke-width="2" stroke-linecap="round"/></svg>';
+      return '<svg class="' + cls + '" viewBox="0 0 64 64" fill="none">' +
+        '<defs>' +
+        '  <linearGradient id="' + gid + 's" x1="16" y1="12" x2="48" y2="52" gradientUnits="userSpaceOnUse">' +
+        '    <stop offset="0%" stop-color="#ffffff"/><stop offset="48%" stop-color="#cbd5e1"/><stop offset="100%" stop-color="#475569"/>' +
+        '  </linearGradient>' +
+        '</defs>' +
+        '<circle cx="32" cy="31" r="22" fill="#cbd5e1" fill-opacity="0.14"/>' +
+        '<path d="M21 15h22v14a11 11 0 0 1-22 0V15Z" fill="url(#' + gid + 's)" fill-opacity="0.34" stroke="url(#' + gid + 's)" stroke-width="2.5" stroke-linejoin="round"/>' +
+        '<path d="M21 19h-6v4a5 5 0 0 0 6 5M43 19h6v4a5 5 0 0 1-6 5" stroke="#94a3b8" stroke-width="2.3" stroke-linecap="round"/>' +
+        '<path d="M26 21l4-2M26 25l6-3" stroke="#ffffff" stroke-opacity="0.75" stroke-width="1.8" stroke-linecap="round"/>' +
+        '<path d="M32 40v9M25 49h14M22 53h20" stroke="url(#' + gid + 's)" stroke-width="2.6" stroke-linecap="round"/>' +
+        '<circle cx="32" cy="27" r="3.2" fill="#f8fafc" stroke="#64748b" stroke-width="1.3"/>' +
+        '</svg>';
     }
-    return '<svg class="trophy-svg" viewBox="0 0 36 36" fill="none"><path d="M12 9h12v7a6 6 0 0 1-12 0V9Z" fill="#d97706" fill-opacity="0.22" stroke="#f59e0b" stroke-width="2"/><path d="M18 22v5M14 27h8" stroke="#f59e0b" stroke-width="2" stroke-linecap="round"/></svg>';
+
+    return '<svg class="' + cls + '" viewBox="0 0 64 64" fill="none">' +
+      '<defs>' +
+      '  <linearGradient id="' + gid + 'b" x1="16" y1="12" x2="48" y2="52" gradientUnits="userSpaceOnUse">' +
+      '    <stop offset="0%" stop-color="#fed7aa"/><stop offset="45%" stop-color="#d97706"/><stop offset="100%" stop-color="#78350f"/>' +
+      '  </linearGradient>' +
+      '</defs>' +
+      '<circle cx="32" cy="32" r="21" fill="#d97706" fill-opacity="0.14"/>' +
+      '<path d="M21 16h22v13a11 11 0 0 1-22 0V16Z" fill="url(#' + gid + 'b)" fill-opacity="0.34" stroke="url(#' + gid + 'b)" stroke-width="2.5" stroke-linejoin="round"/>' +
+      '<path d="M21 20h-5v3.5A4.5 4.5 0 0 0 21 28M43 20h5v3.5A4.5 4.5 0 0 1 43 28" stroke="#d97706" stroke-width="2.2" stroke-linecap="round"/>' +
+      '<path d="M32 40v8M25 48h14M23 52h18" stroke="url(#' + gid + 'b)" stroke-width="2.6" stroke-linecap="round"/>' +
+      '<polygon points="32,22 34,26 38,26.6 35,29.5 35.7,33.5 32,31.5 28.3,33.5 29,29.5 26,26.6 30,26" fill="#fed7aa" stroke="#92400e" stroke-width="1"/>' +
+      '</svg>';
   }
 
   function calcularTrofeosCliente(sesiones, awardedTrophies) {
@@ -288,18 +393,34 @@
     }));
 
     var desbloqueados = [];
+    var catalogo = [];
     var proximo = null;
     for (var i = 0; i < HITOS_TROFEOS.length; i++) {
       var h = HITOS_TROFEOS[i];
+      var meta = TROPHY_TIER_META[h.tier] || TROPHY_TIER_META.bronce;
       var ok = h.check(total, racha);
+      var pctSes = Math.min(100, Math.round((total / h.reqSesiones) * 100));
+      var pctRacha = Math.min(100, Math.round((racha / h.reqRacha) * 100));
+      var pct = ok ? 100 : Math.max(pctSes, pctRacha);
+      var progTxt = ok
+        ? '¡Conquistado!'
+        : (total + ' / ' + h.reqSesiones + ' entrenos · Racha ' + racha + ' / ' + h.reqRacha + ' sem');
+
+      var item = {
+        id: h.id,
+        tier: h.tier,
+        rangoLabel: meta.rango,
+        nombre: h.nombre,
+        motivo: h.requisito,
+        frase: meta.frase,
+        origen: 'auto',
+        desbloqueado: ok,
+        progresoPct: pct,
+        progresoTexto: progTxt
+      };
+      catalogo.push(item);
       if (ok) {
-        desbloqueados.push({
-          id: h.id,
-          tier: h.tier,
-          nombre: h.nombre,
-          motivo: h.requisito,
-          origen: 'auto'
-        });
+        desbloqueados.push(item);
       } else if (!proximo) {
         proximo = h;
       }
@@ -310,13 +431,20 @@
       for (var c = 0; c < awardedTrophies.length; c++) {
         var pt = awardedTrophies[c];
         if (!pt || !pt.title) continue;
+        var tTier = String(pt.tier || 'oro');
+        var tMeta = TROPHY_TIER_META[tTier] || TROPHY_TIER_META.oro;
         premiosCoach.push({
           id: String(pt.id || ('coach_' + c)),
-          tier: String(pt.tier || 'oro'),
+          tier: tTier,
+          rangoLabel: tMeta.rango,
           nombre: String(pt.title),
           motivo: String(pt.reason || 'Premio del entrenador'),
+          frase: 'Reconocimiento especial otorgado directamente por tu entrenador Carlos Graña.',
           awardedAt: pt.awardedAt || '',
-          origen: 'coach'
+          origen: 'coach',
+          desbloqueado: true,
+          progresoPct: 100,
+          progresoTexto: 'Entregado por tu entrenador'
         });
       }
     }
@@ -328,6 +456,7 @@
       desbloqueados: desbloqueados,
       premiosCoach: premiosCoach,
       todos: premiosCoach.concat(desbloqueados),
+      catalogo: catalogo,
       mejorTier: mejorAuto ? mejorAuto.tier : (premiosCoach[0] ? premiosCoach[0].tier : 'none'),
       mejorNombre: mejorAuto ? mejorAuto.nombre : (premiosCoach[0] ? premiosCoach[0].nombre : 'Sin trofeo aún'),
       proximo: proximo

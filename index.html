@@ -42,7 +42,7 @@
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 
   <script>try{if(localStorage.getItem('cgm_theme_mode')==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}</script>
-  <link rel="stylesheet" href="styles.css?v=46">
+  <link rel="stylesheet" href="styles.css?v=47">
 </head>
 <body>
 
@@ -943,15 +943,74 @@
     </div>
   </div>
 
+  <!-- Modal Inspector Interactivo 3D de Trofeo -->
+  <div id="trophyInspectModal" class="modal-overlay">
+    <div id="trophyInspectBox" class="modal-content trophy-inspect-box" style="max-width:420px;">
+      <div class="modal-header" style="border-bottom:none; padding-bottom:0;">
+        <span id="tiTierBadge" class="trophy-tier-pill">Rango</span>
+        <button id="closeTrophyInspectBtn" type="button" class="modal-close-btn">✕</button>
+      </div>
+      <div class="modal-body-scroll" style="text-align:center; padding-top:4px;">
+        <button id="tiStageBtn" type="button" class="trophy-stage trophy-stage-inspect" title="Toca el trofeo para hacerlo girar">
+          <span class="trophy-aura-rays" aria-hidden="true"></span>
+          <span class="trophy-aura-ring" aria-hidden="true"></span>
+          <span class="trophy-sparkles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+          <span id="tiSvgMount" class="trophy-hero-mount"></span>
+        </button>
+        <p class="trophy-tap-cue">Toca el trofeo para hacerlo brillar</p>
+        <div id="tiStatusBadge" class="trophy-status-chip">Conquistado</div>
+        <h3 id="tiTitle" class="trophy-modal-title">Trofeo</h3>
+        <p id="tiReason" class="trophy-modal-reason"></p>
+        <div class="trophy-progress-block">
+          <div class="trophy-progress-track"><div id="tiProgressBarFill" class="trophy-progress-fill" style="width:0%;"></div></div>
+          <div id="tiProgressText" class="trophy-progress-label"></div>
+        </div>
+        <p id="tiQuote" class="trophy-modal-quote"></p>
+      </div>
+      <div class="modal-footer" style="flex-direction:column; gap:8px;">
+        <div style="display:flex; gap:8px; width:100%;">
+          <button id="btnTiCelebrate" type="button" class="btn-secondary" style="flex:1;">Repetir celebración</button>
+          <a id="btnTiShareWa" href="#" target="_blank" rel="noopener noreferrer" class="btn-whatsapp" style="flex:1;">Compartir logro</a>
+        </div>
+        <button id="btnCloseTrophyInspectFooter" type="button" class="btn-primary" style="width:100%;">Seguir entrenando</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Celebración Épica al Desbloquear Trofeo -->
+  <div id="trophyCelebrationModal" class="modal-overlay trophy-celebration-overlay">
+    <div id="trophyCelebrationBox" class="modal-content trophy-celebration-box" style="max-width:420px;">
+      <button id="closeTrophyCelebrationBtn" type="button" class="modal-close-btn trophy-cel-close">✕</button>
+      <div id="tcKicker" class="trophy-cel-kicker">¡LOGRO DESBLOQUEADO!</div>
+      <button id="tcStageBtn" type="button" class="trophy-stage trophy-stage-hero" title="Toca para celebrar otra vez">
+        <span class="trophy-aura-rays" aria-hidden="true"></span>
+        <span class="trophy-aura-ring" aria-hidden="true"></span>
+        <span class="trophy-sparkles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+        <span id="tcSvgMount" class="trophy-hero-mount"></span>
+      </button>
+      <span id="tcTierBadge" class="trophy-tier-pill">Oro</span>
+      <h2 id="tcTitle" class="trophy-modal-title" style="font-size:22px; margin-top:8px;">Trofeo</h2>
+      <p id="tcReason" class="trophy-modal-reason"></p>
+      <p id="tcQuote" class="trophy-modal-quote"></p>
+      <div class="modal-footer" style="flex-direction:column; gap:8px; width:100%; border-top:none; padding-top:8px;">
+        <button id="btnCloseTrophyCelebration" type="button" class="btn-primary" style="width:100%;">¡A por el siguiente!</button>
+        <div style="display:flex; gap:8px; width:100%;">
+          <button id="btnTcReplay" type="button" class="btn-secondary" style="flex:1;">Repetir destello</button>
+          <a id="btnTcShareWa" href="#" target="_blank" rel="noopener noreferrer" class="btn-whatsapp" style="flex:1;">Presumir en WhatsApp</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast de Notificaciones -->
   <div id="appToast" class="app-toast"></div>
 
   <!-- Scripts Exclusivos de Cliente (SIN parser PDF, SIN lector Excel, SIN Admin, SIN URLs públicas) -->
-  <script src="js/client-storage.js?v=46"></script>
-  <script src="js/video-utils.js?v=46"></script>
-  <script src="js/client-exercises.js?v=46"></script>
-  <script src="js/charts.js?v=46"></script>
-  <script type="module" src="js/firebase-client.js?v=46"></script>
-  <script src="js/client-app.js?v=46"></script>
+  <script src="js/client-storage.js?v=47"></script>
+  <script src="js/video-utils.js?v=47"></script>
+  <script src="js/client-exercises.js?v=47"></script>
+  <script src="js/charts.js?v=47"></script>
+  <script type="module" src="js/firebase-client.js?v=47"></script>
+  <script src="js/client-app.js?v=47"></script>
 </body>
 </html>
