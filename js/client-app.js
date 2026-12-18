@@ -162,6 +162,7 @@
         var borrador = Storage.obtenerEntrenoEnCurso();
         if (borrador && Array.isArray(borrador.ejercicios)) {
           entrenoActivo = borrador;
+          enriquecerEntrenoActivoConHistorial(entrenoActivo);
         }
       }
 
@@ -258,6 +259,7 @@
     actualizarIconoTema(obtenerTemaActual());
 
     if (entrenoActivo) {
+      enriquecerEntrenoActivoConHistorial(entrenoActivo);
       abrirVistaEntrenoActivo();
     } else {
       if ($('workoutLobbyView')) $('workoutLobbyView').style.display = 'block';
@@ -384,22 +386,86 @@
   // ===========================================================================
   function buscarUltimasMarcasEjercicio(dbId, exId, exNombre) {
     var datos = Storage.obtenerDatos();
-    var hist = datos.historial || [];
+    var hist = Array.isArray(datos.historial) ? datos.historial.slice() : [];
+    if (hist.length === 0) return null;
+
+    hist.sort(function(a, b) {
+      var ta = a && a.fecha ? new Date(a.fecha).getTime() : 0;
+      var tb = b && b.fecha ? new Date(b.fecha).getTime() : 0;
+      return tb - ta;
+    });
+
     var normNom = DB ? DB.normalizar(exNombre) : '';
+    var dbMatch = DB ? DB.buscar(dbId || exId || exNombre) : null;
 
     for (var i = 0; i < hist.length; i++) {
       var exs = hist[i].ejercicios || [];
       for (var e = 0; e < exs.length; e++) {
         var ex = exs[e];
+        if (!ex || !Array.isArray(ex.series) || ex.series.length === 0) continue;
+        var tienePesoValido = ex.series.some(function(sr) {
+          var w = parseFloat(sr && sr.peso);
+          return !isNaN(w) && w > 0;
+        });
+        if (!tienePesoValido) continue;
+
+        var normEx = DB ? DB.normalizar(ex.nombre) : '';
+        var exDb = DB ? DB.buscar(ex.dbId || ex.id || ex.nombre) : null;
         var coincide = (dbId && ex.dbId === dbId) ||
           (exId && ex.id === exId) ||
-          (normNom && DB && DB.normalizar(ex.nombre) === normNom);
-        if (coincide && Array.isArray(ex.series) && ex.series.length > 0) {
+          (dbMatch && exDb && dbMatch.id === exDb.id) ||
+          (normNom && normEx && normEx === normNom) ||
+          (normNom && normEx && normNom.length >= 6 && normEx.length >= 6 && (normEx.indexOf(normNom) !== -1 || normNom.indexOf(normEx) !== -1));
+
+        if (coincide) {
           return ex.series;
         }
       }
     }
     return null;
+  }
+
+  function obtenerSeriePreviaDeIndice(prevSeries, sIdx) {
+    if (!Array.isArray(prevSeries) || prevSeries.length === 0) return null;
+    var cand = prevSeries[sIdx];
+    if (cand && parseFloat(cand.peso) > 0) return cand;
+    for (var k = Math.min(sIdx, prevSeries.length - 1); k >= 0; k--) {
+      if (prevSeries[k] && parseFloat(prevSeries[k].peso) > 0) return prevSeries[k];
+    }
+    for (var j = 0; j < prevSeries.length; j++) {
+      if (prevSeries[j] && parseFloat(prevSeries[j].peso) > 0) return prevSeries[j];
+    }
+    return null;
+  }
+
+  function enriquecerEntrenoActivoConHistorial(sesion) {
+    if (!sesion || !Array.isArray(sesion.ejercicios)) return false;
+    var cambio = false;
+    for (var i = 0; i < sesion.ejercicios.length; i++) {
+      var ex = sesion.ejercicios[i];
+      if (!ex || !Array.isArray(ex.series)) continue;
+      var dbMatch = DB ? DB.buscar(ex.dbId || ex.id || ex.nombre) : null;
+      var dbIdFinal = ex.dbId || (dbMatch ? dbMatch.id : null);
+      if (dbIdFinal && !ex.dbId) { ex.dbId = dbIdFinal; cambio = true; }
+      var prevSeries = buscarUltimasMarcasEjercicio(dbIdFinal, ex.id, ex.nombre);
+      if (!prevSeries) continue;
+
+      for (var sIdx = 0; sIdx < ex.series.length; sIdx++) {
+        var sr = ex.series[sIdx];
+        var prev = obtenerSeriePreviaDeIndice(prevSeries, sIdx);
+        if (!prev || !(parseFloat(prev.peso) > 0)) continue;
+        if (sr.pesoAnterior === null || sr.pesoAnterior === undefined) {
+          sr.pesoAnterior = prev.peso;
+          sr.repeticionesAnteriores = prev.repeticiones || null;
+          cambio = true;
+        }
+        if (!sr.completada && !sr.peso) {
+          sr.peso = String(prev.peso);
+          cambio = true;
+        }
+      }
+    }
+    return cambio;
   }
 
   function prepararEjercicioParaSesion(ejPlantilla, idx) {
@@ -411,19 +477,31 @@
       : [{ tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 10 }, { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 10 }, { tipo: 'normal', insignia: 'SERIE', repeticionesObjetivo: 10 }];
 
     var seriesPreparadas = seriesPlantilla.map(function(s, sIdx) {
-      var prev = (prevSeries && prevSeries[sIdx]) ? prevSeries[sIdx] : null;
+      var prevExacto = (prevSeries && prevSeries[sIdx] && parseFloat(prevSeries[sIdx].peso) > 0) ? prevSeries[sIdx] : null;
+      var prev = prevExacto || obtenerSeriePreviaDeIndice(prevSeries, sIdx);
+      var pesoPrevioVal = (prev && parseFloat(prev.peso) > 0) ? String(prev.peso) : null;
       return {
         numero: sIdx + 1,
         tipo: s.tipo || 'normal',
         insignia: s.insignia || 'SERIE',
         repeticionesObjetivo: s.repeticionesObjetivo || 10,
-        pesoAnterior: (prev && prev.peso) ? prev.peso : null,
+        pesoAnterior: pesoPrevioVal,
         repeticionesAnteriores: (prev && prev.repeticiones) ? prev.repeticiones : null,
-        peso: '',
+        peso: pesoPrevioVal || '',
         repeticiones: '',
         completada: false
       };
     });
+
+    // Si hay series de descarga sin peso previo exacto, calcular -20% desde la serie fuerte anterior
+    for (var dIdx = 0; dIdx < seriesPreparadas.length; dIdx++) {
+      var spDesc = seriesPreparadas[dIdx];
+      var teniaExacto = !!(prevSeries && prevSeries[dIdx] && parseFloat(prevSeries[dIdx].peso) > 0);
+      if (spDesc.tipo === 'descarga' && !teniaExacto) {
+        var sugDesc = calcularPesoDescarga80({ series: seriesPreparadas }, dIdx);
+        if (sugDesc) spDesc.peso = sugDesc;
+      }
+    }
 
     var ajustes = Storage.obtenerDatos().ajustes;
     var cumplidos = 0;
@@ -487,6 +565,12 @@
 
     ejerciciosColapsados = {};
     abrirVistaEntrenoActivo();
+    var conPesosPrevios = entrenoActivo.ejercicios.some(function(ex) {
+      return (ex.series || []).some(function(sr) { return sr.pesoAnterior !== null; });
+    });
+    if (conPesosPrevios) {
+      mostrarToast('Pesos de tu último entreno cargados automáticamente');
+    }
   }
 
   function abrirVistaEntrenoActivo() {
@@ -2483,7 +2567,7 @@
 
     // Service Worker & PWA install banner
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js?v=54').then(function(reg) {
+      navigator.serviceWorker.register('./sw.js?v=55').then(function(reg) {
         reg.addEventListener('updatefound', function() {
           var nuevoSw = reg.installing;
           if (!nuevoSw) return;
