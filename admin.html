@@ -9,7 +9,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=36">
+  <link rel="stylesheet" href="styles.css?v=37">
 </head>
 <body class="admin-body">
 
@@ -149,6 +149,8 @@
             <select id="adminClientsStatusFilter" class="form-select">
               <option value="all">Todos los estados</option>
               <option value="active">Solo activos</option>
+              <option value="ontrack">Al día (≤ 4 días)</option>
+              <option value="attention">Inactivos (+5 días)</option>
               <option value="inactive">De baja</option>
             </select>
           </div>
@@ -379,8 +381,12 @@
           <input type="text" id="editClientNameInput" class="form-input">
         </div>
         <div>
-          <label class="input-label" for="editClientNotesInput">Nota / objetivo</label>
+          <label class="input-label" for="editClientNotesInput">Nota / objetivo visible para el cliente</label>
           <input type="text" id="editClientNotesInput" class="form-input">
+        </div>
+        <div>
+          <label class="input-label" for="editClientPrivateNoteInput">Nota privada del entrenador (solo tú)</label>
+          <textarea id="editClientPrivateNoteInput" class="form-input" rows="2" placeholder="Lesiones, molestias, observaciones internas..."></textarea>
         </div>
         <div>
           <label class="input-label" for="editClientWaInput">WhatsApp del entrenador para este cliente</label>
@@ -586,15 +592,30 @@
     </div>
   </div>
 
-  <!-- Modal Historial de Entrenos de un Cliente -->
+  <!-- Modal Historial y Progreso Real de un Cliente -->
   <div id="clientHistoryModal" class="modal-overlay">
-    <div class="modal-content" style="max-width:520px;">
+    <div class="modal-content modal-lg" style="max-width:600px;">
       <div class="modal-header">
         <div>
-          <span class="badge-gold">Sesiones del Cliente</span>
+          <span class="badge-gold">Seguimiento del Cliente</span>
           <h3 id="clientHistoryNameTitle" style="margin-top:4px;">Cliente</h3>
         </div>
         <button id="closeClientHistoryBtn" type="button" class="modal-close-btn">✕</button>
+      </div>
+      <div id="clientHistoryAnalyticsWrap" style="display:none; margin-bottom:12px;">
+        <div id="adminHistoryKpisRow" class="admin-history-kpis"></div>
+        <div id="adminHistoryChartCard" class="card-block" style="padding:12px; margin:10px 0 0;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+            <strong style="font-size:13px;">Progreso por ejercicio</strong>
+            <select id="adminHistoryExSelect" class="form-select" style="width:auto; min-width:190px; padding:6px 10px; font-size:12px;"></select>
+          </div>
+          <div id="adminHistoryExChart"></div>
+        </div>
+        <div id="adminHistoryWeightCard" class="card-block" style="padding:12px; margin:10px 0 0; display:none;">
+          <strong style="font-size:13px; display:block; margin-bottom:6px;">Peso corporal</strong>
+          <div id="adminHistoryBodyWeightChart"></div>
+        </div>
+        <div id="adminHistoryNotesCard" class="card-block" style="padding:10px 12px; margin:10px 0 0; display:none;"></div>
       </div>
       <div id="clientHistoryBody" class="modal-body-scroll"></div>
       <div class="modal-footer">
@@ -652,11 +673,12 @@
   <script src="lib/pdf.min.js"></script>
   <script src="lib/pdf.worker.min.js"></script>
   <script src="lib/xlsx.mini.min.js"></script>
-  <script src="js/video-utils.js?v=36"></script>
-  <script src="js/ejercicios-db.js?v=36"></script>
-  <script src="js/pdf-parser.js?v=36"></script>
-  <script src="js/excel-catalog-importer.js?v=36"></script>
-  <script type="module" src="js/firebase-admin.js?v=36"></script>
-  <script src="js/admin-app.js?v=36"></script>
+  <script src="js/video-utils.js?v=37"></script>
+  <script src="js/ejercicios-db.js?v=37"></script>
+  <script src="js/charts.js?v=37"></script>
+  <script src="js/pdf-parser.js?v=37"></script>
+  <script src="js/excel-catalog-importer.js?v=37"></script>
+  <script type="module" src="js/firebase-admin.js?v=37"></script>
+  <script src="js/admin-app.js?v=37"></script>
 </body>
 </html>

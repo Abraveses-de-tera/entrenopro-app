@@ -264,6 +264,7 @@ async function finalizarAltaClienteFirestore({ userNorm, authEmail, nuevoUid, di
     authUid: nuevoUid,
     authEmail: authEmail,
     notes: String(notes || '').trim().slice(0, 400),
+    privateNote: '',
     trainerWhatsapp: String(trainerWhatsapp || '').replace(/[^0-9]/g, '').slice(0, 20),
     createdAt: ahora,
     updatedAt: ahora
@@ -302,6 +303,7 @@ async function actualizarDatosCliente(clientId, cambios) {
   const payload = {
     displayName: cambios.displayName !== undefined ? String(cambios.displayName).trim().slice(0, 80) || actual.displayName : actual.displayName,
     notes: cambios.notes !== undefined ? String(cambios.notes).trim().slice(0, 400) : (actual.notes || ''),
+    privateNote: cambios.privateNote !== undefined ? String(cambios.privateNote).trim().slice(0, 600) : (actual.privateNote || ''),
     trainerWhatsapp: cambios.trainerWhatsapp !== undefined ? String(cambios.trainerWhatsapp).replace(/[^0-9]/g, '').slice(0, 20) : (actual.trainerWhatsapp || ''),
     updatedAt: ahora
   };
@@ -493,6 +495,28 @@ async function listarTodosLosLogsRecientes() {
   return lista.slice(0, 100);
 }
 
+async function obtenerMetricasCliente(clientId) {
+  if (!estadoAdmin.esAdminVerificado || !clientId) return { pesosCorporales: [], notasEjercicios: {} };
+  try {
+    const snap = await getDoc(doc(db, 'client_metrics', clientId));
+    return snap.exists() ? snap.data() : { pesosCorporales: [], notasEjercicios: {} };
+  } catch (e) {
+    return { pesosCorporales: [], notasEjercicios: {} };
+  }
+}
+
+async function listarTodasLasMetricasClientes() {
+  if (!estadoAdmin.esAdminVerificado) return {};
+  try {
+    const snap = await getDocs(collection(db, 'client_metrics'));
+    const mapa = {};
+    snap.forEach((d) => { mapa[d.id] = d.data(); });
+    return mapa;
+  } catch (e) {
+    return {};
+  }
+}
+
 async function listarEjerciciosNube() {
   if (!estadoAdmin.esAdminVerificado) return [];
   const snap = await getDocs(collection(db, 'exercises'));
@@ -574,6 +598,8 @@ window.CGM_FIREBASE_ADMIN = {
   actualizarRutinaAsignadaDirecta,
   listarLogsCliente,
   listarTodosLosLogsRecientes,
+  obtenerMetricasCliente,
+  listarTodasLasMetricasClientes,
   listarEjerciciosNube,
   guardarEjercicioNube,
   sincronizarCatalogoEjerciciosExcel

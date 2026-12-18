@@ -119,6 +119,38 @@ function logFirestoreASesionLocal(log) {
   };
 }
 
+function sanitizarMetricasParaFirestore(clientId, pesosCorporales, notasEjercicios) {
+  const pesosLimpios = [];
+  if (Array.isArray(pesosCorporales)) {
+    const recorte = pesosCorporales.slice(-365);
+    for (const item of recorte) {
+      if (!item) continue;
+      const pv = parseFloat(item.peso !== undefined ? item.peso : item.pesoKg);
+      if (isNaN(pv) || !isFinite(pv) || pv <= 0) continue;
+      const pNum = Math.round(pv * 10) / 10;
+      const fStr = String(item.fecha || new Date().toISOString().split('T')[0]).slice(0, 32);
+      pesosLimpios.push({ fecha: fStr, peso: pNum, pesoKg: pNum });
+    }
+  }
+
+  const notasLimpias = {};
+  if (notasEjercicios && typeof notasEjercicios === 'object') {
+    const keys = Object.keys(notasEjercicios).slice(0, 200);
+    for (const k of keys) {
+      const claveLimpia = String(k || '').trim().slice(0, 80);
+      const valLimpio = String(notasEjercicios[k] || '').trim().slice(0, 200);
+      if (claveLimpia && valLimpio) notasLimpias[claveLimpia] = valLimpio;
+    }
+  }
+
+  return {
+    clientId: String(clientId).slice(0, 40),
+    pesosCorporales: pesosLimpios,
+    notasEjercicios: notasLimpias,
+    updatedAt: new Date().toISOString()
+  };
+}
+
 async function cargarDatosDeClienteAutenticado(user) {
   detenerEscucha();
   if (!user) {
@@ -236,6 +268,23 @@ async function cargarDatosDeClienteAutenticado(user) {
         cache.perfil = perfil;
         cache.rutinaActiva = asignacionActiva;
         window.CGM_CLIENT_STORAGE.guardarDatos(cache);
+      }
+    } catch (e) {}
+
+    // Cargar métricas personales (peso corporal y notas de máquinas) desde client_metrics
+    try {
+      const metSnap = await getDoc(doc(db, 'client_metrics', clientId));
+      if (metSnap.exists() && window.CGM_CLIENT_STORAGE) {
+        const met = metSnap.data();
+        const pendiente = window.CGM_CLIENT_STORAGE.obtenerMetricasPendientes();
+        if (!pendiente || pendiente.clientId !== clientId) {
+          const cacheMet = window.CGM_CLIENT_STORAGE.obtenerDatos();
+          if (Array.isArray(met.pesosCorporales)) cacheMet.pesosCorporales = met.pesosCorporales;
+          if (met.notasEjercicios && typeof met.notasEjercicios === 'object') {
+            cacheMet.notasEjercicios = met.notasEjercicios;
+          }
+          window.CGM_CLIENT_STORAGE.guardarDatos(cacheMet);
+        }
       }
     } catch (e) {}
 
@@ -427,16 +476,38 @@ async function eliminarWorkoutLog(logId) {
 async function reintentarPendientes() {
   if (!window.CGM_CLIENT_STORAGE || !auth.currentUser || !estadoCliente.clientId) return;
   const cola = window.CGM_CLIENT_STORAGE.obtenerColaPendiente();
-  if (cola.length === 0) return;
-  const restantes = [];
-  for (const item of cola) {
-    try {
-      await setDoc(doc(db, 'workout_logs', item.id), item);
-    } catch (e) {
-      restantes.push(item);
+  if (cola.length > 0) {
+    const restantes = [];
+    for (const item of cola) {
+      try {
+        await setDoc(doc(db, 'workout_logs', item.id), item);
+      } catch (e) {
+        restantes.push(item);
+      }
     }
+    window.CGM_CLIENT_STORAGE.guardarColaPendiente(restantes);
   }
-  window.CGM_CLIENT_STORAGE.guardarColaPendiente(restantes);
+  const metPend = window.CGM_CLIENT_STORAGE.obtenerMetricasPendientes();
+  if (metPend && metPend.clientId === estadoCliente.clientId) {
+    try {
+      await setDoc(doc(db, 'client_metrics', estadoCliente.clientId), metPend);
+      window.CGM_CLIENT_STORAGE.guardarMetricasPendientes(null);
+    } catch (e) {}
+  }
+}
+
+async function guardarMetricasCliente(pesosCorporales, notasEjercicios) {
+  const clientId = estadoCliente.clientId;
+  if (!clientId || !auth.currentUser) return false;
+  const payload = sanitizarMetricasParaFirestore(clientId, pesosCorporales, notasEjercicios);
+  try {
+    await setDoc(doc(db, 'client_metrics', clientId), payload);
+    if (window.CGM_CLIENT_STORAGE) window.CGM_CLIENT_STORAGE.guardarMetricasPendientes(null);
+    return true;
+  } catch (err) {
+    if (window.CGM_CLIENT_STORAGE) window.CGM_CLIENT_STORAGE.guardarMetricasPendientes(payload);
+    return false;
+  }
 }
 
 window.CGM_FIREBASE_CLIENT = {
@@ -449,6 +520,7 @@ window.CGM_FIREBASE_CLIENT = {
   guardarWorkoutLog,
   actualizarEsfuerzoLog,
   eliminarWorkoutLog,
+  guardarMetricasCliente,
   reintentarPendientes
 };
 

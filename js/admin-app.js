@@ -92,6 +92,8 @@
   var rutinasMaestrasCache = [];
   var logsRecientesCache = [];
   var ejerciciosNubeCache = [];
+  var metricasClientesCache = {};
+  var historialClienteActualCharts = [];
 
   var clienteEditandoId = null;
   var clienteResetPassId = null;
@@ -296,7 +298,8 @@
         c.listarAsignacionesClientes(),
         c.listarRutinasMaestras(),
         c.listarTodosLosLogsRecientes(),
-        c.listarEjerciciosNube()
+        c.listarEjerciciosNube(),
+        c.listarTodasLasMetricasClientes ? c.listarTodasLasMetricasClientes() : Promise.resolve({})
       ]);
 
       clientesCache = res[0] || [];
@@ -304,6 +307,7 @@
       rutinasMaestrasCache = res[2] || [];
       logsRecientesCache = res[3] || [];
       ejerciciosNubeCache = res[4] || [];
+      metricasClientesCache = res[5] || {};
       global.CGM_CUSTOM_EXERCISES = ejerciciosNubeCache;
 
       renderizarDashboardClientes();
@@ -343,6 +347,25 @@
     }
   }
 
+  function calcularAdherenciaCliente(cl, stats) {
+    var estaActivo = cl.active !== false;
+    if (!estaActivo) {
+      return { clase: 'adh-none', texto: 'De baja', diasSin: 999, esAlerta: false, enRacha: false };
+    }
+    if (!stats.ultimo || !stats.ultimo.date) {
+      return { clase: 'adh-none', texto: 'Sin iniciar', diasSin: 999, esAlerta: true, enRacha: false };
+    }
+    var ms = new Date(stats.ultimo.date).getTime();
+    var diasSin = isNaN(ms) ? 999 : Math.max(0, Math.floor((Date.now() - ms) / 86400000));
+    if (diasSin <= 3) {
+      return { clase: 'adh-ok', texto: diasSin === 0 ? 'Hoy' : ('Hace ' + diasSin + 'd · Al día'), diasSin: diasSin, esAlerta: false, enRacha: true };
+    }
+    if (diasSin <= 5) {
+      return { clase: 'adh-warn', texto: 'Hace ' + diasSin + 'd · Vigilar', diasSin: diasSin, esAlerta: diasSin >= 5, enRacha: diasSin <= 4 };
+    }
+    return { clase: 'adh-alert', texto: 'Inactivo ' + diasSin + 'd', diasSin: diasSin, esAlerta: true, enRacha: false };
+  }
+
   function renderizarDashboardClientes() {
     var activos = clientesCache.filter(function(c) { return c.active !== false; }).length;
     var conRutina = clientesCache.filter(function(c) { return !!obtenerAsignacionActivaCliente(c.id); }).length;
@@ -360,11 +383,15 @@
 
     var filtrados = clientesCache.filter(function(cl) {
       var estaActivo = cl.active !== false;
+      var statsCl = obtenerStatsLogsCliente(cl.id);
+      var adh = calcularAdherenciaCliente(cl, statsCl);
       if (filtroEstado === 'active' && !estaActivo) return false;
       if (filtroEstado === 'inactive' && estaActivo) return false;
+      if (filtroEstado === 'attention' && (!estaActivo || !adh.esAlerta)) return false;
+      if (filtroEstado === 'ontrack' && (!estaActivo || !adh.enRacha)) return false;
       if (!q) return true;
       var asig = obtenerAsignacionActivaCliente(cl.id);
-      var blob = DB.normalizar((cl.displayName || '') + ' ' + (cl.username || '') + ' ' + (asig ? asig.titulo : '') + ' ' + (cl.notes || ''));
+      var blob = DB.normalizar((cl.displayName || '') + ' ' + (cl.username || '') + ' ' + (asig ? asig.titulo : '') + ' ' + (cl.notes || '') + ' ' + (cl.privateNote || ''));
       return blob.indexOf(q) !== -1;
     });
 
@@ -378,6 +405,11 @@
       var cl = filtrados[i];
       var asig = obtenerAsignacionActivaCliente(cl.id);
       var stats = obtenerStatsLogsCliente(cl.id);
+      var adh = calcularAdherenciaCliente(cl, stats);
+      var metCl = metricasClientesCache[cl.id] || {};
+      var pesosCl = Array.isArray(metCl.pesosCorporales) ? metCl.pesosCorporales : [];
+      var ultPesoObj = pesosCl.length > 0 ? pesosCl[pesosCl.length - 1] : null;
+      var ultPesoTxt = ultPesoObj && (ultPesoObj.peso || ultPesoObj.pesoKg) ? ((ultPesoObj.peso || ultPesoObj.pesoKg) + ' kg') : '';
       var estaActivo = cl.active !== false;
       var numDias = asig && Array.isArray(asig.dias) ? asig.dias.length : 0;
 
@@ -390,7 +422,10 @@
       html += '        <div class="admin-client-username">Usuario: <strong>' + escaparHTML(cl.username || cl.id) + '</strong></div>';
       html += '      </div>';
       html += '    </div>';
-      html += '    <span class="status-pill ' + (estaActivo ? 'status-active' : 'status-inactive') + '">' + (estaActivo ? 'Activo' : 'De baja') + '</span>';
+      html += '    <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap; justify-content:flex-end;">';
+      html += '      <span class="adherence-pill ' + adh.clase + '">' + escaparHTML(adh.texto) + '</span>';
+      html += '      <span class="status-pill ' + (estaActivo ? 'status-active' : 'status-inactive') + '">' + (estaActivo ? 'Activo' : 'De baja') + '</span>';
+      html += '    </div>';
       html += '  </div>';
 
       html += '  <div class="admin-client-meta">';
@@ -404,8 +439,14 @@
       } else {
         html += '    <div class="meta-line"><span>Último entreno:</span> <span>Aún no ha registrado sesiones</span></div>';
       }
+      if (ultPesoTxt) {
+        html += '    <div class="meta-line"><span>Peso corporal:</span> <strong style="color:#38bdf8;">' + escaparHTML(ultPesoTxt) + '</strong></div>';
+      }
       if (cl.notes) {
-        html += '    <div class="meta-line"><span>Nota:</span> <span>' + escaparHTML(cl.notes) + '</span></div>';
+        html += '    <div class="meta-line"><span>Nota al cliente:</span> <span>' + escaparHTML(cl.notes) + '</span></div>';
+      }
+      if (cl.privateNote) {
+        html += '    <div class="meta-line admin-client-private-note"><span>Nota privada (solo tú):</span> <span>' + escaparHTML(cl.privateNote) + '</span></div>';
       }
       html += '  </div>';
 
@@ -488,6 +529,7 @@
         if ($('editClientUsernameReadonly')) $('editClientUsernameReadonly').value = cl.username || cl.id;
         if ($('editClientNameInput')) $('editClientNameInput').value = cl.displayName || '';
         if ($('editClientNotesInput')) $('editClientNotesInput').value = cl.notes || '';
+        if ($('editClientPrivateNoteInput')) $('editClientPrivateNoteInput').value = cl.privateNote || '';
         if ($('editClientWaInput')) $('editClientWaInput').value = cl.trainerWhatsapp || obtenerWaAdmin();
         if ($('editClientModal')) $('editClientModal').classList.add('open');
       });
@@ -1276,11 +1318,94 @@
     var cl = clientesCache.filter(function(c) { return c.id === clientId; })[0];
     if ($('clientHistoryNameTitle')) $('clientHistoryNameTitle').textContent = cl ? (cl.displayName || cl.username) : clientId;
     var body = $('clientHistoryBody');
-    if (body) body.innerHTML = '<p class="helper-text">Cargando sesiones...</p>';
+    var analyticsWrap = $('clientHistoryAnalyticsWrap');
+    if (analyticsWrap) analyticsWrap.style.display = 'none';
+    if (body) body.innerHTML = '<p class="helper-text">Cargando sesiones y métricas...</p>';
     if ($('clientHistoryModal')) $('clientHistoryModal').classList.add('open');
 
     try {
-      var sesiones = await AdminCloud().listarLogsCliente(clientId);
+      var resHist = await Promise.all([
+        AdminCloud().listarLogsCliente(clientId),
+        AdminCloud().obtenerMetricasCliente ? AdminCloud().obtenerMetricasCliente(clientId) : Promise.resolve(metricasClientesCache[clientId] || {})
+      ]);
+      var sesiones = resHist[0] || [];
+      var metricas = resHist[1] || {};
+      metricasClientesCache[clientId] = metricas;
+
+      var pesos = Array.isArray(metricas.pesosCorporales) ? metricas.pesosCorporales : [];
+      var notasObj = (metricas.notasEjercicios && typeof metricas.notasEjercicios === 'object') ? metricas.notasEjercicios : {};
+
+      historialClienteActualCharts = sesiones.map(function(s) {
+        return {
+          fecha: s.date,
+          volumenKg: s.volumeKg || 0,
+          ejercicios: s.exercises || []
+        };
+      });
+
+      var Charts = global.ENTRENO_CHARTS;
+      if (analyticsWrap && (sesiones.length > 0 || pesos.length > 0 || Object.keys(notasObj).length > 0)) {
+        analyticsWrap.style.display = 'block';
+        var hace7 = Date.now() - (7 * 24 * 60 * 60 * 1000);
+        var vol7 = 0;
+        for (var v = 0; v < sesiones.length; v++) {
+          if (new Date(sesiones[v].date).getTime() >= hace7) vol7 += (sesiones[v].volumeKg || 0);
+        }
+        var racha = Charts && Charts.calcularRachaSemanas ? Charts.calcularRachaSemanas(historialClienteActualCharts) : 0;
+        var ultPeso = pesos.length > 0 ? pesos[pesos.length - 1] : null;
+        var pesoTxt = ultPeso && (ultPeso.peso || ultPeso.pesoKg) ? ((ultPeso.peso || ultPeso.pesoKg) + ' kg') : '--';
+
+        if ($('adminHistoryKpisRow')) {
+          $('adminHistoryKpisRow').innerHTML =
+            '<div class="cloud-stat-chip"><strong>' + sesiones.length + '</strong><small>Sesiones</small></div>' +
+            '<div class="cloud-stat-chip"><strong>' + racha + ' sem</strong><small>Racha</small></div>' +
+            '<div class="cloud-stat-chip"><strong>' + (vol7 >= 1000 ? (Math.round(vol7 / 100) / 10) + ' t' : vol7 + ' kg') + '</strong><small>Vol. 7 días</small></div>' +
+            '<div class="cloud-stat-chip"><strong>' + escaparHTML(pesoTxt) + '</strong><small>Peso actual</small></div>';
+        }
+
+        var selEx = $('adminHistoryExSelect');
+        var chartCard = $('adminHistoryChartCard');
+        var usados = {};
+        for (var h = 0; h < historialClienteActualCharts.length; h++) {
+          var exLista = historialClienteActualCharts[h].ejercicios || [];
+          for (var eIdx = 0; eIdx < exLista.length; eIdx++) {
+            var kEx = exLista[eIdx].dbId || exLista[eIdx].nombre;
+            if (kEx && !usados[kEx]) usados[kEx] = exLista[eIdx].nombre || kEx;
+          }
+        }
+        var exKeys = Object.keys(usados);
+        if (chartCard && selEx && exKeys.length > 0 && Charts) {
+          chartCard.style.display = 'block';
+          selEx.innerHTML = exKeys.map(function(k) {
+            return '<option value="' + escaparHTML(k) + '">' + escaparHTML(usados[k]) + '</option>';
+          }).join('');
+          Charts.renderizarGraficaProgresionEjercicio('adminHistoryExChart', exKeys[0], historialClienteActualCharts, 0);
+        } else if (chartCard) {
+          chartCard.style.display = 'none';
+        }
+
+        var wCard = $('adminHistoryWeightCard');
+        if (wCard && Charts && pesos.length > 0) {
+          wCard.style.display = 'block';
+          Charts.renderizarGraficaPesoCorporal('adminHistoryBodyWeightChart', pesos);
+        } else if (wCard) {
+          wCard.style.display = 'none';
+        }
+
+        var nCard = $('adminHistoryNotesCard');
+        var notaKeys = Object.keys(notasObj).filter(function(k) { return String(notasObj[k] || '').trim(); });
+        if (nCard && notaKeys.length > 0) {
+          nCard.style.display = 'block';
+          nCard.innerHTML = '<strong style="font-size:12px; display:block; margin-bottom:6px; color:var(--accent-light);">Notas de máquina del cliente</strong>' +
+            notaKeys.map(function(k) {
+              var ejInfo = DB ? DB.buscar(k) : null;
+              return '<div style="font-size:11px; color:var(--text-muted); margin-bottom:2px;">• <strong>' + escaparHTML(ejInfo ? ejInfo.nombre : k) + ':</strong> ' + escaparHTML(notasObj[k]) + '</div>';
+            }).join('');
+        } else if (nCard) {
+          nCard.style.display = 'none';
+        }
+      }
+
       if (!sesiones || sesiones.length === 0) {
         historialClienteWaTexto = '';
         body.innerHTML = '<p class="helper-text" style="text-align:center; padding:18px;">Este cliente todavía no ha registrado entrenamientos.</p>';
@@ -1542,6 +1667,7 @@
         await AdminCloud().actualizarDatosCliente(clienteEditandoId, {
           displayName: $('editClientNameInput').value,
           notes: $('editClientNotesInput').value,
+          privateNote: $('editClientPrivateNoteInput') ? $('editClientPrivateNoteInput').value : '',
           trainerWhatsapp: $('editClientWaInput').value
         });
         $('editClientModal').classList.remove('open');
@@ -1549,6 +1675,12 @@
         await cargarTodosLosDatosAdmin();
       } catch (err) {
         global.alert('Error: ' + traducirErrorFirebase(err));
+      }
+    });
+
+    escuchar($('adminHistoryExSelect'), 'change', function() {
+      if (global.ENTRENO_CHARTS && $('adminHistoryExSelect')) {
+        global.ENTRENO_CHARTS.renderizarGraficaProgresionEjercicio('adminHistoryExChart', $('adminHistoryExSelect').value, historialClienteActualCharts, 0);
       }
     });
 

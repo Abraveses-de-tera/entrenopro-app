@@ -38,6 +38,7 @@ rules_version = '2';
 //   - authUid: string (required, 1..128 chars)
 //   - authEmail: string (required, 5..120 chars, valid email)
 //   - notes: string | null (optional, <= 400 chars)
+//   - privateNote: string | null (optional, <= 600 chars)
 //   - trainerWhatsapp: string | null (optional, <= 24 chars)
 //   - createdAt: string | timestamp (required, immutable on update)
 //   - updatedAt: string | timestamp (required)
@@ -101,6 +102,14 @@ rules_version = '2';
 //   - prs: list | null (optional, <= 50 items)
 //   - exercises: list (required, <= 40 map items)
 //   - createdAt: string | timestamp (required, immutable on update)
+//   - updatedAt: string | timestamp (required)
+//
+// Collection: client_metrics
+// Document ID: {clientId} (normalized username, 3..40 chars)
+// Fields (Client bodyweight history & personal machine notes synced across devices):
+//   - clientId: string (required, 3..40 chars, == clientId, immutable on update)
+//   - pesosCorporales: list (required, <= 365 map items, each entry <= 4 keys)
+//   - notasEjercicios: map (required, <= 200 keys)
 //   - updatedAt: string | timestamp (required)
 //
 // ===============================================================
@@ -235,7 +244,7 @@ service cloud.firestore {
     function isValidProfile(data, clientId) {
       return data.keys().hasOnly([
           'id', 'username', 'displayName', 'role', 'active',
-          'authUid', 'authEmail', 'notes', 'trainerWhatsapp',
+          'authUid', 'authEmail', 'notes', 'privateNote', 'trainerWhatsapp',
           'createdAt', 'updatedAt'
         ]) &&
         data.keys().hasAll([
@@ -256,6 +265,7 @@ service cloud.firestore {
         data.authEmail.size() <= 120 &&
         isValidEmail(data.authEmail) &&
         isValidOptionalNullableString(data, 'notes', 400) &&
+        isValidOptionalNullableString(data, 'privateNote', 600) &&
         isValidOptionalNullableString(data, 'trainerWhatsapp', 24) &&
         isValidDateOrTimestamp(data.createdAt) &&
         isValidDateOrTimestamp(data.updatedAt);
@@ -383,6 +393,19 @@ service cloud.firestore {
         isValidDateOrTimestamp(data.updatedAt);
     }
 
+    function isValidClientMetrics(data, clientId) {
+      return data.keys().hasOnly(['clientId', 'pesosCorporales', 'notasEjercicios', 'updatedAt']) &&
+        data.keys().hasAll(['clientId', 'pesosCorporales', 'notasEjercicios', 'updatedAt']) &&
+        isValidClientId(data.clientId) &&
+        data.clientId == clientId &&
+        data.pesosCorporales is list &&
+        data.pesosCorporales.size() <= 365 &&
+        (data.pesosCorporales.size() == 0 || (data.pesosCorporales[0] is map && data.pesosCorporales[0].keys().size() <= 4)) &&
+        data.notasEjercicios is map &&
+        data.notasEjercicios.keys().size() <= 200 &&
+        isValidDateOrTimestamp(data.updatedAt);
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -497,7 +520,21 @@ service cloud.firestore {
       allow delete: if isAdmin() || isActiveClientOf(resource.data.clientId);
     }
 
-    // 9. Default deny for all other paths
+    // 9. Client metrics (bodyweight history & machine notes synced across devices)
+    match /client_metrics/{clientId} {
+      allow get: if isAdmin() || isActiveClientOf(clientId);
+      allow list: if isAdmin();
+      allow create: if (isAdmin() || isActiveClientOf(clientId)) &&
+        isValidClientId(clientId) &&
+        isValidClientMetrics(request.resource.data, clientId);
+      allow update: if (isAdmin() || isActiveClientOf(clientId)) &&
+        isValidClientId(clientId) &&
+        isValidClientMetrics(request.resource.data, clientId) &&
+        request.resource.data.clientId == resource.data.clientId;
+      allow delete: if isAdmin();
+    }
+
+    // 10. Default deny for all other paths
     match /{document=**} {
       allow read, write: if false;
     }

@@ -11,6 +11,7 @@
   var PREFIJO_CACHE_CLIENTE = 'cgm_client_cache_v2_';
   var CLAVE_SESION_BORRADOR = 'cgm_client_draft_workout_v2';
   var CLAVE_COLA_PENDIENTE = 'cgm_client_pending_logs_v2';
+  var CLAVE_METRICAS_PENDIENTES = 'cgm_client_pending_metrics_v2';
 
   var clientIdActivo = 'invitado';
 
@@ -49,7 +50,7 @@
       historial: [],
       records: {},
       notasEjercicios: {},
-      pesoCorporal: [],
+      pesosCorporales: [],
       ejerciciosNube: [],
       ajustes: Object.assign({}, AJUSTES_DEFECTO)
     };
@@ -73,7 +74,9 @@
     if (!Array.isArray(datos.historial)) datos.historial = [];
     if (!datos.records) datos.records = {};
     if (!datos.notasEjercicios) datos.notasEjercicios = {};
-    if (!Array.isArray(datos.pesoCorporal)) datos.pesoCorporal = [];
+    if (!Array.isArray(datos.pesosCorporales)) {
+      datos.pesosCorporales = Array.isArray(datos.pesoCorporal) ? datos.pesoCorporal : [];
+    }
     if (!Array.isArray(datos.ejerciciosNube)) datos.ejerciciosNube = [];
     datos.ajustes = Object.assign({}, AJUSTES_DEFECTO, datos.ajustes || {});
     return datos;
@@ -128,12 +131,25 @@
     return guardarJSON(CLAVE_COLA_PENDIENTE, Array.isArray(cola) ? cola : []);
   }
 
+  function obtenerMetricasPendientes() {
+    return leerJSON(CLAVE_METRICAS_PENDIENTES, null);
+  }
+
+  function guardarMetricasPendientes(metricas) {
+    if (!metricas) {
+      try { localStorage.removeItem(CLAVE_METRICAS_PENDIENTES); } catch (e) {}
+      return true;
+    }
+    return guardarJSON(CLAVE_METRICAS_PENDIENTES, metricas);
+  }
+
   function limpiarCacheCliente(clientId) {
     var idLimpiar = String(clientId || clientIdActivo || '').trim();
     try {
       if (idLimpiar) localStorage.removeItem(PREFIJO_CACHE_CLIENTE + idLimpiar);
       localStorage.removeItem(CLAVE_SESION_BORRADOR);
       localStorage.removeItem(CLAVE_COLA_PENDIENTE);
+      localStorage.removeItem(CLAVE_METRICAS_PENDIENTES);
       localStorage.removeItem('cgm_last_client_id');
     } catch (e) {}
     clientIdActivo = 'invitado';
@@ -156,6 +172,8 @@
     limpiarEntrenoEnCurso: limpiarEntrenoEnCurso,
     obtenerColaPendiente: obtenerColaPendiente,
     guardarColaPendiente: guardarColaPendiente,
+    obtenerMetricasPendientes: obtenerMetricasPendientes,
+    guardarMetricasPendientes: guardarMetricasPendientes,
     limpiarCacheCliente: limpiarCacheCliente,
     generarId: generarId
   };

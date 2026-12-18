@@ -640,6 +640,9 @@
         if (!d.notasEjercicios) d.notasEjercicios = {};
         d.notasEjercicios[ex.dbId || ex.id] = inp.value;
         Storage.guardarDatos(d);
+        if (ClientCloud() && ClientCloud().guardarMetricasCliente) {
+          ClientCloud().guardarMetricasCliente(d.pesosCorporales || [], d.notasEjercicios).catch(function() {});
+        }
       });
     });
 
@@ -1904,6 +1907,9 @@
       });
       d.pesosCorporales.push({ fecha: new Date().toISOString().split('T')[0], peso: vLimpio, pesoKg: vLimpio });
       Storage.guardarDatos(d);
+      if (ClientCloud() && ClientCloud().guardarMetricasCliente) {
+        ClientCloud().guardarMetricasCliente(d.pesosCorporales, d.notasEjercicios || {}).catch(function() {});
+      }
       $('bodyWeightInput').value = '';
       renderizarPestanaProgreso();
       mostrarToast('Peso apuntado: ' + vLimpio + ' kg');
