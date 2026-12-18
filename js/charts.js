@@ -262,39 +262,103 @@
     bronce: {
       rango: 'Bronce',
       color: '#f59e0b',
-      frase: 'Cada gran físico empezó con un primer entrenamiento cumplido.'
+      frase: 'El primer golpe sobre el hierro frío. Aquí empieza tu forja.'
     },
     plata: {
       rango: 'Plata',
       color: '#cbd5e1',
-      frase: 'Ya no dependes de las ganas de un día: estás forjando un hábito real.'
+      frase: 'Ya navegas con tormenta: las excusas se quedan en tierra.'
     },
     oro: {
       rango: 'Oro',
       color: '#facc15',
-      frase: 'Disciplina de hierro. Tu constancia ya marca la diferencia cada semana.'
+      frase: 'Mentalidad Spartana: sin retirada y sin regalar ni un gramo.'
     },
     diamante: {
       rango: 'Diamante',
       color: '#38bdf8',
-      frase: 'Mentalidad de élite CGM: pocos mantienen este nivel de entrega.'
+      frase: 'Territorio conquistado. Cargas y disciplina fuera del alcance del resto.'
     },
     leyenda: {
       rango: 'Leyenda',
       color: '#c084fc',
-      frase: 'Referente absoluto en CGM Performance. El hierro ya forma parte de ti.'
+      frase: 'Fuerza descomunal y respeto ganado a base de hierro puro en CGM.'
     }
   };
 
   var HITOS_TROFEOS = [
-    { id: 'tr_1', tier: 'bronce', nombre: 'Primer Paso', requisito: '1 entreno o 1 día entrenado', reqSesiones: 1, reqDias: 1, reqRacha: 1 },
-    { id: 'tr_5', tier: 'plata', nombre: 'Ritmo Sólido', requisito: '5 entrenos, 5 días o 2 sem racha', reqSesiones: 5, reqDias: 5, reqRacha: 2 },
-    { id: 'tr_10', tier: 'plata', nombre: 'Imparable ×10', requisito: '10 entrenos, 10 días o 3 sem racha', reqSesiones: 10, reqDias: 10, reqRacha: 3 },
-    { id: 'tr_15', tier: 'oro', nombre: 'Constancia de Oro', requisito: '15 entrenos, 15 días o 4 sem racha', reqSesiones: 15, reqDias: 15, reqRacha: 4 },
-    { id: 'tr_30', tier: 'diamante', nombre: 'Élite CGM', requisito: '30 entrenos, 30 días o 8 sem racha', reqSesiones: 30, reqDias: 30, reqRacha: 8 },
-    { id: 'tr_50', tier: 'leyenda', nombre: 'Leyenda del Hierro', requisito: '50 entrenos, 50 días o 12 sem racha', reqSesiones: 50, reqDias: 50, reqRacha: 12 },
-    { id: 'tr_75', tier: 'diamante', nombre: 'Titán Constante', requisito: '75 entrenos, 75 días o 16 sem racha', reqSesiones: 75, reqDias: 75, reqRacha: 16 },
-    { id: 'tr_100', tier: 'leyenda', nombre: 'Club de los 100', requisito: '100 entrenos o 100 días entrenados', reqSesiones: 100, reqDias: 100, reqRacha: 24 }
+    {
+      id: 'tr_1',
+      tier: 'bronce',
+      icon: 'forja_bronce',
+      nombre: 'Sangre y Bronce',
+      requisito: '1 entreno o 1 día entrenado',
+      frase: 'El primer golpe sobre el hierro frío. Aquí empieza tu forja.',
+      reqSesiones: 1, reqDias: 1, reqRacha: 1
+    },
+    {
+      id: 'tr_5',
+      tier: 'plata',
+      icon: 'marinero',
+      nombre: 'Lobo de Mar',
+      requisito: '5 entrenos, 5 días o 2 sem racha',
+      frase: 'El mar en calma nunca forjó a un marinero duro. Tú ya navegas en tormenta.',
+      reqSesiones: 5, reqDias: 5, reqRacha: 2
+    },
+    {
+      id: 'tr_10',
+      tier: 'plata',
+      icon: 'gladiador',
+      nombre: 'Gladiador de Arena',
+      requisito: '10 entrenos, 10 días o 3 sem racha',
+      frase: 'Diez asaltos en la arena. Cuando otros aflojan, tú pides más discos.',
+      reqSesiones: 10, reqDias: 10, reqRacha: 3
+    },
+    {
+      id: 'tr_15',
+      tier: 'oro',
+      icon: 'spartano',
+      nombre: 'Spartano 300',
+      requisito: '15 entrenos, 15 días o 4 sem racha',
+      frase: 'Sin retirada, sin rendición. Cada serie se pelea hasta el último gramo.',
+      reqSesiones: 15, reqDias: 15, reqRacha: 4
+    },
+    {
+      id: 'tr_30',
+      tier: 'diamante',
+      icon: 'conquistador',
+      nombre: 'Conquistador',
+      requisito: '30 entrenos, 30 días o 8 sem racha',
+      frase: 'No vienes a probar máquinas: vienes a conquistar territorio.',
+      reqSesiones: 30, reqDias: 30, reqRacha: 8
+    },
+    {
+      id: 'tr_50',
+      tier: 'leyenda',
+      icon: 'coloso',
+      nombre: 'Coloso Gamma · Modo Bestia',
+      requisito: '50 entrenos, 50 días o 12 sem racha',
+      frase: 'Fuerza bruta desatada. El hierro cruje cada vez que agarras la barra.',
+      reqSesiones: 50, reqDias: 50, reqRacha: 12
+    },
+    {
+      id: 'tr_75',
+      tier: 'diamante',
+      icon: 'acero',
+      nombre: 'Hombre de Acero CGM',
+      requisito: '75 entrenos, 75 días o 16 sem racha',
+      frase: 'Inquebrantable. Cargas que doblarían a cualquiera para ti ya son rutina.',
+      reqSesiones: 75, reqDias: 75, reqRacha: 16
+    },
+    {
+      id: 'tr_100',
+      tier: 'leyenda',
+      icon: 'guerra',
+      nombre: 'Dios de la Guerra CGM',
+      requisito: '100 entrenos o 100 días entrenados',
+      frase: 'Cien batallas vencidas. Ya eres leyenda viva de CGM Performance.',
+      reqSesiones: 100, reqDias: 100, reqRacha: 24
+    }
   ];
 
   function contarDiasUnicosEntrenados(lista) {
@@ -314,94 +378,185 @@
     return totalDias;
   }
 
-  function svgTrofeoPorTier(tier, extraClass) {
+  function inferirIconoTrofeo(trf, tier) {
+    if (trf && typeof trf === 'object' && trf.icon) return String(trf.icon);
+    var idTxt = (trf && typeof trf === 'object' && trf.id) ? String(trf.id) : '';
+    for (var i = 0; i < HITOS_TROFEOS.length; i++) {
+      if (HITOS_TROFEOS[i].id === idTxt && HITOS_TROFEOS[i].icon) return HITOS_TROFEOS[i].icon;
+    }
+    var tit = (trf && typeof trf === 'object') ? String(trf.nombre || trf.title || '').toLowerCase() : '';
+    if (tit.indexOf('spart') !== -1 || tit.indexOf('técnica') !== -1 || tit.indexOf('tecnica') !== -1) return 'spartano';
+    if (tit.indexOf('conquist') !== -1) return 'conquistador';
+    if (tit.indexOf('marin') !== -1 || tit.indexOf('lobo') !== -1 || tit.indexOf('corsar') !== -1) return 'marinero';
+    if (tit.indexOf('bestia') !== -1 || tit.indexOf('gamma') !== -1 || tit.indexOf('colos') !== -1 || tit.indexOf('hulk') !== -1) return 'coloso';
+    if (tit.indexOf('acero') !== -1 || tit.indexOf('superman') !== -1 || tit.indexOf('compromiso') !== -1) return 'acero';
+    if (tit.indexOf('gladi') !== -1 || tit.indexOf('superac') !== -1) return 'gladiador';
+    if (tit.indexOf('guerra') !== -1 || tit.indexOf('atleta') !== -1) return 'guerra';
+    if (tit.indexOf('bronce') !== -1 || tit.indexOf('sangre') !== -1 || tit.indexOf('forja') !== -1) return 'forja_bronce';
+    var t = (trf && typeof trf === 'object') ? trf.tier : (tier || trf);
+    if (t === 'bronce') return 'forja_bronce';
+    if (t === 'plata') return 'marinero';
+    if (t === 'oro') return 'spartano';
+    if (t === 'diamante') return 'conquistador';
+    if (t === 'leyenda') return 'guerra';
+    return 'spartano';
+  }
+
+  function svgTrofeoPorTier(tierOrObj, extraClass, iconOpt) {
     var gid = 'trf' + (++trophySvgSeq);
     var cls = 'trophy-svg' + (extraClass ? (' ' + extraClass) : '');
+    var tier = (tierOrObj && typeof tierOrObj === 'object') ? (tierOrObj.tier || 'oro') : (tierOrObj || 'oro');
+    var icono = iconOpt || inferirIconoTrofeo(tierOrObj, tier);
 
-    if (tier === 'leyenda') {
+    if (icono === 'spartano') {
       return '<svg class="' + cls + '" viewBox="0 0 64 64" fill="none">' +
         '<defs>' +
-        '  <linearGradient id="' + gid + 'g" x1="10" y1="8" x2="54" y2="58" gradientUnits="userSpaceOnUse">' +
-        '    <stop offset="0%" stop-color="#fef08a"/><stop offset="45%" stop-color="#dfb85b"/><stop offset="100%" stop-color="#9a6b16"/>' +
+        '  <linearGradient id="' + gid + 'g" x1="12" y1="10" x2="52" y2="56" gradientUnits="userSpaceOnUse">' +
+        '    <stop offset="0%" stop-color="#fef9c3"/><stop offset="48%" stop-color="#eab308"/><stop offset="100%" stop-color="#713f12"/>' +
         '  </linearGradient>' +
-        '  <linearGradient id="' + gid + 'v" x1="20" y1="16" x2="44" y2="46" gradientUnits="userSpaceOnUse">' +
-        '    <stop offset="0%" stop-color="#f3e8ff"/><stop offset="50%" stop-color="#c084fc"/><stop offset="100%" stop-color="#6b21a8"/>' +
+        '  <linearGradient id="' + gid + 'r" x1="18" y1="4" x2="48" y2="26" gradientUnits="userSpaceOnUse">' +
+        '    <stop offset="0%" stop-color="#fca5a5"/><stop offset="45%" stop-color="#dc2626"/><stop offset="100%" stop-color="#7f1d1d"/>' +
         '  </linearGradient>' +
         '</defs>' +
-        '<circle cx="32" cy="30" r="24" fill="url(#' + gid + 'v)" fill-opacity="0.18"/>' +
-        '<path d="M12 22c-4 1-6 5-4 9 2 3 6 4 10 3M52 22c4 1 6 5 4 9-2 3-6 4-10 3" stroke="url(#' + gid + 'g)" stroke-width="2.6" stroke-linecap="round"/>' +
-        '<path d="M14 19 20 35h24l6-16-9 6-9-11-9 11-9-6Z" fill="url(#' + gid + 'g)" fill-opacity="0.34" stroke="url(#' + gid + 'g)" stroke-width="2.4" stroke-linejoin="round"/>' +
-        '<path d="M20 35v5a12 12 0 0 0 24 0v-5" fill="url(#' + gid + 'v)" fill-opacity="0.45" stroke="url(#' + gid + 'v)" stroke-width="2.4"/>' +
-        '<polygon points="32,20 35.5,27 32,33 28.5,27" fill="#fef08a" stroke="#fff" stroke-width="1"/>' +
-        '<path d="M32 51v4M22 55h20M25 51h14" stroke="url(#' + gid + 'g)" stroke-width="2.8" stroke-linecap="round"/>' +
-        '<circle cx="32" cy="9" r="2.6" fill="#e9d5ff" stroke="#dfb85b" stroke-width="1.2"/>' +
-        '<path d="M13 13l2 2M51 13l-2 2M32 4v2" stroke="#fef08a" stroke-width="1.8" stroke-linecap="round"/>' +
+        '<path d="M10 14L8 56M54 14L56 56" stroke="#cbd5e1" stroke-width="2" stroke-linecap="round"/>' +
+        '<polygon points="10,7 13,15 7,15" fill="#f8fafc"/><polygon points="54,7 57,15 51,15" fill="#f8fafc"/>' +
+        '<circle cx="32" cy="34" r="22" fill="#0f172a" stroke="url(#' + gid + 'g)" stroke-width="2.8"/>' +
+        '<circle cx="32" cy="34" r="18.5" fill="none" stroke="#dc2626" stroke-opacity="0.45" stroke-width="1.4" stroke-dasharray="3 3"/>' +
+        '<path d="M22 14C24 6 38 5 45 14C48 18 48 24 44 26L40 20H24Z" fill="url(#' + gid + 'r)" stroke="#fca5a5" stroke-width="1.2"/>' +
+        '<path d="M21 25C21 17 43 17 43 25L45 37L38 50L34 45L34 37L38 34H26L30 37V45L26 50L19 37Z" fill="url(#' + gid + 'g)" stroke="#fef08a" stroke-width="1.5" stroke-linejoin="round"/>' +
+        '<path d="M24 31L30 33.5L26 36Z M40 31L34 33.5L38 36Z" fill="#090d16"/>' +
+        '<path d="M31 35H33V48H31Z" fill="#090d16"/>' +
+        '<circle cx="27" cy="33.5" r="1.2" fill="#f87171"/><circle cx="37" cy="33.5" r="1.2" fill="#f87171"/>' +
+        '<path d="M23 22L28 24M41 22L36 24" stroke="#713f12" stroke-width="1.5" stroke-linecap="round"/>' +
         '</svg>';
     }
 
-    if (tier === 'diamante') {
+    if (icono === 'conquistador') {
       return '<svg class="' + cls + '" viewBox="0 0 64 64" fill="none">' +
         '<defs>' +
-        '  <linearGradient id="' + gid + 'd" x1="12" y1="10" x2="52" y2="54" gradientUnits="userSpaceOnUse">' +
-        '    <stop offset="0%" stop-color="#e0f2fe"/><stop offset="48%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#0369a1"/>' +
+        '  <linearGradient id="' + gid + 'd" x1="10" y1="8" x2="54" y2="58" gradientUnits="userSpaceOnUse">' +
+        '    <stop offset="0%" stop-color="#e0f2fe"/><stop offset="48%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#075985"/>' +
         '  </linearGradient>' +
-        '  <linearGradient id="' + gid + 'o" x1="16" y1="8" x2="48" y2="56" gradientUnits="userSpaceOnUse">' +
+        '  <linearGradient id="' + gid + 'g" x1="14" y1="10" x2="50" y2="54" gradientUnits="userSpaceOnUse">' +
+        '    <stop offset="0%" stop-color="#fef08a"/><stop offset="100%" stop-color="#b45309"/>' +
+        '  </linearGradient>' +
+        '</defs>' +
+        '<path d="M12 52L52 12M52 52L12 12" stroke="#cbd5e1" stroke-width="2.6" stroke-linecap="round"/>' +
+        '<path d="M46 10C52 12 54 18 52 24L44 16Z M18 10C12 12 10 18 12 24L20 16Z" fill="#e2e8f0" stroke="#475569" stroke-width="1.3"/>' +
+        '<polygon points="32,7 54,18 50,43 32,57 14,43 10,18" fill="#0f172a" stroke="url(#' + gid + 'd)" stroke-width="3" stroke-linejoin="round"/>' +
+        '<polygon points="32,12 49,21 46,40 32,52 18,40 15,21" fill="url(#' + gid + 'd)" fill-opacity="0.22" stroke="url(#' + gid + 'g)" stroke-width="1.6"/>' +
+        '<path d="M32 14C24 20 21 29 22 36L32 42L42 36C43 29 40 20 32 14Z" fill="url(#' + gid + 'd)" stroke="#f8fafc" stroke-width="1.5" stroke-linejoin="round"/>' +
+        '<path d="M17 34C22 39 42 39 47 34L44 39C38 43 26 43 20 39Z" fill="url(#' + gid + 'g)"/>' +
+        '<path d="M32 14V41" stroke="#fef08a" stroke-width="1.8"/>' +
+        '<polygon points="32,24 35,29 32,34 29,29" fill="#fef08a"/>' +
+        '</svg>';
+    }
+
+    if (icono === 'coloso') {
+      return '<svg class="' + cls + '" viewBox="0 0 64 64" fill="none">' +
+        '<defs>' +
+        '  <linearGradient id="' + gid + 'gr" x1="16" y1="12" x2="48" y2="54" gradientUnits="userSpaceOnUse">' +
+        '    <stop offset="0%" stop-color="#bbf7d0"/><stop offset="45%" stop-color="#22c55e"/><stop offset="100%" stop-color="#14532d"/>' +
+        '  </linearGradient>' +
+        '  <linearGradient id="' + gid + 'st" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">' +
+        '    <stop offset="0%" stop-color="#475569"/><stop offset="100%" stop-color="#0f172a"/>' +
+        '  </linearGradient>' +
+        '</defs>' +
+        '<polygon points="16,10 48,10 58,32 48,54 16,54 6,32" fill="url(#' + gid + 'st)" stroke="#4ade80" stroke-width="2.6" stroke-linejoin="round"/>' +
+        '<path d="M12 18L22 25L15 32 M52 18L42 25L49 32 M18 50L26 42 M46 50L38 42" stroke="#86efac" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' +
+        '<circle cx="32" cy="34" r="16" fill="#22c55e" fill-opacity="0.22"/>' +
+        '<path d="M23 48L21 34L17 29C16 26 19 24 22 26V21C22 18 27 17 27 21V18C27 15 32 15 32 18V19C32 16 37 16 37 19V22C37 19 42 20 42 23V33L45 30C47 32 45 38 41 42V48Z" fill="url(#' + gid + 'gr)" stroke="#dcfce7" stroke-width="1.6" stroke-linejoin="round"/>' +
+        '<path d="M22 28H41M27 20V28M32 19V28M37 21V28" stroke="#14532d" stroke-width="1.8" stroke-linecap="round"/>' +
+        '<polygon points="11,13 14,16 10,18" fill="#86efac"/><polygon points="53,13 50,16 54,18" fill="#86efac"/>' +
+        '</svg>';
+    }
+
+    if (icono === 'acero') {
+      return '<svg class="' + cls + '" viewBox="0 0 64 64" fill="none">' +
+        '<defs>' +
+        '  <linearGradient id="' + gid + 'bl" x1="12" y1="10" x2="52" y2="56" gradientUnits="userSpaceOnUse">' +
+        '    <stop offset="0%" stop-color="#38bdf8"/><stop offset="45%" stop-color="#1d4ed8"/><stop offset="100%" stop-color="#0f172a"/>' +
+        '  </linearGradient>' +
+        '  <linearGradient id="' + gid + 'rd" x1="10" y1="10" x2="54" y2="56" gradientUnits="userSpaceOnUse">' +
+        '    <stop offset="0%" stop-color="#f87171"/><stop offset="50%" stop-color="#dc2626"/><stop offset="100%" stop-color="#7f1d1d"/>' +
+        '  </linearGradient>' +
+        '  <linearGradient id="' + gid + 'go" x1="16" y1="12" x2="48" y2="52" gradientUnits="userSpaceOnUse">' +
         '    <stop offset="0%" stop-color="#fef08a"/><stop offset="100%" stop-color="#ca8a04"/>' +
         '  </linearGradient>' +
         '</defs>' +
-        '<circle cx="32" cy="31" r="23" fill="#38bdf8" fill-opacity="0.14"/>' +
-        '<polygon points="18,14 46,14 55,26 32,53 9,26" fill="url(#' + gid + 'd)" fill-opacity="0.32" stroke="url(#' + gid + 'd)" stroke-width="2.5" stroke-linejoin="round"/>' +
-        '<polygon points="24,14 40,14 43,26 32,53 21,26" fill="#bae6fd" fill-opacity="0.22"/>' +
-        '<path d="M9 26h46M18 14l3 12 11 27 11-27 3-12" stroke="url(#' + gid + 'o)" stroke-width="2" stroke-linejoin="round"/>' +
-        '<path d="M24 14l8 12 8-12" stroke="#ffffff" stroke-opacity="0.7" stroke-width="1.6" stroke-linejoin="round"/>' +
-        '<path d="M14 9l1.5 3.5L19 14l-3.5 1.5L14 19l-1.5-3.5L9 14l3.5-1.5Z" fill="#fef08a"/>' +
-        '<circle cx="51" cy="11" r="2" fill="#e0f2fe"/>' +
+        '<polygon points="17,12 47,12 56,25 32,55 8,25" fill="url(#' + gid + 'rd)" stroke="url(#' + gid + 'go)" stroke-width="2.6" stroke-linejoin="round"/>' +
+        '<polygon points="20,16 44,16 51,25 32,49 13,25" fill="url(#' + gid + 'bl)" stroke="url(#' + gid + 'go)" stroke-width="1.8" stroke-linejoin="round"/>' +
+        '<path d="M40 19H25L20 26L34 29L25 38L32 45L43 32L29 28L34 23H42Z" fill="url(#' + gid + 'go)" stroke="#fef08a" stroke-width="1.1" stroke-linejoin="round"/>' +
+        '<path d="M18 10L24 12M46 10L40 12M32 6V9" stroke="#bae6fd" stroke-width="2" stroke-linecap="round"/>' +
         '</svg>';
     }
 
-    if (tier === 'oro') {
+    if (icono === 'marinero') {
       return '<svg class="' + cls + '" viewBox="0 0 64 64" fill="none">' +
         '<defs>' +
-        '  <linearGradient id="' + gid + 'g" x1="14" y1="10" x2="50" y2="54" gradientUnits="userSpaceOnUse">' +
-        '    <stop offset="0%" stop-color="#fef9c3"/><stop offset="45%" stop-color="#facc15"/><stop offset="100%" stop-color="#a16207"/>' +
+        '  <linearGradient id="' + gid + 's" x1="12" y1="10" x2="52" y2="54" gradientUnits="userSpaceOnUse">' +
+        '    <stop offset="0%" stop-color="#f8fafc"/><stop offset="50%" stop-color="#94a3b8"/><stop offset="100%" stop-color="#334155"/>' +
         '  </linearGradient>' +
         '</defs>' +
-        '<circle cx="32" cy="30" r="23" fill="#facc15" fill-opacity="0.14"/>' +
-        '<path d="M19 13h26v15a13 13 0 0 1-26 0V13Z" fill="url(#' + gid + 'g)" fill-opacity="0.34" stroke="url(#' + gid + 'g)" stroke-width="2.6" stroke-linejoin="round"/>' +
-        '<path d="M19 17h-7v5a6 6 0 0 0 7 6M45 17h7v5a6 6 0 0 1-7 6" stroke="url(#' + gid + 'g)" stroke-width="2.5" stroke-linecap="round"/>' +
-        '<polygon points="32,19 34.4,24 39.8,24.8 35.9,28.5 36.8,33.9 32,31.3 27.2,33.9 28.1,28.5 24.2,24.8 29.6,24" fill="#fef9c3" stroke="#ca8a04" stroke-width="1.2"/>' +
-        '<path d="M32 41v9M24 50h16M21 54h22" stroke="url(#' + gid + 'g)" stroke-width="2.8" stroke-linecap="round"/>' +
-        '<path d="M14 44c-3-4-4-8-3-12M50 44c3-4 4-8 3-12" stroke="#dfb85b" stroke-width="2" stroke-linecap="round"/>' +
+        '<circle cx="32" cy="32" r="23" fill="#0f172a" stroke="url(#' + gid + 's)" stroke-width="3"/>' +
+        '<circle cx="32" cy="32" r="19" fill="#0c4a6e" fill-opacity="0.45" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="1.4" stroke-dasharray="4 3"/>' +
+        '<circle cx="32" cy="17" r="4" stroke="url(#' + gid + 's)" stroke-width="2.6"/>' +
+        '<path d="M32 21V48M22 25H42" stroke="url(#' + gid + 's)" stroke-width="3.2" stroke-linecap="round"/>' +
+        '<path d="M17 35C17 45 25 49 32 49C39 49 47 45 47 35" stroke="url(#' + gid + 's)" stroke-width="3.2" stroke-linecap="round"/>' +
+        '<polygon points="14,37 18,30 21,37" fill="#e2e8f0"/><polygon points="50,37 46,30 43,37" fill="#e2e8f0"/>' +
+        '<path d="M20 44C23 40 27 42 32 39C37 36 41 38 44 33" stroke="#dfb85b" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="3 2"/>' +
         '</svg>';
     }
 
-    if (tier === 'plata') {
+    if (icono === 'gladiador') {
       return '<svg class="' + cls + '" viewBox="0 0 64 64" fill="none">' +
         '<defs>' +
-        '  <linearGradient id="' + gid + 's" x1="16" y1="12" x2="48" y2="52" gradientUnits="userSpaceOnUse">' +
-        '    <stop offset="0%" stop-color="#ffffff"/><stop offset="48%" stop-color="#cbd5e1"/><stop offset="100%" stop-color="#475569"/>' +
+        '  <linearGradient id="' + gid + 'st" x1="12" y1="12" x2="52" y2="52" gradientUnits="userSpaceOnUse">' +
+        '    <stop offset="0%" stop-color="#ffffff"/><stop offset="50%" stop-color="#cbd5e1"/><stop offset="100%" stop-color="#475569"/>' +
         '  </linearGradient>' +
         '</defs>' +
-        '<circle cx="32" cy="31" r="22" fill="#cbd5e1" fill-opacity="0.14"/>' +
-        '<path d="M21 15h22v14a11 11 0 0 1-22 0V15Z" fill="url(#' + gid + 's)" fill-opacity="0.34" stroke="url(#' + gid + 's)" stroke-width="2.5" stroke-linejoin="round"/>' +
-        '<path d="M21 19h-6v4a5 5 0 0 0 6 5M43 19h6v4a5 5 0 0 1-6 5" stroke="#94a3b8" stroke-width="2.3" stroke-linecap="round"/>' +
-        '<path d="M26 21l4-2M26 25l6-3" stroke="#ffffff" stroke-opacity="0.75" stroke-width="1.8" stroke-linecap="round"/>' +
-        '<path d="M32 40v9M25 49h14M22 53h20" stroke="url(#' + gid + 's)" stroke-width="2.6" stroke-linecap="round"/>' +
-        '<circle cx="32" cy="27" r="3.2" fill="#f8fafc" stroke="#64748b" stroke-width="1.3"/>' +
+        '<path d="M13 51L51 13M51 51L13 13" stroke="url(#' + gid + 'st)" stroke-width="3.5" stroke-linecap="round"/>' +
+        '<path d="M11 45L19 53M45 53L53 45" stroke="#d97706" stroke-width="2.8" stroke-linecap="round"/>' +
+        '<circle cx="32" cy="32" r="17" fill="#1e293b" stroke="url(#' + gid + 'st)" stroke-width="3"/>' +
+        '<circle cx="32" cy="32" r="12" fill="none" stroke="#64748b" stroke-width="1.4"/>' +
+        '<circle cx="32" cy="32" r="5" fill="#d97706" stroke="#fef08a" stroke-width="1.4"/>' +
+        '<path d="M22 22L41 41" stroke="#ef4444" stroke-width="2.2" stroke-linecap="round"/>' +
         '</svg>';
     }
 
+    if (icono === 'guerra') {
+      return '<svg class="' + cls + '" viewBox="0 0 64 64" fill="none">' +
+        '<defs>' +
+        '  <linearGradient id="' + gid + 'g" x1="10" y1="8" x2="54" y2="56" gradientUnits="userSpaceOnUse">' +
+        '    <stop offset="0%" stop-color="#fef08a"/><stop offset="48%" stop-color="#dfb85b"/><stop offset="100%" stop-color="#9a6b16"/>' +
+        '  </linearGradient>' +
+        '  <linearGradient id="' + gid + 'v" x1="14" y1="10" x2="50" y2="54" gradientUnits="userSpaceOnUse">' +
+        '    <stop offset="0%" stop-color="#f3e8ff"/><stop offset="50%" stop-color="#c084fc"/><stop offset="100%" stop-color="#581c87"/>' +
+        '  </linearGradient>' +
+        '</defs>' +
+        '<circle cx="32" cy="33" r="24" fill="url(#' + gid + 'v)" fill-opacity="0.22" stroke="url(#' + gid + 'g)" stroke-width="2.4"/>' +
+        '<path d="M7 33H57" stroke="url(#' + gid + 'g)" stroke-width="2.8" stroke-linecap="round"/>' +
+        '<rect x="9" y="25" width="4" height="16" rx="1.5" fill="url(#' + gid + 'g)"/><rect x="51" y="25" width="4" height="16" rx="1.5" fill="url(#' + gid + 'g)"/>' +
+        '<path d="M19 19L24 10L32 16L40 10L45 19Z" fill="url(#' + gid + 'g)" stroke="#fef9c3" stroke-width="1.2" stroke-linejoin="round"/>' +
+        '<path d="M21 24C21 19 43 19 43 24V34C43 39 39 43 37 44V49H27V44C25 43 21 39 21 34Z" fill="#f8fafc" stroke="#475569" stroke-width="1.6" stroke-linejoin="round"/>' +
+        '<circle cx="27" cy="32" r="2.8" fill="#581c87"/><circle cx="37" cy="32" r="2.8" fill="#581c87"/>' +
+        '<circle cx="27" cy="32" r="1.2" fill="#e9d5ff"/><circle cx="37" cy="32" r="1.2" fill="#e9d5ff"/>' +
+        '<path d="M32 36L30 40H34Z M29 45V49 M32 45V49 M35 45V49" stroke="#334155" stroke-width="1.5" stroke-linecap="round"/>' +
+        '</svg>';
+    }
+
+    // Default original Bronce: 'forja_bronce' (Yunque + Martillo forjado en bronce y llamas)
     return '<svg class="' + cls + '" viewBox="0 0 64 64" fill="none">' +
       '<defs>' +
-      '  <linearGradient id="' + gid + 'b" x1="16" y1="12" x2="48" y2="52" gradientUnits="userSpaceOnUse">' +
-      '    <stop offset="0%" stop-color="#fed7aa"/><stop offset="45%" stop-color="#d97706"/><stop offset="100%" stop-color="#78350f"/>' +
+      '  <linearGradient id="' + gid + 'b" x1="12" y1="10" x2="52" y2="54" gradientUnits="userSpaceOnUse">' +
+      '    <stop offset="0%" stop-color="#fed7aa"/><stop offset="48%" stop-color="#d97706"/><stop offset="100%" stop-color="#78350f"/>' +
       '  </linearGradient>' +
       '</defs>' +
-      '<circle cx="32" cy="32" r="21" fill="#d97706" fill-opacity="0.14"/>' +
-      '<path d="M21 16h22v13a11 11 0 0 1-22 0V16Z" fill="url(#' + gid + 'b)" fill-opacity="0.34" stroke="url(#' + gid + 'b)" stroke-width="2.5" stroke-linejoin="round"/>' +
-      '<path d="M21 20h-5v3.5A4.5 4.5 0 0 0 21 28M43 20h5v3.5A4.5 4.5 0 0 1 43 28" stroke="#d97706" stroke-width="2.2" stroke-linecap="round"/>' +
-      '<path d="M32 40v8M25 48h14M23 52h18" stroke="url(#' + gid + 'b)" stroke-width="2.6" stroke-linecap="round"/>' +
-      '<polygon points="32,22 34,26 38,26.6 35,29.5 35.7,33.5 32,31.5 28.3,33.5 29,29.5 26,26.6 30,26" fill="#fed7aa" stroke="#92400e" stroke-width="1"/>' +
+      '<polygon points="21,9 43,9 55,21 55,43 43,55 21,55 9,43 9,21" fill="#1c1917" stroke="url(#' + gid + 'b)" stroke-width="3" stroke-linejoin="round"/>' +
+      '<polygon points="23,13 41,13 51,23 51,41 41,51 23,51 13,41 13,23" fill="#d97706" fill-opacity="0.16" stroke="#b45309" stroke-width="1.2"/>' +
+      '<path d="M18 33H45L41 39H25L22 46H43V50H19L22 41L15 36Z" fill="url(#' + gid + 'b)" stroke="#fed7aa" stroke-width="1.2" stroke-linejoin="round"/>' +
+      '<path d="M27 29L39 17M36 14L44 22L40 26L32 18Z" stroke="#f8fafc" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="#94a3b8"/>' +
+      '<path d="M19 21L21 24M24 16L25 20M45 26L48 24" stroke="#fb923c" stroke-width="2" stroke-linecap="round"/>' +
       '</svg>';
   }
 
@@ -432,10 +587,11 @@
       var item = {
         id: h.id,
         tier: h.tier,
+        icon: h.icon || inferirIconoTrofeo(h, h.tier),
         rangoLabel: meta.rango,
         nombre: h.nombre,
         motivo: h.requisito,
-        frase: meta.frase,
+        frase: h.frase || meta.frase,
         origen: 'auto',
         desbloqueado: ok,
         progresoPct: pct,
@@ -459,6 +615,7 @@
         premiosCoach.push({
           id: String(pt.id || ('coach_' + c)),
           tier: tTier,
+          icon: inferirIconoTrofeo({ icon: pt.icon, title: pt.title, tier: tTier }, tTier),
           rangoLabel: tMeta.rango,
           nombre: String(pt.title),
           motivo: String(pt.reason || 'Premio del entrenador'),
@@ -673,7 +830,7 @@
     ctx.fill();
 
     // Dibujar el SVG del trofeo nítido en 380x380
-    var svgMarkup = svgTrofeoPorTier(tier).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" ');
+    var svgMarkup = svgTrofeoPorTier(trf || tier).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" ');
     var trfImg = await cargarImagenSegura('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgMarkup), 1500);
     if (trfImg) {
       ctx.drawImage(trfImg, cx - 190, cy - 190, 380, 380);

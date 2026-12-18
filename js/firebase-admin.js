@@ -364,6 +364,8 @@ async function otorgarTrofeoCliente(clientId, premio) {
   const listaPrev = Array.isArray(actual.awardedTrophies) ? actual.awardedTrophies.slice(0, 19) : [];
   const tiersValidos = ['bronce', 'plata', 'oro', 'diamante', 'leyenda'];
   const tier = tiersValidos.indexOf(premio && premio.tier) !== -1 ? premio.tier : 'oro';
+  const iconosValidos = ['spartano', 'conquistador', 'marinero', 'coloso', 'acero', 'guerra', 'gladiador', 'forja_bronce'];
+  const icon = iconosValidos.indexOf(premio && premio.icon) !== -1 ? premio.icon : '';
   const nuevoTrofeo = {
     id: 'trf_' + Date.now().toString(36),
     title: String((premio && premio.title) || 'Reconocimiento CGM').trim().slice(0, 60),
@@ -371,6 +373,7 @@ async function otorgarTrofeoCliente(clientId, premio) {
     reason: String((premio && premio.reason) || 'Constancia y compromiso').trim().slice(0, 120),
     awardedAt: new Date().toISOString().slice(0, 10)
   };
+  if (icon) nuevoTrofeo.icon = icon;
   const listaFinal = [nuevoTrofeo].concat(listaPrev).slice(0, 20);
   await updateDoc(ref, { awardedTrophies: listaFinal, updatedAt: new Date().toISOString() });
   return listaFinal;

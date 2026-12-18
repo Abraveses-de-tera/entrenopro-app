@@ -1935,7 +1935,7 @@
             trfHtml += '<div style="font-size:11px; color:var(--text-dim);">Aún no ha desbloqueado trofeos.</div>';
           } else {
             trfHtml += '<div class="trophy-shelf-mini">' + trfInfo.todos.map(function(t) {
-              return '<div class="trophy-mini-badge tier-' + escaparHTML(t.tier) + '">' + Charts.svgTrofeoPorTier(t.tier) +
+              return '<div class="trophy-mini-badge tier-' + escaparHTML(t.tier) + '">' + Charts.svgTrofeoPorTier(t) +
                 '<div><strong>' + escaparHTML(t.nombre) + '</strong><small>' + escaparHTML(t.motivo) + '</small></div></div>';
             }).join('') + '</div>';
           }
@@ -2050,6 +2050,7 @@
     if ($('awardTrophyTitleInput')) $('awardTrophyTitleInput').value = '';
     if ($('awardTrophyReasonInput')) $('awardTrophyReasonInput').value = '';
     if ($('awardTrophyTierSelect')) $('awardTrophyTierSelect').value = 'oro';
+    if ($('awardTrophyIconSelect')) $('awardTrophyIconSelect').value = 'spartano';
 
     var Charts = global.ENTRENO_CHARTS;
     var logsCl = logsRecientesCache.filter(function(l) { return l.clientId === clientId; });
@@ -2066,7 +2067,7 @@
       if (trf.premiosCoach.length > 0) {
         out += '<div style="font-size:11px; color:var(--accent-light); font-weight:700; margin-bottom:4px;">Trofeos entregados por ti:</div>';
         out += trf.premiosCoach.map(function(p) {
-          return '<div class="trophy-admin-item">' + Charts.svgTrofeoPorTier(p.tier) +
+          return '<div class="trophy-admin-item">' + Charts.svgTrofeoPorTier(p) +
             '<div style="flex:1; min-width:0;"><strong>' + escaparHTML(p.nombre) + '</strong><small>' + escaparHTML(p.motivo) + '</small></div>' +
             '<button type="button" class="btn-danger-ghost btn-revoke-trophy" data-tid="' + escaparHTML(p.id) + '" style="padding:4px 8px; font-size:11px;">Quitar</button></div>';
         }).join('');
@@ -2683,6 +2684,7 @@
       b.addEventListener('click', function() {
         if ($('awardTrophyTitleInput')) $('awardTrophyTitleInput').value = b.dataset.title || '';
         if ($('awardTrophyTierSelect')) $('awardTrophyTierSelect').value = b.dataset.tier || 'oro';
+        if ($('awardTrophyIconSelect') && b.dataset.icon) $('awardTrophyIconSelect').value = b.dataset.icon;
         if ($('awardTrophyReasonInput')) $('awardTrophyReasonInput').value = b.dataset.reason || '';
       });
     });
@@ -2690,10 +2692,11 @@
       if (!clientePremiandoId) return;
       var titulo = ($('awardTrophyTitleInput') && $('awardTrophyTitleInput').value || '').trim();
       var tier = ($('awardTrophyTierSelect') && $('awardTrophyTierSelect').value) || 'oro';
+      var icon = ($('awardTrophyIconSelect') && $('awardTrophyIconSelect').value) || '';
       var reason = ($('awardTrophyReasonInput') && $('awardTrophyReasonInput').value || '').trim();
       if (!titulo) return global.alert('Escribe o elige un título para el trofeo.');
       try {
-        await AdminCloud().otorgarTrofeoCliente(clientePremiandoId, { title: titulo, tier: tier, reason: reason });
+        await AdminCloud().otorgarTrofeoCliente(clientePremiandoId, { title: titulo, tier: tier, icon: icon, reason: reason });
         mostrarToast('Trofeo entregado al cliente');
         await cargarTodosLosDatosAdmin();
         abrirModalTrofeosCliente(clientePremiandoId);

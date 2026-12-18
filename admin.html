@@ -9,7 +9,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=65">
+  <link rel="stylesheet" href="styles.css?v=66">
 </head>
 <body class="admin-body">
 
@@ -804,24 +804,38 @@
           <div>
             <label class="input-label">Premios rápidos</label>
             <div style="display:flex; gap:6px; flex-wrap:wrap;" id="awardTrophyPresetsRow">
-              <button type="button" class="btn-secondary-sm btn-trophy-preset" data-title="Atleta del Mes" data-tier="leyenda" data-reason="Constancia y entrega ejemplar todo el mes">Leyenda · Atleta del Mes</button>
-              <button type="button" class="btn-secondary-sm btn-trophy-preset" data-title="Compromiso 100 %" data-tier="diamante" data-reason="Sin fallar ni un día de su planificación">Diamante · Compromiso 100%</button>
-              <button type="button" class="btn-secondary-sm btn-trophy-preset" data-title="Técnica Impecable" data-tier="oro" data-reason="Ejecución limpia y control de cargas">Oro · Técnica Impecable</button>
-              <button type="button" class="btn-secondary-sm btn-trophy-preset" data-title="Superación Personal" data-tier="plata" data-reason="Progreso constante semana a semana">Plata · Superación</button>
+              <button type="button" class="btn-secondary-sm btn-trophy-preset" data-title="Coloso Gamma · Modo Bestia" data-tier="leyenda" data-icon="coloso" data-reason="Fuerza bruta y entrega sin límites este mes">Leyenda · Modo Bestia</button>
+              <button type="button" class="btn-secondary-sm btn-trophy-preset" data-title="Hombre de Acero CGM" data-tier="leyenda" data-icon="acero" data-reason="Inquebrantable. Cero excusas ni un solo día">Leyenda · Hombre de Acero</button>
+              <button type="button" class="btn-secondary-sm btn-trophy-preset" data-title="Spartano 300" data-tier="oro" data-icon="spartano" data-reason="Disciplina de guerra en cada serie y repetición">Oro · Spartano 300</button>
+              <button type="button" class="btn-secondary-sm btn-trophy-preset" data-title="Conquistador" data-tier="diamante" data-icon="conquistador" data-reason="Dominio total de cargas y progreso imparable">Diamante · Conquistador</button>
+              <button type="button" class="btn-secondary-sm btn-trophy-preset" data-title="Lobo de Mar" data-tier="plata" data-icon="marinero" data-reason="Aguantando el temporal y cumpliendo sin fallar">Plata · Lobo de Mar</button>
             </div>
           </div>
           <div>
             <label class="input-label" for="awardTrophyTitleInput">Título del premio</label>
-            <input type="text" id="awardTrophyTitleInput" class="form-input" placeholder="Ej. Atleta del Mes">
+            <input type="text" id="awardTrophyTitleInput" class="form-input" placeholder="Ej. Spartano 300">
           </div>
           <div>
             <label class="input-label" for="awardTrophyTierSelect">Nivel del trofeo</label>
             <select id="awardTrophyTierSelect" class="form-select">
-              <option value="bronce">Trofeo Bronce</option>
-              <option value="plata">Trofeo Plata</option>
-              <option value="oro" selected>Trofeo Oro</option>
-              <option value="diamante">Trofeo Diamante</option>
-              <option value="leyenda">Copa Real Leyenda</option>
+              <option value="bronce">Rango Bronce (Forja)</option>
+              <option value="plata">Rango Plata (Acero)</option>
+              <option value="oro" selected>Rango Oro (Spartano)</option>
+              <option value="diamante">Rango Diamante (Imperial)</option>
+              <option value="leyenda">Rango Leyenda CGM</option>
+            </select>
+          </div>
+          <div>
+            <label class="input-label" for="awardTrophyIconSelect">Insignia / Emblema</label>
+            <select id="awardTrophyIconSelect" class="form-select">
+              <option value="spartano" selected>Casco Spartano</option>
+              <option value="conquistador">Yelmo Conquistador</option>
+              <option value="marinero">Ancla Lobo de Mar</option>
+              <option value="coloso">Puño Coloso Gamma (Modo Bestia)</option>
+              <option value="acero">Escudo Hombre de Acero</option>
+              <option value="guerra">Cráneo Dios de la Guerra</option>
+              <option value="gladiador">Escudo Gladiador</option>
+              <option value="forja_bronce">Yunque Sangre y Bronce</option>
             </select>
           </div>
           <div>
@@ -844,12 +858,12 @@
   <script src="lib/pdf.min.js"></script>
   <script src="lib/pdf.worker.min.js"></script>
   <script src="lib/xlsx.mini.min.js"></script>
-  <script src="js/video-utils.js?v=65"></script>
-  <script src="js/ejercicios-db.js?v=65"></script>
-  <script src="js/charts.js?v=65"></script>
-  <script src="js/pdf-parser.js?v=65"></script>
-  <script src="js/excel-catalog-importer.js?v=65"></script>
-  <script type="module" src="js/firebase-admin.js?v=65"></script>
-  <script src="js/admin-app.js?v=65"></script>
+  <script src="js/video-utils.js?v=66"></script>
+  <script src="js/ejercicios-db.js?v=66"></script>
+  <script src="js/charts.js?v=66"></script>
+  <script src="js/pdf-parser.js?v=66"></script>
+  <script src="js/excel-catalog-importer.js?v=66"></script>
+  <script type="module" src="js/firebase-admin.js?v=66"></script>
+  <script src="js/admin-app.js?v=66"></script>
 </body>
 </html>

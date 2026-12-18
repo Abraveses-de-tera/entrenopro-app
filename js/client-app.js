@@ -448,7 +448,7 @@
     html += '<div class="lobby-trophy-split">';
     if (actualCardItem) {
       html += '  <button type="button" class="lobby-trophy-pane is-current tier-' + escaparHTML(actualCardItem.tier) + '" data-lobby-trf="actual">';
-      html +=      Charts.svgTrofeoPorTier(actualCardItem.tier);
+      html +=      Charts.svgTrofeoPorTier(actualCardItem);
       html += '    <div class="lobby-trophy-pane-body">';
       html += '      <span class="lobby-trophy-kicker">' + (actual ? ('Tu trofeo · Rango ' + escaparHTML(actual.rangoLabel || actual.tier)) : 'Tu primer objetivo') + '</span>';
       html += '      <span class="lobby-trophy-name">' + escaparHTML(actual ? actual.nombre : actualCardItem.nombre) + '</span>';
@@ -461,7 +461,7 @@
     if (objetivoItem) {
       var pct = proxItem ? (proxItem.progresoPct || 0) : 100;
       html += '  <button type="button" class="lobby-trophy-pane is-next" data-lobby-trf="proximo">';
-      html +=      Charts.svgTrofeoPorTier(objetivoItem.tier);
+      html +=      Charts.svgTrofeoPorTier(objetivoItem);
       html += '    <div class="lobby-trophy-pane-body">';
       html += '      <span class="lobby-trophy-kicker">' + (proxItem ? ('Próximo logro · Rango ' + escaparHTML(proxItem.rangoLabel || proxItem.tier)) : 'Rango Máximo') + '</span>';
       html += '      <span class="lobby-trophy-name">' + escaparHTML(objetivoItem.nombre) + '</span>';
@@ -1220,7 +1220,7 @@
         $('wcTrophyBox').style.display = 'flex';
         $('wcTrophyBox').style.cursor = 'pointer';
         $('wcTrophyBox').title = 'Toca para celebrar de nuevo';
-        $('wcTrophyBox').innerHTML = Charts.svgTrofeoPorTier(trofeoRecienDesbloqueado.tier) +
+        $('wcTrophyBox').innerHTML = Charts.svgTrofeoPorTier(trofeoRecienDesbloqueado) +
           '<div><strong>¡Nuevo trofeo desbloqueado: ' + escaparHTML(trofeoRecienDesbloqueado.nombre) + '!</strong>' +
           '<small>' + escaparHTML(trofeoRecienDesbloqueado.motivo || '') + ' · Toca para celebrar</small></div>';
       } else {
@@ -1510,7 +1510,7 @@
         var esCoach = t.origen === 'coach';
         var bloqueadoCls = t.desbloqueado === false ? ' is-locked' : '';
         var htmlCard = '<button type="button" class="trophy-card-client tier-' + escaparHTML(t.tier) + bloqueadoCls + '" data-trf-idx="' + idx + '">' +
-          Charts.svgTrofeoPorTier(t.tier) +
+          Charts.svgTrofeoPorTier(t) +
           '<div class="trophy-card-info">' +
           '  <div class="trophy-card-meta-row">' +
           '    <span class="trophy-tier-chip">' + escaparHTML(t.rangoLabel || t.tier) + '</span>' +
@@ -2359,7 +2359,7 @@
       $('tiStageBtn').classList.toggle('is-locked-stage', !desb);
     }
     if ($('tiSvgMount')) {
-      $('tiSvgMount').innerHTML = Charts.svgTrofeoPorTier(tier, 'trophy-svg-hero');
+      $('tiSvgMount').innerHTML = Charts.svgTrofeoPorTier(trf, 'trophy-svg-hero');
     }
     if ($('tiTierBadge')) $('tiTierBadge').textContent = 'Rango ' + (trf.rangoLabel || tier);
     if ($('tiStatusBadge')) {
@@ -2411,7 +2411,7 @@
       $('tcKicker').textContent = opts.kicker || (esDelCoach ? '¡RECONOCIMIENTO DE TU ENTRENADOR!' : '¡NUEVO TROFEO DESBLOQUEADO!');
     }
     if ($('tcSvgMount')) {
-      $('tcSvgMount').innerHTML = Charts.svgTrofeoPorTier(tier, 'trophy-svg-hero');
+      $('tcSvgMount').innerHTML = Charts.svgTrofeoPorTier(trf, 'trophy-svg-hero');
     }
     if ($('tcTierBadge')) $('tcTierBadge').textContent = 'Rango ' + (trf.rangoLabel || tier);
     if ($('tcTitle')) $('tcTitle').textContent = trf.nombre || 'Trofeo';
@@ -2948,7 +2948,7 @@
 
     // Service Worker & PWA install banner
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js?v=65').then(function(reg) {
+      navigator.serviceWorker.register('./sw.js?v=66').then(function(reg) {
         reg.addEventListener('updatefound', function() {
           var nuevoSw = reg.installing;
           if (!nuevoSw) return;
