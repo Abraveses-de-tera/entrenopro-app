@@ -1714,13 +1714,15 @@
         ? '<span class="status-pill status-active">' + escaparHTML((vidInfo && vidInfo.video_type ? vidInfo.video_type : 'OK').toUpperCase()) + '</span>'
         : '<span class="status-pill status-inactive">Sin vídeo</span>';
 
-      html += '<div class="catalog-ex-item">';
-      html += '  <div style="min-width:0; flex:1;">';
-      html += '    <strong>' + escaparHTML(ex.nombre) + '</strong>';
-      html += '    <div style="font-size:11px; color:var(--text-dim); margin-top:2px;">' + escaparHTML(ex.grupo || '') + ' · ' + (ex.video_url ? 'Excel/Nube' : (ex.id.indexOf('ex_custom_') === 0 ? 'Nube' : 'Base CGM')) + '</div>';
-      html += '  </div>';
-      html += '  <div style="display:flex; gap:6px; align-items:center; flex-shrink:0;">';
+      html += '<div class="catalog-ex-item admin-catalog-card">';
+      html += '  <div class="catalog-card-head">';
+      html += '    <div class="catalog-card-title-wrap">';
+      html += '      <strong class="catalog-card-title">' + escaparHTML(ex.nombre) + '</strong>';
+      html += '      <div class="catalog-card-sub">' + escaparHTML(ex.grupo || 'General') + ' · ' + (ex.video_url ? 'Cloudflare R2' : (ex.id.indexOf('ex_custom_') === 0 ? 'Nube' : 'Base CGM')) + '</div>';
+      html += '    </div>';
       html += '    ' + badgeVid;
+      html += '  </div>';
+      html += '  <div class="catalog-card-actions">';
       if (tieneVid) {
         html += '    <button type="button" class="btn-primary-sm btn-admin-play-ex" data-ex-id="' + escaparHTML(ex.id) + '" title="Ver vídeo">' + SVG.play + ' Ver</button>';
       }
