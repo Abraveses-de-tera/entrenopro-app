@@ -2157,7 +2157,7 @@
     guardarMapaTrofeosVistos(mapa, uid);
     if (pendienteCoach && !($('trophyCelebrationModal') && $('trophyCelebrationModal').classList.contains('open'))) {
       setTimeout(function() {
-        abrirCelebracionTrofeo(pendienteCoach, true, { autoCloseMs: 5000, closeText: 'Quitar' });
+        abrirCelebracionTrofeo(pendienteCoach, true, { autoCloseMs: 3000, closeText: 'Quitar' });
       }, 400);
       return true;
     }
@@ -2193,7 +2193,7 @@
       : '¡FELICIDADES! TU TROFEO ACTUAL';
     abrirCelebracionTrofeo(actual, actual.origen === 'coach', {
       kicker: kicker,
-      autoCloseMs: 5000,
+      autoCloseMs: 3000,
       closeText: 'Quitar',
       silencioso: true
     });
@@ -2914,7 +2914,7 @@
 
     // Service Worker & PWA install banner
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js?v=63').then(function(reg) {
+      navigator.serviceWorker.register('./sw.js?v=64').then(function(reg) {
         reg.addEventListener('updatefound', function() {
           var nuevoSw = reg.installing;
           if (!nuevoSw) return;
