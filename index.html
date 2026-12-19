@@ -42,7 +42,7 @@
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 
   <script>try{if(localStorage.getItem('cgm_theme_mode')==='light')document.documentElement.setAttribute('data-theme','light');if(localStorage.getItem('cgm_last_client_id')&&String(location.search||'').indexOf('vista=')===-1)document.documentElement.classList.add('cgm-restoring-session');}catch(e){}</script>
-  <link rel="stylesheet" href="styles.css?v=67">
+  <link rel="stylesheet" href="styles.css?v=68">
 </head>
 <body>
 
@@ -90,6 +90,10 @@
           </div>
         </div>
         <div id="clientLoginErrorBox" class="auth-error-box" style="display:none;"></div>
+        <div id="clientLoginErrorActions" class="auth-error-actions" style="display:none;">
+          <button id="btnRetryClientLogin" type="button" class="btn-secondary-sm auth-retry-btn" style="display:none;">Reintentar</button>
+          <a id="clientForgotPassLink" href="#" target="_blank" rel="noopener noreferrer" class="auth-forgot-link">¿Olvidaste tu contraseña?</a>
+        </div>
         <button id="btnClientLoginSubmit" type="submit" class="btn-primary auth-submit-btn">Entrar a mi rutina</button>
       </form>
 
@@ -549,10 +553,17 @@
             </label>
             <label class="setting-row">
               <div>
-                <strong>Vibrar al terminar el descanso</strong>
+                <strong>Vibración al finalizar el descanso</strong>
                 <small>Para notar el aviso aunque lleves el móvil en el bolsillo</small>
               </div>
               <input type="checkbox" id="settingVibrate" checked>
+            </label>
+            <label class="setting-row">
+              <div>
+                <strong>Mantener pantalla encendida</strong>
+                <small id="settingWakeLockDesc">Evita que el móvil se bloquee durante tu entrenamiento</small>
+              </div>
+              <input type="checkbox" id="settingWakeLock">
             </label>
             <div class="setting-row">
               <div>
@@ -674,6 +685,7 @@
       </div>
 
       <div id="keypadRepsSteppers" class="keypad-steppers-row" style="display:none;">
+        <button id="keypadTargetRepsBtn" type="button" class="keypad-preset-rep keypad-target-rep-btn" style="display:none;" title="Rellenar con repeticiones objetivo o anteriores"></button>
         <button type="button" class="keypad-step-btn neg" data-rep-delta="-2">-2</button>
         <button type="button" class="keypad-step-btn neg" data-rep-delta="-1">-1</button>
         <button type="button" class="keypad-step-btn pos" data-rep-delta="+1">+1</button>
@@ -822,6 +834,11 @@
       </div>
       <div class="video-stage">
         <div id="videoPlayerMount" class="video-player-frame"></div>
+        <div id="videoPlayerLoader" class="video-loader-overlay" aria-hidden="true" style="display:none;">
+          <div class="video-skeleton-sheen"></div>
+          <div class="video-spinner"></div>
+          <span class="video-loader-label">Preparando técnica...</span>
+        </div>
         <div id="videoPopoutShield" class="video-popout-shield" aria-hidden="true" title="CGM Performance">CGM</div>
         <div id="videoCustomHud" class="video-custom-hud" style="display:none;">
           <div id="videoHudProgressTrack" class="video-hud-track" role="slider" aria-label="Progreso del vídeo" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
@@ -948,6 +965,28 @@
     </div>
   </div>
 
+  <!-- Modal Confirmación Rápida al Pulsar Salir del Entreno -->
+  <div id="cancelWorkoutConfirmModal" class="modal-overlay">
+    <div class="modal-content" style="max-width:400px;">
+      <div class="modal-header">
+        <div class="card-title-with-ico">
+          <span class="ui-ico-badge ico-rose" aria-hidden="true">
+            <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          </span>
+          <h3 style="font-size:16px;">¿Salir del entreno?</h3>
+        </div>
+        <button id="closeCancelWorkoutConfirmBtn" type="button" class="modal-close-btn">✕</button>
+      </div>
+      <div class="modal-body-scroll">
+        <p style="font-size:14px; color:var(--text-main); line-height:1.5;">Si sales ahora sin pulsar <strong>Terminar</strong>, perderás las series apuntadas en esta sesión.</p>
+      </div>
+      <div class="modal-footer">
+        <button id="keepTrainingConfirmBtn" type="button" class="btn-secondary">Seguir entrenando</button>
+        <button id="confirmCancelWorkoutBtn" type="button" class="btn-danger-solid">Salir sin guardar</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal Inspector Interactivo 3D de Trofeo -->
   <div id="trophyInspectModal" class="modal-overlay">
     <div id="trophyInspectBox" class="modal-content trophy-inspect-box" style="max-width:420px;">
@@ -1017,11 +1056,11 @@
   <div id="appToast" class="app-toast"></div>
 
   <!-- Scripts Exclusivos de Cliente (SIN parser PDF, SIN lector Excel, SIN Admin, SIN URLs públicas) -->
-  <script src="js/client-storage.js?v=67"></script>
-  <script src="js/video-utils.js?v=67"></script>
-  <script src="js/client-exercises.js?v=67"></script>
-  <script src="js/charts.js?v=67"></script>
-  <script type="module" src="js/firebase-client.js?v=67"></script>
-  <script src="js/client-app.js?v=67"></script>
+  <script src="js/client-storage.js?v=68"></script>
+  <script src="js/video-utils.js?v=68"></script>
+  <script src="js/client-exercises.js?v=68"></script>
+  <script src="js/charts.js?v=68"></script>
+  <script type="module" src="js/firebase-client.js?v=68"></script>
+  <script src="js/client-app.js?v=68"></script>
 </body>
 </html>

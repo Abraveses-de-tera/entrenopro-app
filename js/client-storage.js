@@ -19,6 +19,7 @@
     tecladoTactilGym: true,
     sonidoActivado: true,
     vibracionActivada: true,
+    pantallaSiempreEncendida: false,
     descansoDefectoSegs: 90,
     pesoBarraDefectoKg: 20
   };

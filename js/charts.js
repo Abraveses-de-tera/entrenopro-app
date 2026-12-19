@@ -110,6 +110,9 @@
         if (coincide && Array.isArray(ex.series)) {
           var max1rm = 0;
           var maxPeso = 0;
+          var maxReps = 0;
+          var maxInsignia = 'SERIE';
+          var maxTipo = 'normal';
           for (var s = 0; s < ex.series.length; s++) {
             var sr = ex.series[s];
             if (sr.completada && sr.peso && sr.repeticiones) {
@@ -117,8 +120,13 @@
               var r = parseInt(sr.repeticiones, 10);
               if (!isNaN(w) && !isNaN(r) && w > 0 && r > 0) {
                 var est = Math.round(w * (1 + r / 30) * 10) / 10;
-                if (est > max1rm) max1rm = est;
-                if (w > maxPeso) maxPeso = w;
+                if (est >= max1rm) {
+                  max1rm = est;
+                  maxPeso = w;
+                  maxReps = r;
+                  maxTipo = sr.tipo || 'normal';
+                  maxInsignia = sr.insignia || (maxTipo === 'pesada' ? 'FUERTE' : (maxTipo === 'descarga' ? 'LIGERA −20%' : (maxTipo === 'fallo' ? 'AL FALLO' : (maxTipo === 'descendente' ? 'DESCENDENTE' : (maxTipo === 'calentamiento' ? 'CALENTAMIENTO' : 'SERIE')))));
+                }
               }
             }
           }
@@ -126,8 +134,12 @@
             var f = new Date(ses.fecha);
             puntos.push({
               fechaStr: f.toLocaleDateString('es-ES', { day: '2-digit', month: 'short' }),
+              fechaExacta: f.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }),
               onerm: max1rm,
-              peso: maxPeso
+              peso: maxPeso,
+              reps: maxReps,
+              tipo: maxTipo,
+              insignia: maxInsignia
             });
           }
           break;
@@ -141,6 +153,7 @@
     }
 
     cont.innerHTML = construirSvgLinea(puntos, 'onerm', 'Fuerza máxima estimada', 'var(--accent)');
+    activarTooltipsGrafica(cont, puntos, 'onerm');
   }
 
   function calcularRachaSemanas(historial) {
@@ -190,6 +203,7 @@
           : f.toLocaleDateString('es-ES', { day: '2-digit', month: 'short' });
         puntos.push({
           fechaStr: fechaStr,
+          fechaExacta: isNaN(f.getTime()) ? fechaStr : f.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }),
           peso: Math.round(val * 10) / 10
         });
       }
@@ -201,13 +215,19 @@
     }
 
     cont.innerHTML = construirSvgLinea(puntos, 'peso', 'Peso (kg)', 'var(--accent-light)');
+    activarTooltipsGrafica(cont, puntos, 'peso');
   }
 
   function construirSvgLinea(puntos, campo, etiqueta, color) {
     if (puntos.length === 1) {
+      var p0 = puntos[0];
+      var detUnico = (campo === 'onerm' && p0.peso && p0.reps)
+        ? ('<span style="font-size:12px; color:var(--text-muted);">' + p0.peso + ' kg × ' + p0.reps + ' reps · ' + escaparHTML(p0.insignia || 'SERIE') + '</span>')
+        : '';
       return '<div class="chart-single-point">' +
-        '<span>Primera marca registrada (' + puntos[0].fechaStr + '):</span>' +
-        '<strong style="color:' + color + '; font-size:20px;">' + puntos[0][campo] + ' kg</strong>' +
+        '<span>Primera marca registrada (' + (p0.fechaExacta || p0.fechaStr) + '):</span>' +
+        '<strong style="color:' + color + '; font-size:20px;">' + p0[campo] + ' kg</strong>' +
+        detUnico +
         '</div>';
     }
 
@@ -238,22 +258,84 @@
     svg += '  <span class="' + (diff >= 0 ? 'chart-diff-pos' : 'chart-diff-neg') + '">' + signo + ' kg</span>';
     svg += '</div>';
 
+    svg += '<div class="svg-chart-wrap">';
+    svg += '<div class="chart-point-tooltip" style="display:none;" role="status"></div>';
     svg += '<svg viewBox="0 0 ' + w + ' ' + h + '" class="entreno-svg-chart">';
     svg += '  <path d="' + areaD + '" fill="' + color + '" fill-opacity="0.12"></path>';
     svg += '  <path d="' + pathD + '" fill="none" stroke="' + color + '" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>';
+    svg += '  <circle class="chart-point-active-ring" cx="0" cy="0" r="8" fill="none" stroke="' + color + '" stroke-width="2" stroke-opacity="0.85" style="display:none;"></circle>';
 
     for (var j = 0; j < coords.length; j++) {
       var c = coords[j];
-      svg += '  <circle cx="' + c.x + '" cy="' + c.y + '" r="3.8" fill="var(--bg-body)" stroke="' + color + '" stroke-width="2.2"></circle>';
+      svg += '  <circle class="chart-point-dot" cx="' + c.x + '" cy="' + c.y + '" r="4" fill="var(--bg-body)" stroke="' + color + '" stroke-width="2.2"></circle>';
       if (j === 0 || j === coords.length - 1 || coords.length <= 6) {
         svg += '  <text x="' + c.x + '" y="' + (c.y - 8) + '" text-anchor="middle" fill="var(--text-main)" font-size="10.5" font-weight="700">' + c.val + '</text>';
       }
+      svg += '  <circle class="chart-hit-dot" cx="' + c.x + '" cy="' + c.y + '" r="13" fill="transparent" data-pt-idx="' + j + '" data-pt-x="' + c.x + '" data-pt-y="' + c.y + '" tabindex="0" aria-label="Ver detalle punto ' + c.fecha + '"></circle>';
     }
     svg += '  <text x="' + padX + '" y="' + (h - 4) + '" text-anchor="start" fill="var(--text-dim)" font-size="10.5">' + coords[0].fecha + '</text>';
     svg += '  <text x="' + (w - padX) + '" y="' + (h - 4) + '" text-anchor="end" fill="var(--text-dim)" font-size="10.5">' + coords[coords.length - 1].fecha + '</text>';
     svg += '</svg>';
+    svg += '<div class="chart-tap-hint">Toca cualquier punto para ver fecha, serie y tipo</div>';
+    svg += '</div>';
 
     return svg;
+  }
+
+  function activarTooltipsGrafica(cont, puntos, campo) {
+    if (!cont || !Array.isArray(puntos) || puntos.length <= 1) return;
+    var tip = cont.querySelector('.chart-point-tooltip');
+    var ring = cont.querySelector('.chart-point-active-ring');
+    var dots = cont.querySelectorAll('.chart-hit-dot');
+    if (!tip || dots.length === 0) return;
+
+    function mostrarPunto(dotEl) {
+      var idx = parseInt(dotEl.getAttribute('data-pt-idx'), 10);
+      var pt = puntos[idx];
+      if (!pt) return;
+      var cx = parseFloat(dotEl.getAttribute('data-pt-x')) || 170;
+      var cy = parseFloat(dotEl.getAttribute('data-pt-y')) || 74;
+      if (ring) {
+        ring.setAttribute('cx', String(cx));
+        ring.setAttribute('cy', String(cy));
+        ring.style.display = '';
+      }
+      var htmlTip = '<div class="chart-tip-date">' + escaparHTML(pt.fechaExacta || pt.fechaStr) + '</div>';
+      if (campo === 'onerm' && pt.peso && pt.reps) {
+        htmlTip += '<div class="chart-tip-main"><strong>' + pt.peso + ' kg × ' + pt.reps + ' reps</strong> · 1RM ' + pt.onerm + ' kg</div>';
+        if (pt.insignia) {
+          htmlTip += '<span class="chart-tooltip-badge set-tag ' + escaparHTML(pt.tipo || 'normal') + '">' + escaparHTML(pt.insignia) + '</span>';
+        }
+      } else {
+        htmlTip += '<div class="chart-tip-main"><strong>' + pt[campo] + ' kg</strong></div>';
+      }
+      tip.innerHTML = htmlTip;
+      tip.style.display = 'block';
+      var pctX = Math.max(18, Math.min(82, Math.round((cx / 340) * 100)));
+      tip.style.left = pctX + '%';
+      tip.style.top = (cy < 62 ? (cy + 16) : Math.max(4, cy - 58)) + 'px';
+      tip.classList.toggle('is-below', cy < 62);
+    }
+
+    dots.forEach(function(dot) {
+      dot.addEventListener('click', function(ev) {
+        ev.stopPropagation();
+        mostrarPunto(dot);
+      });
+      dot.addEventListener('keydown', function(ev) {
+        if (ev.key === 'Enter' || ev.key === ' ') {
+          ev.preventDefault();
+          mostrarPunto(dot);
+        }
+      });
+    });
+
+    cont.addEventListener('click', function(ev) {
+      if (!ev.target || !ev.target.classList || !ev.target.classList.contains('chart-hit-dot')) {
+        tip.style.display = 'none';
+        if (ring) ring.style.display = 'none';
+      }
+    });
   }
 
   var trophySvgSeq = 0;
