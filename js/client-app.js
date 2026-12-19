@@ -494,28 +494,32 @@
 
     renderizarAguaHoy(dieta);
 
-    // Suplementación diaria
+    // Suplementación diaria (desplegable cerrado por defecto con contador total)
     var supCard = $('dietSupplementsCard');
     var supList = $('dietSupplementsList');
+    var supTotalEl = $('dietSupTotalCount');
     var sups = Array.isArray(dieta.suplementacion) ? dieta.suplementacion : [];
     if (supCard && supList) {
       if (sups.length === 0) {
         supCard.style.display = 'none';
       } else {
         supCard.style.display = 'block';
+        var totalSupHechos = 0;
+        var totalSupItems = 0;
         supList.innerHTML = sups.map(function(blk, bIdx) {
           var items = Array.isArray(blk.items) ? blk.items : [];
           var hechos = 0;
           var rowsHtml = items.map(function(it, iIdx) {
             var key = bIdx + '_' + iIdx;
             var checked = !!estDia.suplementos[key];
-            if (checked) hechos++;
+            if (checked) { hechos++; totalSupHechos++; }
+            totalSupItems++;
             return '<label class="diet-check-row' + (checked ? ' is-done' : '') + '">' +
               '<input type="checkbox" class="diet-sup-check" data-sup-key="' + key + '"' + (checked ? ' checked' : '') + '>' +
               '<span>' + escaparHTML(it) + '</span>' +
             '</label>';
           }).join('');
-          return '<details class="diet-sup-accordion"' + (hechos < items.length ? ' open' : '') + '>' +
+          return '<details class="diet-sup-accordion" open>' +
             '<summary class="diet-sup-summary">' +
               '<strong>' + escaparHTML(blk.momento || 'Suplementación') + '</strong>' +
               '<span class="diet-sup-count">' + hechos + '/' + items.length + '</span>' +
@@ -523,6 +527,7 @@
             '<div class="diet-sup-body">' + rowsHtml + '</div>' +
           '</details>';
         }).join('');
+        if (supTotalEl) supTotalEl.textContent = totalSupHechos + '/' + totalSupItems;
       }
     }
 
@@ -580,22 +585,84 @@
     }
   }
 
+  var dietaPrintBlobUrl = null;
+
+  function limpiarBlobPrintDieta() {
+    if (dietaPrintBlobUrl) {
+      try { URL.revokeObjectURL(dietaPrintBlobUrl); } catch (e) {}
+      dietaPrintBlobUrl = null;
+    }
+  }
+
   function abrirModalPdfDieta() {
     var util = DietasUtil();
     var dieta = obtenerDietaClienteActual();
     if (!util || !dieta) return;
     var visor = util.resolverPdfVisor(dieta.pdfUrl);
     if (!visor.tienePdf) return mostrarToast('No hay un PDF adjunto en esta dieta.');
+    limpiarBlobPrintDieta();
     if ($('dietPdfModalTitle')) $('dietPdfModalTitle').textContent = dieta.titulo || 'PDF de tu dieta';
-    if ($('dietPdfIframe')) $('dietPdfIframe').src = visor.embedUrl;
-    if ($('btnDietPdfOpenExt')) $('btnDietPdfOpenExt').href = visor.openUrl;
-    if ($('btnDietPdfDownload')) $('btnDietPdfDownload').href = visor.downloadUrl;
+    var iframe = $('dietPdfIframe');
+    if (iframe) {
+      iframe.removeAttribute('srcdoc');
+      iframe.src = visor.embedUrl;
+    }
+    if ($('btnDietPdfPrintNow')) $('btnDietPdfPrintNow').style.display = 'none';
+    if ($('btnDietPdfOpenExt')) {
+      $('btnDietPdfOpenExt').style.display = 'inline-flex';
+      $('btnDietPdfOpenExt').href = visor.openUrl;
+    }
+    if ($('btnDietPdfDownload')) {
+      $('btnDietPdfDownload').style.display = 'inline-flex';
+      $('btnDietPdfDownload').href = visor.downloadUrl;
+    }
+    if ($('dietPdfModal')) $('dietPdfModal').classList.add('open');
+  }
+
+  function abrirVistaImprimibleDieta() {
+    var util = DietasUtil();
+    var dieta = obtenerDietaClienteActual();
+    if (!util || !dieta || !util.generarHtmlImprimibleDieta) return;
+    var datos = Storage.obtenerDatos();
+    var perfil = (ClientCloud() && ClientCloud().obtenerEstado().perfil) || (datos && datos.perfil) || {};
+    var nombreCl = perfil.displayName || perfil.username || '';
+    var htmlDoc = util.generarHtmlImprimibleDieta(dieta, nombreCl);
+
+    limpiarBlobPrintDieta();
+    var blobUrl = '';
+    try {
+      var blob = new Blob([htmlDoc], { type: 'text/html;charset=utf-8' });
+      dietaPrintBlobUrl = URL.createObjectURL(blob);
+      blobUrl = dietaPrintBlobUrl;
+    } catch (e) {}
+
+    if ($('dietPdfModalTitle')) $('dietPdfModalTitle').textContent = 'Vista PDF / Imprimir · ' + (dieta.titulo || 'Mi Dieta');
+    var iframe = $('dietPdfIframe');
+    if (iframe) {
+      iframe.src = 'about:blank';
+      iframe.srcdoc = htmlDoc;
+    }
+    if ($('btnDietPdfPrintNow')) $('btnDietPdfPrintNow').style.display = 'inline-flex';
+    if ($('btnDietPdfDownload')) $('btnDietPdfDownload').style.display = 'none';
+    if ($('btnDietPdfOpenExt')) {
+      if (blobUrl) {
+        $('btnDietPdfOpenExt').style.display = 'inline-flex';
+        $('btnDietPdfOpenExt').href = blobUrl;
+      } else {
+        $('btnDietPdfOpenExt').style.display = 'none';
+      }
+    }
     if ($('dietPdfModal')) $('dietPdfModal').classList.add('open');
   }
 
   function cerrarModalPdfDieta() {
     if ($('dietPdfModal')) $('dietPdfModal').classList.remove('open');
-    if ($('dietPdfIframe')) $('dietPdfIframe').src = 'about:blank';
+    var iframe = $('dietPdfIframe');
+    if (iframe) {
+      iframe.removeAttribute('srcdoc');
+      iframe.src = 'about:blank';
+    }
+    limpiarBlobPrintDieta();
   }
 
   function renderizarListaCompraModal() {
@@ -702,6 +769,22 @@
     }
 
     escuchar($('btnDietOpenPdf'), 'click', abrirModalPdfDieta);
+    escuchar($('btnDietPrintPdf'), 'click', abrirVistaImprimibleDieta);
+    escuchar($('btnDietPdfPrintNow'), 'click', function() {
+      var iframe = $('dietPdfIframe');
+      try {
+        if (iframe && iframe.contentWindow && iframe.contentWindow.print) {
+          iframe.contentWindow.focus();
+          iframe.contentWindow.print();
+          return;
+        }
+      } catch (e) {}
+      if (dietaPrintBlobUrl) {
+        global.open(dietaPrintBlobUrl, '_blank', 'noopener');
+      } else {
+        mostrarToast('Pulsa "Abrir en pestaña" para imprimir o guardar en PDF.');
+      }
+    });
     escuchar($('closeDietPdfModalBtn'), 'click', cerrarModalPdfDieta);
     escuchar($('dietPdfModal'), 'click', function(e) {
       if (e.target === $('dietPdfModal')) cerrarModalPdfDieta();
@@ -3562,7 +3645,7 @@
 
     // Service Worker & PWA install banner
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js?v=76').then(function(reg) {
+      navigator.serviceWorker.register('./sw.js?v=77').then(function(reg) {
         reg.addEventListener('updatefound', function() {
           var nuevoSw = reg.installing;
           if (!nuevoSw) return;

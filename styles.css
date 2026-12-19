@@ -5001,12 +5001,51 @@ button.trophy-card-client.is-shining {
   flex: 1;
 }
 
-/* Suplementación */
+/* Suplementación (desplegable maestro cerrado por defecto) */
+.diet-sup-master {
+  padding: 0;
+  overflow: hidden;
+}
+.diet-sup-master-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 15px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+.diet-sup-master-summary::-webkit-details-marker { display: none; }
+.diet-sup-master-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.diet-sup-chevron {
+  color: var(--text-dim);
+  transition: transform 0.2s ease;
+}
+.diet-sup-master[open] .diet-sup-chevron {
+  transform: rotate(180deg);
+  color: var(--accent-light);
+}
+.diet-sup-master .diet-supplements-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 0;
+  padding: 0 13px 13px;
+}
 .diet-supplements-list {
   display: flex;
   flex-direction: column;
   gap: 8px;
   margin-top: 10px;
+}
+[data-theme="light"] .diet-sup-master[open] .diet-sup-chevron {
+  color: #78350f;
 }
 .diet-sup-accordion {
   border-radius: 12px;

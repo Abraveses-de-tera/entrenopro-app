@@ -320,6 +320,94 @@
     return lineas.join('\n');
   }
 
+  function escaparHtmlTexto(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function generarHtmlImprimibleDieta(dieta, nombreCliente) {
+    if (!dieta) return '';
+    var tit = escaparHtmlTexto(dieta.titulo || 'Plan Nutricional CGM');
+    var nom = escaparHtmlTexto(nombreCliente || '');
+    var ver = parseInt(dieta.version, 10) || 1;
+    var agua = dieta.metaAguaLitros || 3;
+    var fecha = dieta.updatedAt ? String(dieta.updatedAt).slice(0, 10) : claveFechaHoy();
+    var rest = Array.isArray(dieta.restricciones) ? dieta.restricciones : [];
+    var sups = Array.isArray(dieta.suplementacion) ? dieta.suplementacion : [];
+    var comidas = Array.isArray(dieta.comidas) ? dieta.comidas : [];
+    var notas = Array.isArray(dieta.notas) ? dieta.notas : [];
+
+    var supHtml = '';
+    if (sups.length > 0) {
+      supHtml = '<section class="sec"><h2>Suplementación diaria</h2><div class="cols c' + Math.min(3, sups.length) + '">' +
+        sups.map(function(s) {
+          var items = Array.isArray(s.items) ? s.items : [];
+          return '<div class="box"><h3>' + escaparHtmlTexto(s.momento || 'Suplementación') + '</h3><ul>' +
+            items.map(function(it) { return '<li>' + escaparHtmlTexto(it) + '</li>'; }).join('') +
+            '</ul></div>';
+        }).join('') +
+      '</div></section>';
+    }
+
+    var comidasHtml = '';
+    if (comidas.length > 0) {
+      comidasHtml = comidas.map(function(cm, idx) {
+        var ops = Array.isArray(cm.opciones) ? cm.opciones : [];
+        return '<section class="sec meal"><h2>' + escaparHtmlTexto(cm.nombre || ('Comida ' + (idx + 1))) + '</h2>' +
+          '<div class="cols c' + Math.max(1, Math.min(3, ops.length)) + '">' +
+          ops.map(function(op, oIdx) {
+            var items = Array.isArray(op.items) ? op.items : [];
+            return '<div class="box"><h3>' + escaparHtmlTexto(op.titulo || ('Opción ' + (oIdx + 1))) + '</h3><ul>' +
+              items.map(function(it) { return '<li>' + escaparHtmlTexto(it) + '</li>'; }).join('') +
+              '</ul></div>';
+          }).join('') +
+          '</div></section>';
+      }).join('');
+    }
+
+    var notasHtml = '';
+    if (notas.length > 0) {
+      notasHtml = '<section class="sec notes"><h2>Notas y recomendaciones</h2><ul>' +
+        notas.map(function(n) { return '<li>' + escaparHtmlTexto(n) + '</li>'; }).join('') +
+        '</ul></section>';
+    }
+
+    var restHtml = rest.length > 0
+      ? ('<div class="tags"><strong>Restricciones:</strong> ' + rest.map(function(r) {
+          return '<span class="tag">' + escaparHtmlTexto(r) + '</span>';
+        }).join(' ') + '</div>')
+      : '';
+
+    return '<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>' + tit + ' · CGM Performance</title>' +
+      '<style>' +
+      '*{box-sizing:border-box}body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:#111827;margin:0;padding:24px;background:#fff;line-height:1.4;font-size:12.5px}' +
+      '.hdr{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;border-bottom:3px solid #b48322;padding-bottom:10px;margin-bottom:14px}' +
+      '.brand{font-size:11px;font-weight:800;letter-spacing:1.2px;color:#92400e;text-transform:uppercase}' +
+      'h1{font-size:20px;margin:2px 0 0;color:#0f172a}.meta{font-size:11.5px;color:#475569;text-align:right;white-space:nowrap}' +
+      '.tags{margin-bottom:12px;font-size:11.5px}.tag{display:inline-block;padding:2px 8px;border-radius:999px;background:#fef3c7;border:1px solid #d97706;color:#78350f;font-weight:700;margin-left:4px}' +
+      '.sec{margin-bottom:14px;page-break-inside:avoid}.sec h2{font-size:13.5px;margin:0 0 6px;padding:5px 9px;background:#0f172a;color:#f6dc92;border-radius:6px}' +
+      '.cols{display:grid;gap:8px}.c1{grid-template-columns:1fr}.c2{grid-template-columns:1fr 1fr}.c3{grid-template-columns:1fr 1fr 1fr}' +
+      '.box{border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;background:#f8fafc}' +
+      '.box h3{font-size:11.5px;margin:0 0 5px;color:#92400e;text-transform:uppercase;letter-spacing:.4px}' +
+      'ul{margin:0;padding-left:16px}li{margin:2px 0}' +
+      '.notes ul{padding-left:18px;background:#fefce8;border:1px solid #eab308;border-radius:8px;padding:9px 14px 9px 26px}' +
+      '.ftr{margin-top:16px;padding-top:8px;border-top:1px solid #cbd5e1;font-size:10.5px;color:#64748b;display:flex;justify-content:space-between}' +
+      '.noprint{display:flex;gap:8px;margin-bottom:14px}' +
+      '.pbtn{padding:8px 14px;border-radius:8px;border:0;background:#b48322;color:#fff;font-weight:700;font-size:12.5px;cursor:pointer}' +
+      '@media print{body{padding:10mm}.noprint{display:none!important}.sec{break-inside:avoid}}' +
+      '@media (max-width:600px){.c2,.c3{grid-template-columns:1fr}.hdr{flex-direction:column;align-items:flex-start}.meta{text-align:left}}' +
+      '</style></head><body>' +
+      '<div class="noprint"><button class="pbtn" onclick="window.print()">Imprimir / Guardar como PDF</button></div>' +
+      '<header class="hdr"><div><div class="brand">CGM Performance · Carlos Graña</div><h1>' + tit + '</h1></div>' +
+      '<div class="meta">' + (nom ? ('<strong>' + nom + '</strong><br>') : '') + 'Versión ' + ver + ' · ' + fecha + '<br>Meta agua: ' + agua + ' L/día</div></header>' +
+      restHtml + supHtml + comidasHtml + notasHtml +
+      '<footer class="ftr"><span>CGM Performance · Plan Nutricional Personalizado</span><span>cgmperformance.web.app</span></footer>' +
+      '</body></html>';
+  }
+
   global.CGM_DIETAS = {
     claveFechaHoy: claveFechaHoy,
     limpiarUrlSegura: limpiarUrlSegura,
@@ -333,7 +421,8 @@
     leerTachadosCompra: leerTachadosCompra,
     guardarTachadosCompra: guardarTachadosCompra,
     construirListaCompra: construirListaCompra,
-    construirResumenWhatsAppDieta: construirResumenWhatsAppDieta
+    construirResumenWhatsAppDieta: construirResumenWhatsAppDieta,
+    generarHtmlImprimibleDieta: generarHtmlImprimibleDieta
   };
 
 })(typeof window !== 'undefined' ? window : this);

@@ -42,7 +42,7 @@
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 
   <script>try{if(localStorage.getItem('cgm_theme_mode')==='light')document.documentElement.setAttribute('data-theme','light');if(localStorage.getItem('cgm_last_client_id')&&String(location.search||'').indexOf('vista=')===-1)document.documentElement.classList.add('cgm-restoring-session');}catch(e){}</script>
-  <link rel="stylesheet" href="styles.css?v=76">
+  <link rel="stylesheet" href="styles.css?v=77">
 </head>
 <body>
 
@@ -295,6 +295,7 @@
             <div id="dietRestrictionsChips" class="diet-restrictions-row" style="display:none;"></div>
             <div class="diet-hero-actions">
               <button id="btnDietOpenPdf" type="button" class="btn-secondary-sm" style="display:none;">Ver PDF original</button>
+              <button id="btnDietPrintPdf" type="button" class="btn-secondary-sm">Ver / Imprimir PDF</button>
               <button id="btnDietOpenShopping" type="button" class="btn-primary-sm">Lista de la compra</button>
             </div>
           </div>
@@ -322,21 +323,25 @@
             </div>
           </div>
 
-          <!-- Suplementación Diaria -->
-          <div id="dietSupplementsCard" class="card-block" style="display:none;">
-            <div class="card-header-row">
-              <div class="card-title-with-ico">
-                <span class="ui-ico-badge ico-purple" aria-hidden="true">
+          <!-- Suplementación Diaria (plegada por defecto para ver la dieta arriba) -->
+          <details id="dietSupplementsCard" class="card-block diet-sup-master" style="display:none;">
+            <summary class="diet-sup-master-summary">
+              <div class="card-title-with-ico" style="min-width:0;">
+                <span class="ui-ico-badge ui-ico-badge-sm ico-purple" aria-hidden="true">
                   <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg>
                 </span>
-                <div>
-                  <h2 class="card-title">Suplementación diaria</h2>
-                  <small style="font-size:11px; color:var(--text-dim);">Marca lo que ya tomaste hoy (se reinicia cada día)</small>
+                <div style="min-width:0;">
+                  <h2 class="card-title" style="font-size:15px;">Suplementación diaria</h2>
+                  <small style="display:block; font-size:11px; color:var(--text-dim);">Toca para desplegar y marcar tus tomas de hoy</small>
                 </div>
               </div>
-            </div>
+              <div class="diet-sup-master-right">
+                <span id="dietSupTotalCount" class="diet-sup-count">0/0</span>
+                <svg class="svg-icon svg-icon-sm diet-sup-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+              </div>
+            </summary>
             <div id="dietSupplementsList" class="diet-supplements-list"></div>
-          </div>
+          </details>
 
           <!-- Comidas con Selector de Opciones -->
           <div id="dietMealsCard" class="card-block" style="display:none;">
@@ -1178,6 +1183,7 @@
         <iframe id="dietPdfIframe" title="PDF de tu dieta" class="diet-pdf-iframe" loading="lazy"></iframe>
       </div>
       <div class="modal-footer" style="flex-wrap:wrap; gap:8px;">
+        <button id="btnDietPdfPrintNow" type="button" class="btn-primary" style="flex:1; display:none;">Imprimir / Guardar PDF</button>
         <a id="btnDietPdfOpenExt" href="#" target="_blank" rel="noopener noreferrer" class="btn-secondary" style="flex:1; text-align:center;">Abrir en pestaña</a>
         <a id="btnDietPdfDownload" href="#" target="_blank" rel="noopener noreferrer" class="btn-primary" style="flex:1; text-align:center;">Descargar PDF</a>
       </div>
@@ -1231,8 +1237,8 @@
   <script src="js/video-utils.js?v=73"></script>
   <script src="js/client-exercises.js?v=73"></script>
   <script src="js/charts.js?v=73"></script>
-  <script src="js/dietas.js?v=73"></script>
-  <script type="module" src="js/firebase-client.js?v=73"></script>
-  <script src="js/client-app.js?v=76"></script>
+  <script src="js/dietas.js?v=77"></script>
+  <script type="module" src="js/firebase-client.js?v=77"></script>
+  <script src="js/client-app.js?v=77"></script>
 </body>
 </html>
