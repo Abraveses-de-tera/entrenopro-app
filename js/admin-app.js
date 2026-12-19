@@ -94,6 +94,8 @@
   var ejerciciosNubeCache = [];
   var metricasClientesCache = {};
   var dietasCache = {};
+  var dietasPlantillasCache = [];
+  var dietaPlantillaEditandoId = null;
   var dietaClienteActualId = null;
   var dietaEnEdicion = null;
   var dietaHistorialCache = [];
@@ -355,7 +357,8 @@
         c.listarEjerciciosNube(),
         c.listarTodasLasMetricasClientes ? c.listarTodasLasMetricasClientes() : Promise.resolve({}),
         c.obtenerConfigAdmin ? c.obtenerConfigAdmin() : Promise.resolve({}),
-        c.listarTodasLasDietas ? c.listarTodasLasDietas() : Promise.resolve({})
+        c.listarTodasLasDietas ? c.listarTodasLasDietas() : Promise.resolve({}),
+        c.listarPlantillasDietas ? c.listarPlantillasDietas() : Promise.resolve([])
       ]);
 
       clientesCache = res[0] || [];
@@ -366,6 +369,7 @@
       metricasClientesCache = res[5] || {};
       var cfgAdmin = res[6] || {};
       dietasCache = res[7] || {};
+      dietasPlantillasCache = res[8] || [];
       if (cfgAdmin.synonyms && typeof cfgAdmin.synonyms === 'object') {
         sinonimosNubeCache = Object.assign({}, cfgAdmin.synonyms);
         try {
@@ -2910,14 +2914,28 @@
 
     if (cloneSel) {
       var conDieta = ordenados.filter(function(cl) { return !!dietasCache[cl.id] && cl.id !== dietaClienteActualId; });
-      if (conDieta.length === 0) {
-        cloneSel.innerHTML = '<option value="">Sin otras dietas aún</option>';
+      var tpls = Array.isArray(dietasPlantillasCache) ? dietasPlantillasCache : [];
+      if (conDieta.length === 0 && tpls.length === 0) {
+        cloneSel.innerHTML = '<option value="">Sin otras dietas ni plantillas</option>';
       } else {
-        cloneSel.innerHTML = '<option value="">Elegir cliente origen...</option>' + conDieta.map(function(cl) {
-          var nom = capitalizarNombre(cl.displayName || cl.username || cl.id);
-          var d = dietasCache[cl.id];
-          return '<option value="' + escaparHTML(cl.id) + '">' + escaparHTML(nom + ' · ' + ((d && d.titulo) || 'Dieta')) + '</option>';
-        }).join('');
+        var optHtml = '<option value="">Elegir origen...</option>';
+        if (tpls.length > 0) {
+          optHtml += '<optgroup label="Plantillas del Almacén">';
+          optHtml += tpls.map(function(tp) {
+            return '<option value="tpl:' + escaparHTML(tp.id) + '">' + escaparHTML((tp.titulo || 'Plantilla') + (tp.etiqueta ? (' [' + tp.etiqueta + ']') : '')) + '</option>';
+          }).join('');
+          optHtml += '</optgroup>';
+        }
+        if (conDieta.length > 0) {
+          optHtml += '<optgroup label="Dietas de clientes">';
+          optHtml += conDieta.map(function(cl) {
+            var nom = capitalizarNombre(cl.displayName || cl.username || cl.id);
+            var d = dietasCache[cl.id];
+            return '<option value="cli:' + escaparHTML(cl.id) + '">' + escaparHTML(nom + ' · ' + ((d && d.titulo) || 'Dieta')) + '</option>';
+          }).join('');
+          optHtml += '</optgroup>';
+        }
+        cloneSel.innerHTML = optHtml;
       }
     }
   }
@@ -3119,13 +3137,105 @@
     }
   }
 
+  function actualizarBannerPlantillaDieta() {
+    var banner = $('dietEditingTemplateBanner');
+    var nomEl = $('dietEditingTemplateName');
+    if (!banner) return;
+    if (!dietaPlantillaEditandoId) {
+      banner.style.display = 'none';
+      return;
+    }
+    var tpl = (dietasPlantillasCache || []).filter(function(x) { return x.id === dietaPlantillaEditandoId; })[0];
+    if (!tpl) {
+      dietaPlantillaEditandoId = null;
+      banner.style.display = 'none';
+      return;
+    }
+    banner.style.display = 'flex';
+    if (nomEl) nomEl.textContent = (tpl.titulo || 'Plantilla') + (tpl.etiqueta ? (' (' + tpl.etiqueta + ')') : '');
+  }
+
+  function renderizarAlmacenDietas() {
+    var tplCont = $('dietTemplatesList');
+    var cliCont = $('dietAssignedWarehouseList');
+    var badge = $('dietWarehouseCountBadge');
+    var q = (($('dietWarehouseSearch') && $('dietWarehouseSearch').value) || '').toLowerCase().trim();
+
+    var tpls = Array.isArray(dietasPlantillasCache) ? dietasPlantillasCache : [];
+    var cliIds = Object.keys(dietasCache || {}).filter(function(cid) { return !!dietasCache[cid]; });
+    if (badge) badge.textContent = String(tpls.length + cliIds.length);
+
+    if (tplCont) {
+      var tplsFiltradas = tpls.filter(function(tp) {
+        if (!q) return true;
+        return ((tp.titulo || '') + ' ' + (tp.etiqueta || '')).toLowerCase().indexOf(q) !== -1;
+      });
+      if (tplsFiltradas.length === 0) {
+        tplCont.innerHTML = '<p class="helper-text" style="margin:0;">' + (q ? 'Ninguna plantilla coincide con tu búsqueda.' : 'Aún no hay plantillas guardadas. Prepara una dieta arriba y pulsa "Guardar en Almacén".') + '</p>';
+      } else {
+        tplCont.innerHTML = tplsFiltradas.map(function(tp) {
+          var nCom = Array.isArray(tp.comidas) ? tp.comidas.length : 0;
+          var nSup = Array.isArray(tp.suplementacion) ? tp.suplementacion.length : 0;
+          return '<div class="diet-warehouse-row">' +
+            '<div class="diet-warehouse-info">' +
+              '<strong>' + escaparHTML(tp.titulo || 'Plantilla Nutricional') + (tp.etiqueta ? ' <span class="badge-gold" style="font-size:10px; margin-left:4px;">' + escaparHTML(tp.etiqueta) + '</span>' : '') + '</strong>' +
+              '<small>' + nCom + ' comidas · ' + nSup + ' momentos sup. · ' + (tp.metaAguaLitros || 3) + ' L agua · ' + escaparHTML(formatearFechaCorta(tp.updatedAt)) + '</small>' +
+            '</div>' +
+            '<div class="diet-warehouse-actions">' +
+              '<button type="button" class="btn-secondary-sm btn-tpl-use" data-tid="' + escaparHTML(tp.id) + '" title="Cargar en el editor para el cliente seleccionado">Usar</button>' +
+              '<button type="button" class="btn-secondary-sm btn-tpl-edit" data-tid="' + escaparHTML(tp.id) + '" title="Modificar esta plantilla">Editar</button>' +
+              '<button type="button" class="btn-danger-ghost btn-tpl-delete" data-tid="' + escaparHTML(tp.id) + '" title="Eliminar plantilla del almacén">Eliminar</button>' +
+            '</div>' +
+          '</div>';
+        }).join('');
+      }
+    }
+
+    if (cliCont) {
+      var cliFiltrados = cliIds.map(function(cid) {
+        var cl = buscarClientePorId(cid);
+        return { cid: cid, nombre: capitalizarNombre((cl && (cl.displayName || cl.username)) || cid), dieta: dietasCache[cid] };
+      }).sort(function(a, b) {
+        return a.nombre.localeCompare(b.nombre, 'es');
+      }).filter(function(item) {
+        if (!q) return true;
+        return (item.nombre + ' ' + item.cid + ' ' + (item.dieta.titulo || '')).toLowerCase().indexOf(q) !== -1;
+      });
+      if (cliFiltrados.length === 0) {
+        cliCont.innerHTML = '<p class="helper-text" style="margin:0;">' + (q ? 'Ninguna dieta de cliente coincide con tu búsqueda.' : 'Todavía no hay clientes con dieta asignada.') + '</p>';
+      } else {
+        cliCont.innerHTML = cliFiltrados.map(function(item) {
+          var d = item.dieta;
+          var nCom = Array.isArray(d.comidas) ? d.comidas.length : 0;
+          var leido = d.leidoPorUsuario === true;
+          var puedeClonar = dietaClienteActualId && item.cid !== dietaClienteActualId;
+          return '<div class="diet-warehouse-row">' +
+            '<div class="diet-warehouse-info">' +
+              '<strong>' + escaparHTML(item.nombre) + ' · ' + escaparHTML(d.titulo || 'Plan Nutricional') + '</strong>' +
+              '<small>v' + (d.version || 1) + ' · ' + nCom + ' comidas · ' + (leido ? 'Vista' : 'Sin leer') + ' · ' + escaparHTML(formatearFechaCorta(d.updatedAt)) + '</small>' +
+            '</div>' +
+            '<div class="diet-warehouse-actions">' +
+              '<button type="button" class="btn-secondary-sm btn-wh-edit" data-cid="' + escaparHTML(item.cid) + '">Editar</button>' +
+              (puedeClonar ? '<button type="button" class="btn-secondary-sm btn-wh-clone" data-cid="' + escaparHTML(item.cid) + '" title="Copiar al cliente seleccionado">Clonar</button>' : '') +
+              '<button type="button" class="btn-danger-ghost btn-wh-delete" data-cid="' + escaparHTML(item.cid) + '">Eliminar</button>' +
+            '</div>' +
+          '</div>';
+        }).join('');
+      }
+    }
+  }
+
   function renderizarPestanaDietasAdmin() {
     poblarSelectoresDieta();
+    actualizarBannerPlantillaDieta();
     var dietaActual = dietaClienteActualId ? dietasCache[dietaClienteActualId] : null;
-    poblarFormularioDieta(dietaActual ? JSON.parse(JSON.stringify(dietaActual)) : null);
+    if (!dietaPlantillaEditandoId) {
+      poblarFormularioDieta(dietaActual ? JSON.parse(JSON.stringify(dietaActual)) : null);
+    }
     if ($('dietPdfStatusBox')) $('dietPdfStatusBox').style.display = 'none';
     if ($('dietRawTextWrap')) $('dietRawTextWrap').style.display = 'none';
     if (dietaClienteActualId) cargarHistorialDietaCliente(dietaClienteActualId);
+    renderizarAlmacenDietas();
   }
 
   async function procesarArchivoPdfDieta(archivo) {
@@ -3208,10 +3318,13 @@
     if (btn2) { btn2.disabled = true; btn2.textContent = 'Guardando...'; }
     try {
       var guardada = await AdminCloud().guardarDietaCliente(dietaClienteActualId, payload);
+      dietaPlantillaEditandoId = null;
+      actualizarBannerPlantillaDieta();
       dietasCache[dietaClienteActualId] = guardada;
       poblarSelectoresDieta();
       poblarFormularioDieta(guardada);
       await cargarHistorialDietaCliente(dietaClienteActualId);
+      renderizarAlmacenDietas();
       renderizarDashboardClientes();
       mostrarToast('Dieta v' + guardada.version + ' publicada. El cliente verá el aviso al entrar.');
     } catch (err) {
@@ -3222,14 +3335,37 @@
     }
   }
 
+  function clonarDietaEnEditor(origenObj, origenEtiqueta) {
+    if (!origenObj) return;
+    if (!dietaClienteActualId) return mostrarToast('Selecciona primero el cliente destino.');
+    var restDestino = ($('dietRestrictionsInput') && $('dietRestrictionsInput').value || '').trim();
+    if (restDestino) {
+      if (!global.confirm('Atención: el cliente destino tiene restricciones ("' + restDestino + '"). ¿Quieres cargar "' + origenEtiqueta + '" para adaptarla antes de guardar?')) return;
+    }
+    dietaPlantillaEditandoId = null;
+    actualizarBannerPlantillaDieta();
+    var clon = JSON.parse(JSON.stringify(origenObj));
+    clon.clientId = dietaClienteActualId;
+    clon.version = 1;
+    clon.leidoPorUsuario = false;
+    clon.resumenCambios = '';
+    if (restDestino) clon.restricciones = restDestino.split(/[,;\n]+/).map(function(x) { return x.trim(); }).filter(Boolean);
+    poblarFormularioDieta(clon);
+    global.scrollTo({ top: 180, behavior: 'smooth' });
+    mostrarToast('Dieta cargada en el editor · Revisa y pulsa Guardar y publicar');
+  }
+
   function registrarEventosDietasAdmin() {
     escuchar($('dietClientSelect'), 'change', function() {
+      dietaPlantillaEditandoId = null;
       dietaClienteActualId = $('dietClientSelect').value || null;
       renderizarPestanaDietasAdmin();
     });
 
     escuchar($('btnDietNewEmpty'), 'click', function() {
       if (!dietaClienteActualId) return mostrarToast('Selecciona un cliente primero.');
+      dietaPlantillaEditandoId = null;
+      actualizarBannerPlantillaDieta();
       var prevRest = ($('dietRestrictionsInput') && $('dietRestrictionsInput').value || '').trim();
       var vacia = DietasUtil() ? DietasUtil().crearDietaVacia(dietaClienteActualId) : { comidas: [], suplementacion: [], notas: [] };
       if (prevRest) vacia.restricciones = prevRest.split(/[,;\n]+/).map(function(x) { return x.trim(); }).filter(Boolean);
@@ -3238,22 +3374,155 @@
     });
 
     escuchar($('btnDietCloneFromClient'), 'click', function() {
-      var origenId = $('dietCloneSelect') ? $('dietCloneSelect').value : '';
-      if (!origenId || !dietasCache[origenId]) return mostrarToast('Elige un cliente origen con dieta.');
-      if (!dietaClienteActualId) return mostrarToast('Selecciona primero el cliente destino.');
-      var restDestino = ($('dietRestrictionsInput') && $('dietRestrictionsInput').value || '').trim();
-      if (restDestino) {
-        if (!global.confirm('Atención: el cliente destino tiene restricciones ("' + restDestino + '"). ¿Quieres clonar la dieta para adaptarla antes de guardar?')) return;
+      var val = $('dietCloneSelect') ? $('dietCloneSelect').value : '';
+      if (!val) return mostrarToast('Elige una plantilla o cliente origen.');
+      if (val.indexOf('tpl:') === 0) {
+        var tid = val.slice(4);
+        var tp = (dietasPlantillasCache || []).filter(function(x) { return x.id === tid; })[0];
+        if (!tp) return mostrarToast('Plantilla no encontrada.');
+        clonarDietaEnEditor(tp, tp.titulo || 'Plantilla');
+      } else {
+        var cid = val.indexOf('cli:') === 0 ? val.slice(4) : val;
+        if (!dietasCache[cid]) return mostrarToast('Dieta de cliente no encontrada.');
+        clonarDietaEnEditor(dietasCache[cid], dietasCache[cid].titulo || cid);
       }
-      var clon = JSON.parse(JSON.stringify(dietasCache[origenId]));
-      clon.clientId = dietaClienteActualId;
-      clon.version = 1;
-      clon.leidoPorUsuario = false;
-      clon.resumenCambios = '';
-      if (restDestino) clon.restricciones = restDestino.split(/[,;\n]+/).map(function(x) { return x.trim(); }).filter(Boolean);
-      poblarFormularioDieta(clon);
-      mostrarToast('Dieta clonada en el editor · Revisa restricciones y pulsa Guardar y publicar');
     });
+
+    // Guardar en Almacén (nueva plantilla reutilizable)
+    escuchar($('btnDietSaveToLibrary'), 'click', async function() {
+      var payload = leerDietaDesdeFormulario();
+      if ((!payload.comidas || payload.comidas.length === 0) && (!payload.suplementacion || payload.suplementacion.length === 0)) {
+        return global.alert('Añade al menos una comida o suplemento antes de guardar en el Almacén.');
+      }
+      var etiqueta = global.prompt('Etiqueta opcional para identificarla (ej. Definición, Volumen, Mantenimiento):', '');
+      if (etiqueta === null) return;
+      payload.etiqueta = String(etiqueta || '').trim();
+      var btn = $('btnDietSaveToLibrary');
+      if (btn) { btn.disabled = true; btn.textContent = 'Guardando...'; }
+      try {
+        var creada = await AdminCloud().guardarPlantillaDieta(payload, null);
+        dietasPlantillasCache.unshift(creada);
+        poblarSelectoresDieta();
+        renderizarAlmacenDietas();
+        mostrarToast('Guardada en el Almacén de Dietas');
+      } catch (err) {
+        global.alert('Error guardando plantilla: ' + traducirErrorFirebase(err));
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Guardar en Almacén'; }
+      }
+    });
+
+    // Actualizar plantilla en edición
+    escuchar($('btnDietUpdateTemplate'), 'click', async function() {
+      if (!dietaPlantillaEditandoId) return;
+      var actualTpl = (dietasPlantillasCache || []).filter(function(x) { return x.id === dietaPlantillaEditandoId; })[0];
+      var payload = leerDietaDesdeFormulario();
+      var nuevaEt = global.prompt('Etiqueta de la plantilla (opcional):', (actualTpl && actualTpl.etiqueta) || '');
+      if (nuevaEt === null) return;
+      payload.etiqueta = String(nuevaEt || '').trim();
+      try {
+        var act = await AdminCloud().guardarPlantillaDieta(payload, dietaPlantillaEditandoId);
+        dietasPlantillasCache = dietasPlantillasCache.map(function(x) { return x.id === act.id ? act : x; });
+        poblarSelectoresDieta();
+        actualizarBannerPlantillaDieta();
+        renderizarAlmacenDietas();
+        mostrarToast('Plantilla actualizada en el Almacén');
+      } catch (err) {
+        global.alert('Error actualizando plantilla: ' + traducirErrorFirebase(err));
+      }
+    });
+
+    escuchar($('btnDietCancelTemplateEdit'), 'click', function() {
+      dietaPlantillaEditandoId = null;
+      renderizarPestanaDietasAdmin();
+    });
+
+    // Buscador y acciones del Almacén de Dietas
+    escuchar($('dietWarehouseSearch'), 'input', renderizarAlmacenDietas);
+
+    var tplListEl = $('dietTemplatesList');
+    if (tplListEl) {
+      tplListEl.addEventListener('click', async function(e) {
+        var btnUse = e.target.closest('.btn-tpl-use');
+        if (btnUse) {
+          var tid = btnUse.dataset.tid;
+          var tp = (dietasPlantillasCache || []).filter(function(x) { return x.id === tid; })[0];
+          if (tp) clonarDietaEnEditor(tp, tp.titulo || 'Plantilla');
+          return;
+        }
+        var btnEdit = e.target.closest('.btn-tpl-edit');
+        if (btnEdit) {
+          var tid2 = btnEdit.dataset.tid;
+          var tp2 = (dietasPlantillasCache || []).filter(function(x) { return x.id === tid2; })[0];
+          if (tp2) {
+            dietaPlantillaEditandoId = tp2.id;
+            poblarFormularioDieta(JSON.parse(JSON.stringify(tp2)));
+            actualizarBannerPlantillaDieta();
+            global.scrollTo({ top: 180, behavior: 'smooth' });
+            mostrarToast('Editando plantilla "' + (tp2.titulo || 'Plantilla') + '"');
+          }
+          return;
+        }
+        var btnDel = e.target.closest('.btn-tpl-delete');
+        if (btnDel) {
+          var tid3 = btnDel.dataset.tid;
+          var tp3 = (dietasPlantillasCache || []).filter(function(x) { return x.id === tid3; })[0];
+          if (!tp3) return;
+          if (!global.confirm('¿Eliminar la plantilla "' + (tp3.titulo || 'Plantilla') + '" del Almacén?')) return;
+          try {
+            await AdminCloud().eliminarPlantillaDieta(tid3);
+            dietasPlantillasCache = dietasPlantillasCache.filter(function(x) { return x.id !== tid3; });
+            if (dietaPlantillaEditandoId === tid3) {
+              dietaPlantillaEditandoId = null;
+              actualizarBannerPlantillaDieta();
+            }
+            poblarSelectoresDieta();
+            renderizarAlmacenDietas();
+            mostrarToast('Plantilla eliminada del Almacén');
+          } catch (err) {
+            global.alert('Error eliminando plantilla: ' + traducirErrorFirebase(err));
+          }
+        }
+      });
+    }
+
+    var whCliEl = $('dietAssignedWarehouseList');
+    if (whCliEl) {
+      whCliEl.addEventListener('click', async function(e) {
+        var bEdit = e.target.closest('.btn-wh-edit');
+        if (bEdit) {
+          dietaPlantillaEditandoId = null;
+          dietaClienteActualId = bEdit.dataset.cid;
+          renderizarPestanaDietasAdmin();
+          global.scrollTo({ top: 0, behavior: 'smooth' });
+          return;
+        }
+        var bClone = e.target.closest('.btn-wh-clone');
+        if (bClone) {
+          var cidSrc = bClone.dataset.cid;
+          if (dietasCache[cidSrc]) clonarDietaEnEditor(dietasCache[cidSrc], dietasCache[cidSrc].titulo || cidSrc);
+          return;
+        }
+        var bDel = e.target.closest('.btn-wh-delete');
+        if (bDel) {
+          var cidDel = bDel.dataset.cid;
+          var clDel = buscarClientePorId(cidDel);
+          var nomDel = capitalizarNombre((clDel && (clDel.displayName || clDel.username)) || cidDel);
+          if (!global.confirm('¿Eliminar la dieta asignada a "' + nomDel + '"?')) return;
+          try {
+            await AdminCloud().eliminarDietaCliente(cidDel);
+            delete dietasCache[cidDel];
+            poblarSelectoresDieta();
+            renderizarAlmacenDietas();
+            if (dietaClienteActualId === cidDel) renderizarPestanaDietasAdmin();
+            renderizarDashboardClientes();
+            mostrarToast('Dieta de ' + nomDel + ' eliminada');
+          } catch (err) {
+            global.alert('Error eliminando dieta: ' + traducirErrorFirebase(err));
+          }
+        }
+      });
+    }
 
     // Dropzone PDF
     var drop = $('dietPdfDropZone');

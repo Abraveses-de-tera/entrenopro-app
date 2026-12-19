@@ -725,6 +725,55 @@ async function eliminarDietaCliente(clientId) {
   return true;
 }
 
+// =============================================================================
+// ALMACÉN / BIBLIOTECA DE PLANTILLAS DE DIETAS (dietas_plantillas/{templateId})
+// =============================================================================
+async function listarPlantillasDietas() {
+  if (!estadoAdmin.esAdminVerificado) return [];
+  const snap = await getDocs(collection(db, 'dietas_plantillas'));
+  const lista = [];
+  snap.forEach((d) => lista.push(d.data()));
+  return lista.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+}
+
+async function guardarPlantillaDieta(plantillaRaw, existingId) {
+  if (!estadoAdmin.esAdminVerificado) throw new Error('Sesión de entrenador requerida.');
+  const now = new Date().toISOString();
+  const base = prepararDietaLimpia('tpl', plantillaRaw || {});
+  const id = existingId
+    ? String(existingId).slice(0, 80)
+    : ('d_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6)).slice(0, 80);
+  let createdAt = now;
+  if (existingId) {
+    try {
+      const prevSnap = await getDoc(doc(db, 'dietas_plantillas', id));
+      if (prevSnap.exists() && prevSnap.data().createdAt) createdAt = prevSnap.data().createdAt;
+    } catch (e) {}
+  }
+  const payload = {
+    id: id,
+    titulo: String(base.titulo || 'Plantilla Nutricional CGM').trim().slice(0, 120),
+    createdAt: createdAt,
+    updatedAt: now,
+    pdfUrl: base.pdfUrl || '',
+    pdfNombre: base.pdfNombre || '',
+    metaAguaLitros: typeof base.metaAguaLitros === 'number' ? base.metaAguaLitros : 3,
+    restricciones: Array.isArray(base.restricciones) ? base.restricciones : [],
+    suplementacion: Array.isArray(base.suplementacion) ? base.suplementacion : [],
+    comidas: Array.isArray(base.comidas) ? base.comidas : [],
+    notas: Array.isArray(base.notas) ? base.notas : [],
+    etiqueta: String((plantillaRaw && plantillaRaw.etiqueta) || '').trim().slice(0, 60)
+  };
+  await setDoc(doc(db, 'dietas_plantillas', id), payload);
+  return payload;
+}
+
+async function eliminarPlantillaDieta(templateId) {
+  if (!estadoAdmin.esAdminVerificado || !templateId) throw new Error('Sesión de entrenador requerida.');
+  await deleteDoc(doc(db, 'dietas_plantillas', templateId));
+  return true;
+}
+
 async function listarEjerciciosNube() {
   if (!estadoAdmin.esAdminVerificado) return [];
   const snap = await getDocs(collection(db, 'exercises'));
@@ -871,6 +920,9 @@ window.CGM_FIREBASE_ADMIN = {
   guardarDietaCliente,
   restaurarVersionDieta,
   eliminarDietaCliente,
+  listarPlantillasDietas,
+  guardarPlantillaDieta,
+  eliminarPlantillaDieta,
   listarEjerciciosNube,
   guardarEjercicioNube,
   sincronizarCatalogoEjerciciosExcel,

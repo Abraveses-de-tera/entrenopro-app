@@ -157,6 +157,22 @@ rules_version = '2';
 //   - notas: list | null (optional, <= 30 items)
 //   - resumenCambios: string | null (optional, <= 500 chars)
 //
+// Collection: dietas_plantillas
+// Document ID: {templateId} (1..80 chars)
+// Fields (Reusable diet templates library "Almacén de Dietas"; strictly Admin-only):
+//   - id: string (required, 1..80 chars, == templateId, immutable on update)
+//   - titulo: string (required, 1..120 chars)
+//   - createdAt: string | timestamp (required, immutable on update)
+//   - updatedAt: string | timestamp (required)
+//   - pdfUrl: string | null (optional, <= 600 chars, valid http(s) URL or '')
+//   - pdfNombre: string | null (optional, <= 160 chars)
+//   - metaAguaLitros: int | float | null (optional, 0.5..12)
+//   - restricciones: list | null (optional, <= 30 items)
+//   - suplementacion: list | null (optional, <= 20 items)
+//   - comidas: list (required, <= 14 items)
+//   - notas: list | null (optional, <= 30 items)
+//   - etiqueta: string | null (optional, <= 60 chars)
+//
 // ===============================================================
 
 service cloud.firestore {
@@ -579,6 +595,53 @@ service cloud.firestore {
         isValidOptionalNullableString(data, 'resumenCambios', 500);
     }
 
+    function isValidDietaPlantilla(data, templateId) {
+      return data.keys().hasOnly([
+          'id', 'titulo', 'createdAt', 'updatedAt', 'pdfUrl', 'pdfNombre',
+          'metaAguaLitros', 'restricciones', 'suplementacion', 'comidas',
+          'notas', 'etiqueta'
+        ]) &&
+        data.keys().hasAll([
+          'id', 'titulo', 'createdAt', 'updatedAt', 'comidas'
+        ]) &&
+        isValidDocId(data.id) &&
+        data.id == templateId &&
+        data.titulo is string &&
+        data.titulo.size() >= 1 &&
+        data.titulo.size() <= 120 &&
+        isValidDateOrTimestamp(data.createdAt) &&
+        isValidDateOrTimestamp(data.updatedAt) &&
+        isValidOptionalNullableUrl(data, 'pdfUrl', 600) &&
+        isValidOptionalNullableString(data, 'pdfNombre', 160) &&
+        isValidOptionalNullableString(data, 'etiqueta', 60) &&
+        (
+          !('metaAguaLitros' in data) ||
+          data.metaAguaLitros == null ||
+          (
+            (data.metaAguaLitros is int || data.metaAguaLitros is float) &&
+            data.metaAguaLitros >= 0.5 &&
+            data.metaAguaLitros <= 12
+          )
+        ) &&
+        (
+          !('restricciones' in data) ||
+          data.restricciones == null ||
+          (data.restricciones is list && data.restricciones.size() <= 30)
+        ) &&
+        (
+          !('suplementacion' in data) ||
+          data.suplementacion == null ||
+          (data.suplementacion is list && data.suplementacion.size() <= 20)
+        ) &&
+        data.comidas is list &&
+        data.comidas.size() <= 14 &&
+        (
+          !('notas' in data) ||
+          data.notas == null ||
+          (data.notas is list && data.notas.size() <= 30)
+        );
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -748,7 +811,21 @@ service cloud.firestore {
       }
     }
 
-    // 13. Default deny for all other paths
+    // 13. Reusable diet templates library "Almacén de Dietas" (strictly Admin-only)
+    match /dietas_plantillas/{templateId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidDocId(templateId) &&
+        isValidDietaPlantilla(request.resource.data, templateId);
+      allow update: if isAdmin() &&
+        isValidDocId(templateId) &&
+        isValidDietaPlantilla(request.resource.data, templateId) &&
+        request.resource.data.id == resource.data.id &&
+        request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAdmin();
+    }
+
+    // 14. Default deny for all other paths
     match /{document=**} {
       allow read, write: if false;
     }

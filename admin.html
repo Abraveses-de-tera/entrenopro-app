@@ -9,7 +9,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=73">
+  <link rel="stylesheet" href="styles.css?v=75">
 </head>
 <body class="admin-body">
 
@@ -398,10 +398,48 @@
             <textarea id="dietNotesEditor" class="form-input" rows="4" placeholder="Beber al menos 3 litros de agua al día.&#10;1 comida libre controlada el fin de semana."></textarea>
           </div>
 
-          <div style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; margin-top:14px;">
+          <div id="dietEditingTemplateBanner" class="diet-template-edit-banner" style="display:none;">
+            <div>
+              <strong>Editando plantilla del Almacén:</strong> <span id="dietEditingTemplateName"></span>
+              <small style="display:block; color:var(--text-dim);">Al pulsar "Guardar plantilla" actualizarás esta plantilla reutilizable.</small>
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button id="btnDietUpdateTemplate" type="button" class="btn-primary-sm">Guardar plantilla</button>
+              <button id="btnDietCancelTemplateEdit" type="button" class="btn-secondary-sm">Salir</button>
+            </div>
+          </div>
+
+          <div style="display:flex; gap:8px; justify-content:space-between; align-items:center; flex-wrap:wrap; margin-top:14px;">
+            <button id="btnDietSaveToLibrary" type="button" class="btn-secondary">Guardar en Almacén</button>
             <button id="btnDietSavePublish" type="submit" class="btn-primary">Guardar y publicar dieta</button>
           </div>
         </form>
+
+        <div class="card-block" id="dietWarehouseCard">
+          <div class="card-header-row" style="gap:10px; flex-wrap:wrap;">
+            <div>
+              <h3 class="card-title" style="font-size:15px;">3. Almacén de Dietas <span id="dietWarehouseCountBadge" class="badge-info" style="margin-left:6px;">0</span></h3>
+              <small style="font-size:11px; color:var(--text-dim);">Administra todas tus plantillas reutilizables y las dietas asignadas a clientes: edita, clona o elimina en un clic.</small>
+            </div>
+          </div>
+          <div style="margin:10px 0 12px;">
+            <input type="text" id="dietWarehouseSearch" class="form-input" placeholder="Buscar por nombre de dieta, etiqueta o cliente...">
+          </div>
+
+          <div class="diet-warehouse-block">
+            <div class="diet-editor-section-head">
+              <h4>Plantillas guardadas</h4>
+            </div>
+            <div id="dietTemplatesList" class="diet-warehouse-list"></div>
+          </div>
+
+          <div class="diet-warehouse-block" style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border-subtle);">
+            <div class="diet-editor-section-head">
+              <h4>Dietas asignadas a clientes</h4>
+            </div>
+            <div id="dietAssignedWarehouseList" class="diet-warehouse-list"></div>
+          </div>
+        </div>
 
         <div class="card-block" id="dietHistoryCard" style="display:none;">
           <div class="card-header-row">
@@ -1049,7 +1087,7 @@
   <script src="js/dieta-parser.js?v=74"></script>
   <script src="js/pdf-parser.js?v=73"></script>
   <script src="js/excel-catalog-importer.js?v=73"></script>
-  <script type="module" src="js/firebase-admin.js?v=73"></script>
-  <script src="js/admin-app.js?v=73"></script>
+  <script type="module" src="js/firebase-admin.js?v=75"></script>
+  <script src="js/admin-app.js?v=75"></script>
 </body>
 </html>
