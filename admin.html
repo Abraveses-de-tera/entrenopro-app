@@ -9,7 +9,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=72">
+  <link rel="stylesheet" href="styles.css?v=73">
 </head>
 <body class="admin-body">
 
@@ -103,6 +103,10 @@
         <button type="button" class="admin-nav-btn" data-admin-tab="admin-tab-routines">
           <svg class="svg-icon svg-icon-sm" style="color:#f6dc92;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
           Rutinas y PDF
+        </button>
+        <button type="button" class="admin-nav-btn" data-admin-tab="admin-tab-diets">
+          <svg class="svg-icon svg-icon-sm" style="color:#34d399;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a4 4 0 0 0-4 4c0 2 1 3 2 4l-2 10h8l-2-10c1-1 2-2 2-4a4 4 0 0 0-4-4Z"/><path d="M6 12h12"/></svg>
+          Dietas
         </button>
         <button type="button" class="admin-nav-btn" data-admin-tab="admin-tab-exercises">
           <svg class="svg-icon svg-icon-sm" style="color:#4ade80;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8" fill="currentColor" fill-opacity="0.25"/></svg>
@@ -268,6 +272,145 @@
           <div id="adminMasterRoutinesList" class="routines-list-wrap">
             <p class="helper-text">Cargando biblioteca...</p>
           </div>
+        </div>
+      </section>
+
+      <!-- ===============================================================
+           SECCIÓN 2B: NUTRICIÓN Y DIETAS (PDF.JS + EDITOR + HISTORIAL)
+           =============================================================== -->
+      <section id="admin-tab-diets" class="tab-view">
+        <div class="card-block">
+          <div class="card-header-row" style="gap:10px; flex-wrap:wrap;">
+            <div class="card-title-with-ico">
+              <span class="ui-ico-badge ico-emerald" aria-hidden="true">
+                <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a4 4 0 0 0-4 4c0 2 1 3 2 4l-2 10h8l-2-10c1-1 2-2 2-4a4 4 0 0 0-4-4Z"/><path d="M6 12h12"/></svg>
+              </span>
+              <div>
+                <h2 class="card-title">Nutrición y Dietas</h2>
+                <small style="font-size:11px; color:var(--text-dim);">Sube un PDF, revisa y edita comidas, suplementos, agua y restricciones antes de publicar.</small>
+              </div>
+            </div>
+            <button id="btnDietNewEmpty" type="button" class="btn-secondary-sm">+ Nueva dieta vacía</button>
+          </div>
+
+          <div class="admin-diet-select-row">
+            <div style="flex:1; min-width:220px;">
+              <label class="input-label" for="dietClientSelect">Cliente</label>
+              <select id="dietClientSelect" class="form-select"></select>
+            </div>
+            <div style="flex:1; min-width:220px;">
+              <label class="input-label" for="dietCloneSelect">Clonar dieta de otro cliente</label>
+              <div style="display:flex; gap:6px;">
+                <select id="dietCloneSelect" class="form-select" style="flex:1;"></select>
+                <button id="btnDietCloneFromClient" type="button" class="btn-secondary-sm" style="white-space:nowrap;">Clonar</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="dietClientStatusBox" class="diet-status-box" style="display:none;"></div>
+          <div id="dietRestrictionsAlertBox" class="diet-restrictions-alert" style="display:none;"></div>
+
+          <div id="dietQuickActionsBar" class="diet-admin-actions-bar" style="display:none;">
+            <button id="btnDietSendWa" type="button" class="btn-whatsapp-sm">WhatsApp dieta</button>
+            <button id="btnDietDelete" type="button" class="btn-danger-ghost">Eliminar dieta</button>
+          </div>
+        </div>
+
+        <div class="card-block" id="dietPdfUploadCard">
+          <div class="card-header-row">
+            <div>
+              <h3 class="card-title" style="font-size:15px;">1. Importar desde PDF (automático y editable)</h3>
+              <small style="font-size:11px; color:var(--text-dim);">Detecta Suplementación, Comidas, Opciones, Notas y meta de agua respetando la posición del texto.</small>
+            </div>
+          </div>
+          <div id="dietPdfDropZone" class="pdf-drop-zone" style="margin-top:10px; padding:18px 14px;">
+            <div style="margin-bottom:6px; color:var(--accent);">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+            </div>
+            <strong>Arrastra el PDF de la dieta aquí o pulsa para seleccionarlo</strong>
+            <small>Lectura 100 % privada en tu navegador · Siempre verás una vista previa editable antes de guardar</small>
+            <input type="file" id="dietPdfFileInput" accept=".pdf,application/pdf" style="display:none;">
+          </div>
+          <div id="dietPdfStatusBox" class="pdf-status-box" style="display:none; margin-top:10px;">
+            <span id="dietPdfStatusText">Analizando PDF...</span>
+          </div>
+          <details id="dietRawTextWrap" class="diet-raw-details" style="display:none;">
+            <summary>Ver texto extraído del PDF</summary>
+            <pre id="dietRawTextPre" class="diet-raw-pre"></pre>
+          </details>
+        </div>
+
+        <form id="dietEditorForm" class="card-block" autocomplete="off">
+          <div class="card-header-row" style="margin-bottom:10px; flex-wrap:wrap; gap:8px;">
+            <div>
+              <h3 class="card-title" style="font-size:15px;">2. Editor de la Dieta (Vista previa antes de publicar)</h3>
+              <small style="font-size:11px; color:var(--text-dim);">Edita cualquier dato directamente sin tener que volver a subir el PDF.</small>
+            </div>
+            <button id="btnDietSavePublishTop" type="button" class="btn-primary-sm">Guardar y publicar</button>
+          </div>
+
+          <div class="builder-meta-grid">
+            <div>
+              <label class="input-label" for="dietTitleInput">Título del plan</label>
+              <input type="text" id="dietTitleInput" class="form-input" placeholder="Ej. Plan Nutricional · Definición">
+            </div>
+            <div>
+              <label class="input-label" for="dietWaterGoalInput">Meta diaria de agua (litros)</label>
+              <input type="number" id="dietWaterGoalInput" class="form-input" step="0.5" min="0.5" max="12" value="3">
+            </div>
+          </div>
+
+          <div class="form-stack" style="margin-top:10px;">
+            <div>
+              <label class="input-label" for="dietPdfUrlInput">Enlace al PDF original (opcional · Cloudflare R2 / Google Drive / HTTPS)</label>
+              <input type="url" id="dietPdfUrlInput" class="form-input" placeholder="https://... (si pegas un enlace de Drive se abre dentro de la app)">
+            </div>
+            <div>
+              <label class="input-label" for="dietRestrictionsInput">Restricciones, alergias o preferencias del cliente (separadas por comas)</label>
+              <input type="text" id="dietRestrictionsInput" class="form-input" placeholder="Ej. Sin lactosa, alérgico a frutos secos, no le gusta el brócoli">
+            </div>
+            <div>
+              <label class="input-label" for="dietChangesSummaryInput">¿Qué ha cambiado? (opcional · aparece en el aviso del cliente)</label>
+              <input type="text" id="dietChangesSummaryInput" class="form-input" placeholder="Ej. Subimos carbohidratos en la comida 2 y quitamos la cena libre">
+            </div>
+          </div>
+
+          <div class="diet-editor-section">
+            <div class="diet-editor-section-head">
+              <h4>Suplementación diaria</h4>
+              <button id="btnDietAddSupplement" type="button" class="btn-secondary-sm">+ Añadir momento</button>
+            </div>
+            <div id="dietSupplementsEditor" class="diet-editor-stack"></div>
+          </div>
+
+          <div class="diet-editor-section">
+            <div class="diet-editor-section-head">
+              <h4>Comidas y opciones</h4>
+              <button id="btnDietAddMeal" type="button" class="btn-secondary-sm">+ Añadir comida</button>
+            </div>
+            <div id="dietMealsEditor" class="diet-editor-stack"></div>
+          </div>
+
+          <div class="diet-editor-section">
+            <div class="diet-editor-section-head">
+              <h4>Notas del entrenador (una por línea)</h4>
+            </div>
+            <textarea id="dietNotesEditor" class="form-input" rows="4" placeholder="Beber al menos 3 litros de agua al día.&#10;1 comida libre controlada el fin de semana."></textarea>
+          </div>
+
+          <div style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; margin-top:14px;">
+            <button id="btnDietSavePublish" type="submit" class="btn-primary">Guardar y publicar dieta</button>
+          </div>
+        </form>
+
+        <div class="card-block" id="dietHistoryCard" style="display:none;">
+          <div class="card-header-row">
+            <div>
+              <h3 class="card-title" style="font-size:15px;">Historial de versiones</h3>
+              <small style="font-size:11px; color:var(--text-dim);">Cada vez que publicas cambios, la versión anterior se guarda aquí para restaurarla en un clic.</small>
+            </div>
+          </div>
+          <div id="dietHistoryList" class="diet-history-list"></div>
         </div>
       </section>
 
@@ -861,6 +1004,37 @@
     </div>
   </div>
 
+  <!-- Modal Enviar Aviso de Dieta por WhatsApp -->
+  <div id="shareDietWhatsAppModal" class="modal-overlay">
+    <div class="modal-content" style="max-width:480px;">
+      <div class="modal-header">
+        <div>
+          <span class="badge-gold">WhatsApp · Nutrición y Dieta</span>
+          <h3 id="waDietModalTitle" style="margin-top:4px;">Avisar nueva dieta</h3>
+        </div>
+        <button id="closeWaDietModalBtn" type="button" class="modal-close-btn">✕</button>
+      </div>
+      <div class="modal-body-scroll">
+        <p class="helper-text">Avisa a tu cliente de que ya tiene su nueva dieta lista en la pestaña Dieta de la app:</p>
+        <div class="form-stack" style="margin-bottom:10px;">
+          <div>
+            <label class="input-label" for="waDietPhoneInput">Teléfono WhatsApp del cliente (opcional, ej. 34600112233)</label>
+            <input type="tel" id="waDietPhoneInput" class="form-input" placeholder="Déjalo vacío para elegir el contacto en WhatsApp">
+          </div>
+        </div>
+        <label class="input-label" for="waDietPreviewTextarea">Mensaje a enviar</label>
+        <textarea id="waDietPreviewTextarea" class="form-input" rows="8" style="font-size:12px; line-height:1.45;"></textarea>
+      </div>
+      <div class="modal-footer" style="flex-direction:column; gap:8px;">
+        <a id="btnSendDietWhatsApp" href="#" target="_blank" rel="noopener noreferrer" class="btn-whatsapp" style="width:100%;">Enviar por WhatsApp</a>
+        <div style="display:flex; gap:8px; width:100%;">
+          <button id="btnCopyWaDietText" type="button" class="btn-secondary" style="flex:1;">Copiar texto</button>
+          <button id="btnDoneWaDietModal" type="button" class="btn-primary" style="flex:1;">Cerrar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast de Notificaciones -->
   <div id="appToast" class="app-toast"></div>
 
@@ -868,12 +1042,14 @@
   <script src="lib/pdf.min.js"></script>
   <script src="lib/pdf.worker.min.js"></script>
   <script src="lib/xlsx.mini.min.js"></script>
-  <script src="js/video-utils.js?v=72"></script>
-  <script src="js/ejercicios-db.js?v=72"></script>
-  <script src="js/charts.js?v=72"></script>
-  <script src="js/pdf-parser.js?v=72"></script>
-  <script src="js/excel-catalog-importer.js?v=72"></script>
-  <script type="module" src="js/firebase-admin.js?v=72"></script>
-  <script src="js/admin-app.js?v=72"></script>
+  <script src="js/video-utils.js?v=73"></script>
+  <script src="js/ejercicios-db.js?v=73"></script>
+  <script src="js/charts.js?v=73"></script>
+  <script src="js/dietas.js?v=73"></script>
+  <script src="js/dieta-parser.js?v=73"></script>
+  <script src="js/pdf-parser.js?v=73"></script>
+  <script src="js/excel-catalog-importer.js?v=73"></script>
+  <script type="module" src="js/firebase-admin.js?v=73"></script>
+  <script src="js/admin-app.js?v=73"></script>
 </body>
 </html>

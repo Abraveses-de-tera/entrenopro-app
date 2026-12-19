@@ -43,6 +43,7 @@
   var escuchar = Utils.escuchar || function(el, ev, fn) { if (el) el.addEventListener(ev, fn); };
   var mostrarToast = Utils.mostrarToast || function() {};
   var escaparHTML = Utils.escaparHTML || function(str) { return String(str || ''); };
+  var formatearFechaCorta = Utils.formatearFechaCorta || function(iso) { return String(iso || ''); };
 
   var SVG = {
     share: '<svg class="svg-icon svg-icon-sm" style="color:#4ade80;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
@@ -346,6 +347,14 @@
     vibrar([15]);
 
     if (tabId === 'tab-progress') renderizarPestanaProgreso();
+    if (tabId === 'tab-diet') {
+      renderizarPestanaDieta();
+      var dietaAct = obtenerDietaClienteActual();
+      if (dietaAct && dietaAct.leidoPorUsuario === false && ClientCloud() && ClientCloud().marcarDietaLeida) {
+        if ($('dietNavUnreadDot')) $('dietNavUnreadDot').style.display = 'none';
+        ClientCloud().marcarDietaLeida().catch(function() {});
+      }
+    }
     if (tabId === 'tab-exercises') renderizarCatalogoVideos();
     if (tabId === 'tab-tools') actualizarCalculadoras();
     if (tabId === 'tab-account') renderizarMiCuenta();
@@ -385,10 +394,379 @@
       renderizarLobbyRutinaAsignada(est);
     }
 
+    renderizarPestanaDieta(est);
     renderizarPestanaProgreso(est);
     renderizarCatalogoVideos();
     renderizarUtilidadesCliente();
     renderizarMiCuenta(est);
+  }
+
+  // ===========================================================================
+  // PESTAÑA DIETA (NUTRICIÓN, SUPLEMENTACIÓN, HIDRATACIÓN Y LISTA DE COMPRA)
+  // ===========================================================================
+  var dietaBannerCerrado = false;
+  var shopOpcionesSeleccion = {};
+
+  function DietasUtil() {
+    return global.CGM_DIETAS || null;
+  }
+
+  function obtenerDietaClienteActual(estadoAuth) {
+    var est = estadoAuth || (ClientCloud() ? ClientCloud().obtenerEstado() : null);
+    if (est && est.dietaActual) return est.dietaActual;
+    var util = DietasUtil();
+    if (util && clienteActualId) return util.leerCacheDieta(clienteActualId);
+    return null;
+  }
+
+  function actualizarIndicadorDietaNoLeida(dieta) {
+    var noLeida = !!(dieta && dieta.leidoPorUsuario === false);
+    var dot = $('dietNavUnreadDot');
+    var banner = $('dietUpdateBanner');
+    var sub = $('dietUpdateBannerSub');
+    if (dot) dot.style.display = noLeida ? 'block' : 'none';
+    if (banner) {
+      banner.style.display = (noLeida && !dietaBannerCerrado) ? 'flex' : 'none';
+    }
+    if (sub && noLeida) {
+      sub.textContent = dieta.resumenCambios
+        ? dieta.resumenCambios
+        : 'Revisa los cambios que ha publicado tu entrenador.';
+    }
+  }
+
+  function renderizarAguaHoy(dieta) {
+    var util = DietasUtil();
+    if (!util) return;
+    var estDia = util.leerEstadoDiario(clienteActualId || 'local');
+    var metaLitros = (dieta && parseFloat(dieta.metaAguaLitros)) || 3;
+    var metaMl = Math.max(500, Math.round(metaLitros * 1000));
+    var actualMl = Math.max(0, parseInt(estDia.aguaMl, 10) || 0);
+    var pct = Math.min(100, Math.round((actualMl / metaMl) * 100));
+    if ($('dietWaterFill')) $('dietWaterFill').style.width = pct + '%';
+    if ($('dietWaterText')) {
+      $('dietWaterText').textContent = (actualMl / 1000).toFixed(2).replace(/\.?0+$/, '') + ' / ' + metaLitros + ' L (' + pct + '%)';
+    }
+  }
+
+  function renderizarPestanaDieta(estadoAuth) {
+    var util = DietasUtil();
+    var dieta = obtenerDietaClienteActual(estadoAuth);
+    var emptyCard = $('dietEmptyCard');
+    var activeWrap = $('dietActiveContent');
+
+    actualizarIndicadorDietaNoLeida(dieta);
+
+    if (!dieta || (!util)) {
+      if (emptyCard) emptyCard.style.display = 'block';
+      if (activeWrap) activeWrap.style.display = 'none';
+      return;
+    }
+
+    if (emptyCard) emptyCard.style.display = 'none';
+    if (activeWrap) activeWrap.style.display = 'block';
+
+    var estDia = util.leerEstadoDiario(clienteActualId || 'local');
+
+    if ($('dietTitleDisplay')) $('dietTitleDisplay').textContent = dieta.titulo || 'Plan Nutricional CGM';
+    if ($('dietMetaDisplay')) {
+      var fTxt = dieta.updatedAt ? formatearFechaCorta(dieta.updatedAt) : '';
+      $('dietMetaDisplay').textContent = 'Versión ' + (dieta.version || 1) + (fTxt ? (' · Actualizada ' + fTxt) : '');
+    }
+
+    var restEl = $('dietRestrictionsChips');
+    if (restEl) {
+      var rest = Array.isArray(dieta.restricciones) ? dieta.restricciones : [];
+      if (rest.length > 0) {
+        restEl.style.display = 'flex';
+        restEl.innerHTML = rest.map(function(r) {
+          return '<span class="diet-restriction-chip">' + escaparHTML(r) + '</span>';
+        }).join('');
+      } else {
+        restEl.style.display = 'none';
+      }
+    }
+
+    var visor = util.resolverPdfVisor(dieta.pdfUrl);
+    if ($('btnDietOpenPdf')) {
+      $('btnDietOpenPdf').style.display = visor.tienePdf ? 'inline-flex' : 'none';
+    }
+
+    renderizarAguaHoy(dieta);
+
+    // Suplementación diaria
+    var supCard = $('dietSupplementsCard');
+    var supList = $('dietSupplementsList');
+    var sups = Array.isArray(dieta.suplementacion) ? dieta.suplementacion : [];
+    if (supCard && supList) {
+      if (sups.length === 0) {
+        supCard.style.display = 'none';
+      } else {
+        supCard.style.display = 'block';
+        supList.innerHTML = sups.map(function(blk, bIdx) {
+          var items = Array.isArray(blk.items) ? blk.items : [];
+          var hechos = 0;
+          var rowsHtml = items.map(function(it, iIdx) {
+            var key = bIdx + '_' + iIdx;
+            var checked = !!estDia.suplementos[key];
+            if (checked) hechos++;
+            return '<label class="diet-check-row' + (checked ? ' is-done' : '') + '">' +
+              '<input type="checkbox" class="diet-sup-check" data-sup-key="' + key + '"' + (checked ? ' checked' : '') + '>' +
+              '<span>' + escaparHTML(it) + '</span>' +
+            '</label>';
+          }).join('');
+          return '<details class="diet-sup-accordion"' + (hechos < items.length ? ' open' : '') + '>' +
+            '<summary class="diet-sup-summary">' +
+              '<strong>' + escaparHTML(blk.momento || 'Suplementación') + '</strong>' +
+              '<span class="diet-sup-count">' + hechos + '/' + items.length + '</span>' +
+            '</summary>' +
+            '<div class="diet-sup-body">' + rowsHtml + '</div>' +
+          '</details>';
+        }).join('');
+      }
+    }
+
+    // Comidas con selector de opciones
+    var mealsCard = $('dietMealsCard');
+    var mealsList = $('dietMealsList');
+    var comidas = Array.isArray(dieta.comidas) ? dieta.comidas : [];
+    if (mealsCard && mealsList) {
+      if (comidas.length === 0) {
+        mealsCard.style.display = 'none';
+      } else {
+        mealsCard.style.display = 'block';
+        mealsList.innerHTML = comidas.map(function(cm, mIdx) {
+          var ops = Array.isArray(cm.opciones) && cm.opciones.length > 0 ? cm.opciones : [{ titulo: 'Opción 1', items: [] }];
+          var selIdx = parseInt(estDia.opciones[mIdx], 10);
+          if (isNaN(selIdx) || selIdx < 0 || selIdx >= ops.length) selIdx = 0;
+          var hecha = !!estDia.comidas[mIdx];
+          var opActiva = ops[selIdx];
+
+          var pillsHtml = ops.length > 1
+            ? ('<div class="diet-option-pills" role="tablist">' + ops.map(function(op, oIdx) {
+                return '<button type="button" class="diet-opt-pill' + (oIdx === selIdx ? ' active' : '') + '" data-meal-idx="' + mIdx + '" data-opt-idx="' + oIdx + '">' + escaparHTML(op.titulo || ('Opción ' + (oIdx + 1))) + '</button>';
+              }).join('') + '</div>')
+            : '';
+
+          var itemsHtml = (Array.isArray(opActiva.items) && opActiva.items.length > 0)
+            ? ('<ul class="diet-meal-items">' + opActiva.items.map(function(it) {
+                return '<li>' + escaparHTML(it) + '</li>';
+              }).join('') + '</ul>')
+            : '<p class="helper-text" style="margin:6px 0 0;">Sin ingredientes detallados en esta opción.</p>';
+
+          return '<article class="diet-meal-card' + (hecha ? ' is-done' : '') + '">' +
+            '<div class="diet-meal-head">' +
+              '<label class="diet-meal-check-label">' +
+                '<input type="checkbox" class="diet-meal-done-check" data-meal-idx="' + mIdx + '"' + (hecha ? ' checked' : '') + '>' +
+                '<strong>' + escaparHTML(cm.nombre || ('Comida ' + (mIdx + 1))) + '</strong>' +
+              '</label>' +
+              '<span class="diet-meal-status">' + (hecha ? 'Hecha' : 'Pendiente') + '</span>' +
+            '</div>' +
+            pillsHtml +
+            itemsHtml +
+          '</article>';
+        }).join('');
+      }
+    }
+
+    // Notas del entrenador
+    var notesCard = $('dietNotesCard');
+    var notesList = $('dietNotesList');
+    var notas = Array.isArray(dieta.notas) ? dieta.notas : [];
+    if (notesCard && notesList) {
+      if (notas.length === 0) {
+        notesCard.style.display = 'none';
+      } else {
+        notesCard.style.display = 'block';
+        notesList.innerHTML = notas.map(function(n) {
+          return '<li>' + escaparHTML(n) + '</li>';
+        }).join('');
+      }
+    }
+  }
+
+  function abrirModalPdfDieta() {
+    var util = DietasUtil();
+    var dieta = obtenerDietaClienteActual();
+    if (!util || !dieta) return;
+    var visor = util.resolverPdfVisor(dieta.pdfUrl);
+    if (!visor.tienePdf) return mostrarToast('No hay un PDF adjunto en esta dieta.');
+    if ($('dietPdfModalTitle')) $('dietPdfModalTitle').textContent = dieta.titulo || 'PDF de tu dieta';
+    if ($('dietPdfIframe')) $('dietPdfIframe').src = visor.embedUrl;
+    if ($('btnDietPdfOpenExt')) $('btnDietPdfOpenExt').href = visor.openUrl;
+    if ($('btnDietPdfDownload')) $('btnDietPdfDownload').href = visor.downloadUrl;
+    if ($('dietPdfModal')) $('dietPdfModal').classList.add('open');
+  }
+
+  function cerrarModalPdfDieta() {
+    if ($('dietPdfModal')) $('dietPdfModal').classList.remove('open');
+    if ($('dietPdfIframe')) $('dietPdfIframe').src = 'about:blank';
+  }
+
+  function renderizarListaCompraModal() {
+    var util = DietasUtil();
+    var dieta = obtenerDietaClienteActual();
+    if (!util || !dieta) return;
+    var dias = parseInt($('dietShopDaysSelect') && $('dietShopDaysSelect').value, 10) || 7;
+    var comidas = Array.isArray(dieta.comidas) ? dieta.comidas : [];
+    var estDia = util.leerEstadoDiario(clienteActualId || 'local');
+
+    var optsCont = $('dietShopOptionsList');
+    if (optsCont) {
+      optsCont.innerHTML = comidas.map(function(cm, mIdx) {
+        var ops = Array.isArray(cm.opciones) && cm.opciones.length > 0 ? cm.opciones : [{ titulo: 'Opción 1', items: [] }];
+        var cur = shopOpcionesSeleccion[mIdx] !== undefined ? shopOpcionesSeleccion[mIdx] : (parseInt(estDia.opciones[mIdx], 10) || 0);
+        if (cur >= ops.length) cur = 0;
+        shopOpcionesSeleccion[mIdx] = cur;
+        var selectOpts = ops.map(function(op, oIdx) {
+          return '<option value="' + oIdx + '"' + (cur === oIdx ? ' selected' : '') + '>' + escaparHTML(op.titulo || ('Opción ' + (oIdx + 1))) + '</option>';
+        }).join('') + '<option value="-1"' + (cur === -1 ? ' selected' : '') + '>No incluir</option>';
+        return '<div class="diet-shop-opt-row">' +
+          '<span>' + escaparHTML(cm.nombre || ('Comida ' + (mIdx + 1))) + '</span>' +
+          '<select class="form-select diet-shop-opt-select" data-meal-idx="' + mIdx + '">' + selectOpts + '</select>' +
+        '</div>';
+      }).join('');
+    }
+
+    var itemsCont = $('dietShopItemsList');
+    if (itemsCont) {
+      var lista = util.construirListaCompra(dieta, shopOpcionesSeleccion, dias);
+      var tachados = util.leerTachadosCompra(clienteActualId || 'local');
+      if (lista.length === 0) {
+        itemsCont.innerHTML = '<p class="helper-text" style="margin:4px 0;">Selecciona al menos una comida con ingredientes.</p>';
+      } else {
+        itemsCont.innerHTML = lista.map(function(it) {
+          var ch = !!tachados[it.clave];
+          return '<label class="diet-check-row' + (ch ? ' is-done' : '') + '">' +
+            '<input type="checkbox" class="diet-shop-check" data-shop-key="' + escaparHTML(it.clave) + '"' + (ch ? ' checked' : '') + '>' +
+            '<span>' + escaparHTML(it.texto) + '</span>' +
+          '</label>';
+        }).join('');
+      }
+    }
+  }
+
+  function registrarEventosDietaCliente() {
+    escuchar($('btnDismissDietBanner'), 'click', function() {
+      dietaBannerCerrado = true;
+      if ($('dietUpdateBanner')) $('dietUpdateBanner').style.display = 'none';
+    });
+
+    function sumarAgua(ml) {
+      var util = DietasUtil();
+      if (!util) return;
+      var estDia = util.leerEstadoDiario(clienteActualId || 'local');
+      estDia.aguaMl = Math.max(0, (parseInt(estDia.aguaMl, 10) || 0) + ml);
+      util.guardarEstadoDiario(clienteActualId || 'local', estDia);
+      renderizarAguaHoy(obtenerDietaClienteActual());
+      vibrar([12]);
+    }
+    escuchar($('btnWaterAdd250'), 'click', function() { sumarAgua(250); });
+    escuchar($('btnWaterAdd500'), 'click', function() { sumarAgua(500); });
+    escuchar($('btnWaterReset'), 'click', function() {
+      var util = DietasUtil();
+      if (!util) return;
+      var estDia = util.leerEstadoDiario(clienteActualId || 'local');
+      estDia.aguaMl = 0;
+      util.guardarEstadoDiario(clienteActualId || 'local', estDia);
+      renderizarAguaHoy(obtenerDietaClienteActual());
+      mostrarToast('Agua de hoy reiniciada');
+    });
+
+    var supCont = $('dietSupplementsList');
+    if (supCont) {
+      supCont.addEventListener('change', function(e) {
+        if (!e.target.classList.contains('diet-sup-check')) return;
+        var util = DietasUtil();
+        if (!util) return;
+        var key = e.target.dataset.supKey;
+        var estDia = util.leerEstadoDiario(clienteActualId || 'local');
+        estDia.suplementos[key] = e.target.checked;
+        util.guardarEstadoDiario(clienteActualId || 'local', estDia);
+        vibrar([12]);
+        renderizarPestanaDieta();
+      });
+    }
+
+    var mealsCont = $('dietMealsList');
+    if (mealsCont) {
+      mealsCont.addEventListener('click', function(e) {
+        var pill = e.target.closest('.diet-opt-pill');
+        if (!pill) return;
+        var util = DietasUtil();
+        if (!util) return;
+        var mIdx = parseInt(pill.dataset.mealIdx, 10);
+        var oIdx = parseInt(pill.dataset.optIdx, 10);
+        if (isNaN(mIdx) || isNaN(oIdx)) return;
+        var estDia = util.leerEstadoDiario(clienteActualId || 'local');
+        estDia.opciones[mIdx] = oIdx;
+        util.guardarEstadoDiario(clienteActualId || 'local', estDia);
+        vibrar([10]);
+        renderizarPestanaDieta();
+      });
+      mealsCont.addEventListener('change', function(e) {
+        if (!e.target.classList.contains('diet-meal-done-check')) return;
+        var util = DietasUtil();
+        if (!util) return;
+        var mIdx = parseInt(e.target.dataset.mealIdx, 10);
+        if (isNaN(mIdx)) return;
+        var estDia = util.leerEstadoDiario(clienteActualId || 'local');
+        estDia.comidas[mIdx] = e.target.checked;
+        util.guardarEstadoDiario(clienteActualId || 'local', estDia);
+        vibrar([14]);
+        renderizarPestanaDieta();
+      });
+    }
+
+    escuchar($('btnDietOpenPdf'), 'click', abrirModalPdfDieta);
+    escuchar($('closeDietPdfModalBtn'), 'click', cerrarModalPdfDieta);
+    escuchar($('dietPdfModal'), 'click', function(e) {
+      if (e.target === $('dietPdfModal')) cerrarModalPdfDieta();
+    });
+
+    escuchar($('btnDietOpenShopping'), 'click', function() {
+      shopOpcionesSeleccion = {};
+      renderizarListaCompraModal();
+      if ($('dietShoppingModal')) $('dietShoppingModal').classList.add('open');
+    });
+    escuchar($('closeDietShoppingBtn'), 'click', function() { $('dietShoppingModal').classList.remove('open'); });
+    escuchar($('btnCloseDietShoppingFooter'), 'click', function() { $('dietShoppingModal').classList.remove('open'); });
+    escuchar($('dietShoppingModal'), 'click', function(e) {
+      if (e.target === $('dietShoppingModal')) $('dietShoppingModal').classList.remove('open');
+    });
+    escuchar($('dietShopDaysSelect'), 'change', renderizarListaCompraModal);
+    var shopOptsCont = $('dietShopOptionsList');
+    if (shopOptsCont) {
+      shopOptsCont.addEventListener('change', function(e) {
+        if (!e.target.classList.contains('diet-shop-opt-select')) return;
+        var mIdx = parseInt(e.target.dataset.mealIdx, 10);
+        if (!isNaN(mIdx)) {
+          shopOpcionesSeleccion[mIdx] = parseInt(e.target.value, 10);
+          renderizarListaCompraModal();
+        }
+      });
+    }
+    var shopItemsCont = $('dietShopItemsList');
+    if (shopItemsCont) {
+      shopItemsCont.addEventListener('change', function(e) {
+        if (!e.target.classList.contains('diet-shop-check')) return;
+        var util = DietasUtil();
+        if (!util) return;
+        var k = e.target.dataset.shopKey;
+        var tachados = util.leerTachadosCompra(clienteActualId || 'local');
+        if (e.target.checked) tachados[k] = true;
+        else delete tachados[k];
+        util.guardarTachadosCompra(clienteActualId || 'local', tachados);
+        var row = e.target.closest('.diet-check-row');
+        if (row) row.classList.toggle('is-done', e.target.checked);
+      });
+    }
+    escuchar($('btnDietShopResetChecks'), 'click', function() {
+      var util = DietasUtil();
+      if (util) util.guardarTachadosCompra(clienteActualId || 'local', {});
+      renderizarListaCompraModal();
+      mostrarToast('Lista de la compra desmarcada');
+    });
   }
 
   function renderizarMiCuenta(estadoAuth) {
@@ -3201,7 +3579,7 @@
 
     // Service Worker & PWA install banner
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js?v=72').then(function(reg) {
+      navigator.serviceWorker.register('./sw.js?v=73').then(function(reg) {
         reg.addEventListener('updatefound', function() {
           var nuevoSw = reg.installing;
           if (!nuevoSw) return;
@@ -3274,6 +3652,7 @@
         }
       }
     });
+    registrarEventosDietaCliente();
   }
 
   async function iniciarAppCliente() {
@@ -3321,6 +3700,15 @@
         renderizarMiCuenta(c.obtenerEstado());
       }
     });
+    if (c.alCambiarDieta) {
+      c.alCambiarDieta(function(dietaActualizada) {
+        if (dietaActualizada && dietaActualizada.leidoPorUsuario === false) {
+          dietaBannerCerrado = false;
+          mostrarToast('¡Tu entrenador ha actualizado tu dieta!');
+        }
+        renderizarPestanaDieta(c.obtenerEstado());
+      });
+    }
     actualizarVistaPorEstadoAuth(c.obtenerEstado());
   }
 

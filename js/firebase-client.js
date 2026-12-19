@@ -73,11 +73,14 @@ let estadoCliente = {
   clientId: null,
   perfil: null,
   rutinaAsignada: null,
+  dietaActual: null,
   errorMensaje: null
 };
 
 let unsubRutina = null;
+let unsubDieta = null;
 let callbackCambioRutina = null;
+let callbackCambioDieta = null;
 let callbackCambioEstado = null;
 
 function emitirEstado() {
@@ -91,6 +94,10 @@ function detenerEscucha() {
   if (unsubRutina) {
     unsubRutina();
     unsubRutina = null;
+  }
+  if (unsubDieta) {
+    unsubDieta();
+    unsubDieta = null;
   }
 }
 
@@ -254,12 +261,13 @@ async function cargarDatosDeClienteAutenticado(user) {
     const qRut = query(collection(db, 'client_routines'), where('clientId', '==', clientId));
     const qLogs = query(collection(db, 'workout_logs'), where('clientId', '==', clientId));
 
-    const [profSnap, snapRut, snapEx, snapLogs, metSnap] = await Promise.all([
+    const [profSnap, snapRut, snapEx, snapLogs, metSnap, dietaSnap] = await Promise.all([
       getDoc(doc(db, 'profiles', clientId)),
       getDocs(qRut),
       getDocs(collection(db, 'exercises')).catch(() => null),
       getDocs(qLogs).catch(() => null),
-      getDoc(doc(db, 'client_metrics', clientId)).catch(() => null)
+      getDoc(doc(db, 'client_metrics', clientId)).catch(() => null),
+      getDoc(doc(db, 'dietas', clientId)).catch(() => null)
     ]);
 
     const perfil = profSnap.exists() ? profSnap.data() : { id: clientId, username: clientId, displayName: clientId, active: true };
@@ -337,6 +345,16 @@ async function cargarDatosDeClienteAutenticado(user) {
       } catch (e) {}
     }
 
+    const dietaActual = (dietaSnap && dietaSnap.exists()) ? dietaSnap.data() : null;
+    if (window.CGM_DIETAS) {
+      const cachePrev = window.CGM_DIETAS.leerCacheDieta(clientId);
+      if (dietaActual && (!cachePrev || (dietaActual.version || 0) >= (cachePrev.version || 0) || dietaActual.updatedAt !== cachePrev.updatedAt || dietaActual.leidoPorUsuario !== cachePrev.leidoPorUsuario)) {
+        window.CGM_DIETAS.guardarCacheDieta(clientId, dietaActual);
+      } else if (!dietaActual && dietaSnap) {
+        window.CGM_DIETAS.guardarCacheDieta(clientId, null);
+      }
+    }
+
     estadoCliente = {
       cargando: false,
       autenticado: true,
@@ -344,6 +362,7 @@ async function cargarDatosDeClienteAutenticado(user) {
       clientId: clientId,
       perfil: perfil,
       rutinaAsignada: asignacionActiva,
+      dietaActual: dietaActual || (window.CGM_DIETAS ? window.CGM_DIETAS.leerCacheDieta(clientId) : null),
       errorMensaje: null
     };
 
@@ -368,6 +387,23 @@ async function cargarDatosDeClienteAutenticado(user) {
       }
     }, () => {});
 
+    // Escuchar actualizaciones remotas en vivo de la dieta asignada
+    let primeraInstantaneaDieta = true;
+    unsubDieta = onSnapshot(doc(db, 'dietas', clientId), (snap) => {
+      if (primeraInstantaneaDieta) {
+        primeraInstantaneaDieta = false;
+        return;
+      }
+      const nuevaDieta = snap.exists() ? snap.data() : null;
+      estadoCliente.dietaActual = nuevaDieta;
+      if (window.CGM_DIETAS) {
+        window.CGM_DIETAS.guardarCacheDieta(clientId, nuevaDieta);
+      }
+      if (typeof callbackCambioDieta === 'function') {
+        callbackCambioDieta(nuevaDieta);
+      }
+    }, () => {});
+
     reintentarPendientes();
     emitirEstado();
   } catch (err) {
@@ -386,6 +422,7 @@ async function cargarDatosDeClienteAutenticado(user) {
             clientId: idGuardado,
             perfil: cache.perfil,
             rutinaAsignada: cache.rutinaActiva,
+            dietaActual: window.CGM_DIETAS ? window.CGM_DIETAS.leerCacheDieta(idGuardado) : null,
             errorMensaje: null
           };
           emitirEstado();
@@ -591,10 +628,25 @@ async function guardarMetricasCliente(pesosCorporales, notasEjercicios) {
   }
 }
 
+async function marcarDietaLeida() {
+  const clientId = estadoCliente.clientId;
+  if (!clientId || !auth.currentUser || !estadoCliente.dietaActual) return false;
+  if (estadoCliente.dietaActual.leidoPorUsuario === true) return true;
+  estadoCliente.dietaActual = Object.assign({}, estadoCliente.dietaActual, { leidoPorUsuario: true });
+  if (window.CGM_DIETAS) window.CGM_DIETAS.guardarCacheDieta(clientId, estadoCliente.dietaActual);
+  try {
+    await updateDoc(doc(db, 'dietas', clientId), { leidoPorUsuario: true });
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
 window.CGM_FIREBASE_CLIENT = {
   obtenerEstado: () => Object.assign({}, estadoCliente),
   alCambiarEstado: (fn) => { callbackCambioEstado = fn; },
   alCambiarRutina: (fn) => { callbackCambioRutina = fn; },
+  alCambiarDieta: (fn) => { callbackCambioDieta = fn; },
   loginConUsuario,
   cerrarSesion,
   cambiarMiContrasena,
@@ -602,6 +654,7 @@ window.CGM_FIREBASE_CLIENT = {
   actualizarEsfuerzoLog,
   eliminarWorkoutLog,
   guardarMetricasCliente,
+  marcarDietaLeida,
   reintentarPendientes
 };
 

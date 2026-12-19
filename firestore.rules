@@ -122,6 +122,41 @@ rules_version = '2';
 //   - trainerWhatsapp: string | null (optional, <= 24 chars)
 //   - updatedAt: string | timestamp (required)
 //
+// Collection: dietas
+// Document ID: {clientId} (normalized username, 3..40 chars)
+// Fields (Active client nutrition plan; Admin-managed, client read & mark-as-read only):
+//   - clientId: string (required, 3..40 chars, == clientId, immutable on update)
+//   - titulo: string (required, 1..120 chars)
+//   - createdAt: string | timestamp (required, immutable on update)
+//   - updatedAt: string | timestamp (required)
+//   - version: int (required, 1..10000)
+//   - leidoPorUsuario: bool (required; active client may only update this field to true)
+//   - comidas: list (required, <= 14 items)
+//   - pdfUrl: string | null (optional, <= 600 chars, valid http(s) URL or '')
+//   - pdfNombre: string | null (optional, <= 160 chars)
+//   - metaAguaLitros: int | float | null (optional, 0.5..12)
+//   - restricciones: list | null (optional, <= 30 items)
+//   - suplementacion: list | null (optional, <= 20 items)
+//   - notas: list | null (optional, <= 30 items)
+//   - resumenCambios: string | null (optional, <= 500 chars)
+//
+// Subcollection: dietas/{clientId}/historial
+// Document ID: {histId} (1..80 chars)
+// Fields (Immutable diet version snapshots; Admin-only, update disabled):
+//   - id: string (required, 1..80 chars, == histId)
+//   - clientId: string (required, 3..40 chars, == clientId)
+//   - version: int (required, 1..10000)
+//   - titulo: string (required, 1..120 chars)
+//   - updatedAt: string | timestamp (required)
+//   - comidas: list (required, <= 14 items)
+//   - pdfUrl: string | null (optional, <= 600 chars, valid http(s) URL or '')
+//   - pdfNombre: string | null (optional, <= 160 chars)
+//   - metaAguaLitros: int | float | null (optional, 0.5..12)
+//   - restricciones: list | null (optional, <= 30 items)
+//   - suplementacion: list | null (optional, <= 20 items)
+//   - notas: list | null (optional, <= 30 items)
+//   - resumenCambios: string | null (optional, <= 500 chars)
+//
 // ===============================================================
 
 service cloud.firestore {
@@ -440,6 +475,110 @@ service cloud.firestore {
         isValidDateOrTimestamp(data.updatedAt);
     }
 
+    function isValidDieta(data, clientId) {
+      return data.keys().hasOnly([
+          'clientId', 'titulo', 'updatedAt', 'createdAt', 'version',
+          'leidoPorUsuario', 'comidas', 'pdfUrl', 'pdfNombre',
+          'metaAguaLitros', 'restricciones', 'suplementacion', 'notas',
+          'resumenCambios'
+        ]) &&
+        data.keys().hasAll([
+          'clientId', 'titulo', 'updatedAt', 'createdAt', 'version',
+          'leidoPorUsuario', 'comidas'
+        ]) &&
+        isValidClientId(data.clientId) &&
+        data.clientId == clientId &&
+        data.titulo is string &&
+        data.titulo.size() >= 1 &&
+        data.titulo.size() <= 120 &&
+        isValidDateOrTimestamp(data.createdAt) &&
+        isValidDateOrTimestamp(data.updatedAt) &&
+        data.version is int &&
+        data.version >= 1 &&
+        data.version <= 10000 &&
+        data.leidoPorUsuario is bool &&
+        isValidOptionalNullableUrl(data, 'pdfUrl', 600) &&
+        isValidOptionalNullableString(data, 'pdfNombre', 160) &&
+        (
+          !('metaAguaLitros' in data) ||
+          data.metaAguaLitros == null ||
+          (
+            (data.metaAguaLitros is int || data.metaAguaLitros is float) &&
+            data.metaAguaLitros >= 0.5 &&
+            data.metaAguaLitros <= 12
+          )
+        ) &&
+        (
+          !('restricciones' in data) ||
+          data.restricciones == null ||
+          (data.restricciones is list && data.restricciones.size() <= 30)
+        ) &&
+        (
+          !('suplementacion' in data) ||
+          data.suplementacion == null ||
+          (data.suplementacion is list && data.suplementacion.size() <= 20)
+        ) &&
+        data.comidas is list &&
+        data.comidas.size() <= 14 &&
+        (
+          !('notas' in data) ||
+          data.notas == null ||
+          (data.notas is list && data.notas.size() <= 30)
+        ) &&
+        isValidOptionalNullableString(data, 'resumenCambios', 500);
+    }
+
+    function isValidDietaHistorial(data, clientId, histId) {
+      return data.keys().hasOnly([
+          'id', 'clientId', 'version', 'titulo', 'updatedAt', 'comidas',
+          'pdfUrl', 'pdfNombre', 'metaAguaLitros', 'restricciones',
+          'suplementacion', 'notas', 'resumenCambios'
+        ]) &&
+        data.keys().hasAll([
+          'id', 'clientId', 'version', 'titulo', 'updatedAt', 'comidas'
+        ]) &&
+        isValidDocId(data.id) &&
+        data.id == histId &&
+        isValidClientId(data.clientId) &&
+        data.clientId == clientId &&
+        data.version is int &&
+        data.version >= 1 &&
+        data.version <= 10000 &&
+        data.titulo is string &&
+        data.titulo.size() >= 1 &&
+        data.titulo.size() <= 120 &&
+        isValidDateOrTimestamp(data.updatedAt) &&
+        isValidOptionalNullableUrl(data, 'pdfUrl', 600) &&
+        isValidOptionalNullableString(data, 'pdfNombre', 160) &&
+        (
+          !('metaAguaLitros' in data) ||
+          data.metaAguaLitros == null ||
+          (
+            (data.metaAguaLitros is int || data.metaAguaLitros is float) &&
+            data.metaAguaLitros >= 0.5 &&
+            data.metaAguaLitros <= 12
+          )
+        ) &&
+        (
+          !('restricciones' in data) ||
+          data.restricciones == null ||
+          (data.restricciones is list && data.restricciones.size() <= 30)
+        ) &&
+        (
+          !('suplementacion' in data) ||
+          data.suplementacion == null ||
+          (data.suplementacion is list && data.suplementacion.size() <= 20)
+        ) &&
+        data.comidas is list &&
+        data.comidas.size() <= 14 &&
+        (
+          !('notas' in data) ||
+          data.notas == null ||
+          (data.notas is list && data.notas.size() <= 30)
+        ) &&
+        isValidOptionalNullableString(data, 'resumenCambios', 500);
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -575,7 +714,41 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // 11. Default deny for all other paths
+    // 11. Client nutrition plans / diets (Admin full access; active owning client can get and mark as read)
+    match /dietas/{clientId} {
+      allow get: if isAdmin() || isActiveClientOf(clientId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidClientId(clientId) &&
+        isValidDieta(request.resource.data, clientId);
+      allow update: if (
+          isAdmin() &&
+          isValidClientId(clientId) &&
+          isValidDieta(request.resource.data, clientId) &&
+          request.resource.data.clientId == resource.data.clientId &&
+          request.resource.data.createdAt == resource.data.createdAt
+        ) || (
+          isActiveClientOf(clientId) &&
+          isValidClientId(clientId) &&
+          isValidDieta(request.resource.data, clientId) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['leidoPorUsuario']) &&
+          request.resource.data.leidoPorUsuario == true
+        );
+      allow delete: if isAdmin();
+
+      // 12. Diet version history snapshots (Admin-only, immutable once created)
+      match /historial/{histId} {
+        allow read: if isAdmin();
+        allow create: if isAdmin() &&
+          isValidDocId(histId) &&
+          isValidClientId(clientId) &&
+          isValidDietaHistorial(request.resource.data, clientId, histId);
+        allow update: if false;
+        allow delete: if isAdmin();
+      }
+    }
+
+    // 13. Default deny for all other paths
     match /{document=**} {
       allow read, write: if false;
     }

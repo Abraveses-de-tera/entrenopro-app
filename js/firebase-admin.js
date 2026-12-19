@@ -603,6 +603,128 @@ async function listarTodasLasMetricasClientes() {
   }
 }
 
+// =============================================================================
+// GESTIÓN DE DIETAS Y PLANES NUTRICIONALES (dietas/{clientId} + /historial)
+// =============================================================================
+function prepararDietaLimpia(clientId, dietaRaw) {
+  if (window.CGM_DIETAS && window.CGM_DIETAS.normalizarDieta) {
+    return window.CGM_DIETAS.normalizarDieta(dietaRaw, clientId);
+  }
+  const now = new Date().toISOString();
+  return Object.assign({}, dietaRaw || {}, {
+    clientId: String(clientId),
+    titulo: String((dietaRaw && dietaRaw.titulo) || 'Plan Nutricional CGM').slice(0, 120),
+    createdAt: (dietaRaw && dietaRaw.createdAt) || now,
+    updatedAt: now,
+    version: parseInt((dietaRaw && dietaRaw.version) || 1, 10) || 1,
+    leidoPorUsuario: false,
+    comidas: Array.isArray(dietaRaw && dietaRaw.comidas) ? dietaRaw.comidas : []
+  });
+}
+
+async function listarTodasLasDietas() {
+  if (!estadoAdmin.esAdminVerificado) return {};
+  try {
+    const snap = await getDocs(collection(db, 'dietas'));
+    const mapa = {};
+    snap.forEach((d) => { mapa[d.id] = d.data(); });
+    return mapa;
+  } catch (e) {
+    return {};
+  }
+}
+
+async function obtenerDietaCliente(clientId) {
+  if (!estadoAdmin.esAdminVerificado || !clientId) return null;
+  try {
+    const snap = await getDoc(doc(db, 'dietas', clientId));
+    return snap.exists() ? snap.data() : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+async function listarHistorialDietasCliente(clientId) {
+  if (!estadoAdmin.esAdminVerificado || !clientId) return [];
+  try {
+    const snap = await getDocs(collection(db, 'dietas', clientId, 'historial'));
+    const lista = [];
+    snap.forEach((d) => lista.push(d.data()));
+    lista.sort((a, b) => (b.version || 0) - (a.version || 0) || String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+    return lista;
+  } catch (e) {
+    return [];
+  }
+}
+
+async function guardarDietaCliente(clientId, dietaRaw) {
+  if (!estadoAdmin.esAdminVerificado) throw new Error('Sesión de entrenador requerida.');
+  if (!clientId) throw new Error('Selecciona un cliente.');
+  const ref = doc(db, 'dietas', clientId);
+  const snapPrev = await getDoc(ref);
+  const now = new Date().toISOString();
+  let nextVer = 1;
+  let createdAt = now;
+
+  if (snapPrev.exists()) {
+    const prev = snapPrev.data();
+    createdAt = prev.createdAt || now;
+    const prevVer = Math.max(1, parseInt(prev.version, 10) || 1);
+    nextVer = prevVer + 1;
+    // Archivar versión anterior en subcolección inmutable /historial
+    const histId = ('v' + prevVer + '_' + Date.now().toString(36)).slice(0, 80);
+    const histPayload = {
+      id: histId,
+      clientId: clientId,
+      version: prevVer,
+      titulo: String(prev.titulo || 'Plan Nutricional CGM').slice(0, 120),
+      updatedAt: prev.updatedAt || now,
+      resumenCambios: prev.resumenCambios ? String(prev.resumenCambios).slice(0, 500) : '',
+      pdfUrl: prev.pdfUrl || '',
+      pdfNombre: prev.pdfNombre || '',
+      metaAguaLitros: typeof prev.metaAguaLitros === 'number' ? prev.metaAguaLitros : 3,
+      restricciones: Array.isArray(prev.restricciones) ? prev.restricciones : [],
+      suplementacion: Array.isArray(prev.suplementacion) ? prev.suplementacion : [],
+      comidas: Array.isArray(prev.comidas) ? prev.comidas : [],
+      notas: Array.isArray(prev.notas) ? prev.notas : []
+    };
+    await setDoc(doc(db, 'dietas', clientId, 'historial', histId), histPayload);
+  }
+
+  const limpia = prepararDietaLimpia(clientId, Object.assign({}, dietaRaw, {
+    clientId: clientId,
+    createdAt: createdAt,
+    updatedAt: now,
+    version: nextVer,
+    leidoPorUsuario: false
+  }));
+  await setDoc(ref, limpia);
+  return limpia;
+}
+
+async function restaurarVersionDieta(clientId, versionHist) {
+  if (!estadoAdmin.esAdminVerificado || !clientId || !versionHist) {
+    throw new Error('Datos de versión inválidos.');
+  }
+  return await guardarDietaCliente(clientId, {
+    titulo: versionHist.titulo || 'Plan Nutricional CGM',
+    pdfUrl: versionHist.pdfUrl || '',
+    pdfNombre: versionHist.pdfNombre || '',
+    metaAguaLitros: typeof versionHist.metaAguaLitros === 'number' ? versionHist.metaAguaLitros : 3,
+    restricciones: Array.isArray(versionHist.restricciones) ? versionHist.restricciones : [],
+    suplementacion: Array.isArray(versionHist.suplementacion) ? versionHist.suplementacion : [],
+    comidas: Array.isArray(versionHist.comidas) ? versionHist.comidas : [],
+    notas: Array.isArray(versionHist.notas) ? versionHist.notas : [],
+    resumenCambios: 'Restaurada versión v' + (versionHist.version || '?')
+  });
+}
+
+async function eliminarDietaCliente(clientId) {
+  if (!estadoAdmin.esAdminVerificado || !clientId) throw new Error('Sesión de entrenador requerida.');
+  await deleteDoc(doc(db, 'dietas', clientId));
+  return true;
+}
+
 async function listarEjerciciosNube() {
   if (!estadoAdmin.esAdminVerificado) return [];
   const snap = await getDocs(collection(db, 'exercises'));
@@ -743,6 +865,12 @@ window.CGM_FIREBASE_ADMIN = {
   listarTodosLosLogsRecientes,
   obtenerMetricasCliente,
   listarTodasLasMetricasClientes,
+  listarTodasLasDietas,
+  obtenerDietaCliente,
+  listarHistorialDietasCliente,
+  guardarDietaCliente,
+  restaurarVersionDieta,
+  eliminarDietaCliente,
   listarEjerciciosNube,
   guardarEjercicioNube,
   sincronizarCatalogoEjerciciosExcel,
