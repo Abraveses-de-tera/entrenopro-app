@@ -9,7 +9,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=68">
+  <link rel="stylesheet" href="styles.css?v=69">
 </head>
 <body class="admin-body">
 
@@ -63,23 +63,28 @@
        =================================================================== -->
   <div id="adminMainApp" style="display:none;">
 
-    <header class="app-header">
+    <header class="app-header admin-app-header">
       <div class="header-container admin-header-container">
         <div class="brand-wrapper">
-          <img src="icon-192.png" alt="Logo CGM Performance" class="brand-logo-img">
+          <img src="icon-192.png" alt="Logo CGM Performance" class="brand-logo-img admin-logo-sm">
           <div class="brand-info">
             <h1>CGM ADMIN</h1>
             <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
               <span class="badge-gold" style="font-size:10px;">Entrenador Verificado</span>
-              <span id="adminLoggedEmail" style="font-size:11px; color:var(--text-dim);"></span>
+              <span id="adminLoggedEmail" class="admin-logged-email"></span>
             </div>
           </div>
         </div>
-        <div class="header-actions" style="width:auto; flex-wrap:wrap;">
+        <div class="header-actions admin-header-actions">
           <a href="./?vista=cliente" target="_blank" rel="noopener noreferrer" class="btn-secondary-sm" title="Abrir vista de cliente">App Cliente ↗</a>
-          <button id="btnAdminOpenMyPass" type="button" class="btn-secondary-sm" title="Cambiar tu contraseña de administrador">Mi clave</button>
           <button id="btnAdminRefreshAll" type="button" class="btn-secondary-sm" title="Recargar datos de Firebase">Actualizar</button>
-          <button id="btnAdminLogout" type="button" class="btn-danger-ghost">Salir</button>
+          <details class="admin-more-menu admin-header-menu">
+            <summary class="btn-secondary-sm admin-more-trigger" aria-label="Más opciones">⋮</summary>
+            <div class="admin-more-dropdown">
+              <button id="btnAdminOpenMyPass" type="button" class="admin-more-item" title="Cambiar tu contraseña de administrador">Mi clave</button>
+              <button id="btnAdminLogout" type="button" class="admin-more-item is-danger">Salir</button>
+            </div>
+          </details>
         </div>
       </div>
     </header>
@@ -709,7 +714,12 @@
       </div>
       <div id="clientHistoryAnalyticsWrap" style="display:none; margin-bottom:12px;">
         <div id="adminHistoryKpisRow" class="admin-history-kpis"></div>
-        <div id="adminHistoryChartCard" class="card-block" style="padding:12px; margin:10px 0 0;">
+        <div id="adminHistoryRangeBtns" class="chart-range-pills admin-history-range-pills" style="margin-top:10px;">
+          <button type="button" class="range-pill-btn" data-admin-days="30">1M</button>
+          <button type="button" class="range-pill-btn" data-admin-days="90">3M</button>
+          <button type="button" class="range-pill-btn active" data-admin-days="0">Todo</button>
+        </div>
+        <div id="adminHistoryChartCard" class="card-block" style="padding:12px; margin:8px 0 0;">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
             <strong style="font-size:13px;">Progreso por ejercicio</strong>
             <select id="adminHistoryExSelect" class="form-select" style="width:auto; min-width:190px; padding:6px 10px; font-size:12px;"></select>
@@ -858,12 +868,12 @@
   <script src="lib/pdf.min.js"></script>
   <script src="lib/pdf.worker.min.js"></script>
   <script src="lib/xlsx.mini.min.js"></script>
-  <script src="js/video-utils.js?v=68"></script>
-  <script src="js/ejercicios-db.js?v=68"></script>
-  <script src="js/charts.js?v=68"></script>
-  <script src="js/pdf-parser.js?v=68"></script>
-  <script src="js/excel-catalog-importer.js?v=68"></script>
-  <script type="module" src="js/firebase-admin.js?v=68"></script>
-  <script src="js/admin-app.js?v=68"></script>
+  <script src="js/video-utils.js?v=69"></script>
+  <script src="js/ejercicios-db.js?v=69"></script>
+  <script src="js/charts.js?v=69"></script>
+  <script src="js/pdf-parser.js?v=69"></script>
+  <script src="js/excel-catalog-importer.js?v=69"></script>
+  <script type="module" src="js/firebase-admin.js?v=69"></script>
+  <script src="js/admin-app.js?v=69"></script>
 </body>
 </html>

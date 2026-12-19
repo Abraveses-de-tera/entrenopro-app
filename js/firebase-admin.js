@@ -499,6 +499,13 @@ async function eliminarRutinaMaestra(routineId) {
   return true;
 }
 
+async function eliminarLogEntreno(logId) {
+  if (!estadoAdmin.esAdminVerificado) throw new Error('Sesión de entrenador requerida.');
+  if (!logId) throw new Error('ID de sesión inválido.');
+  await deleteDoc(doc(db, 'workout_logs', logId));
+  return true;
+}
+
 async function listarAsignacionesClientes() {
   if (!estadoAdmin.esAdminVerificado) return [];
   const snap = await getDocs(collection(db, 'client_routines'));
@@ -732,6 +739,7 @@ window.CGM_FIREBASE_ADMIN = {
   asignarRutinaACliente,
   actualizarRutinaAsignadaDirecta,
   listarLogsCliente,
+  eliminarLogEntreno,
   listarTodosLosLogsRecientes,
   obtenerMetricasCliente,
   listarTodasLasMetricasClientes,

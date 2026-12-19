@@ -185,13 +185,22 @@
     return racha;
   }
 
-  function renderizarGraficaPesoCorporal(contenedorId, registros) {
+  function renderizarGraficaPesoCorporal(contenedorId, registros, rangoDias) {
     var cont = document.getElementById(contenedorId);
     if (!cont) return;
 
+    var dias = parseInt(rangoDias, 10) || 0;
+    var corteMs = dias > 0 ? (Date.now() - dias * 24 * 60 * 60 * 1000) : 0;
+
     var puntos = [];
     if (Array.isArray(registros)) {
-      var ultimos = registros.slice(-15);
+      var filtrados = registros.filter(function(item) {
+        if (!item) return false;
+        if (corteMs <= 0) return true;
+        var ms = item.fecha ? new Date(item.fecha).getTime() : 0;
+        return !isNaN(ms) && ms >= corteMs;
+      });
+      var ultimos = dias > 0 ? filtrados : filtrados.slice(-15);
       for (var i = 0; i < ultimos.length; i++) {
         var item = ultimos[i];
         if (!item) continue;
@@ -210,7 +219,7 @@
     }
 
     if (puntos.length === 0) {
-      cont.innerHTML = '<div class="chart-empty-state">Apunta tu peso arriba para ir viendo tu evolución.</div>';
+      cont.innerHTML = '<div class="chart-empty-state">' + (dias > 0 ? 'Sin registros de peso corporal en ese periodo.' : 'Apunta tu peso arriba para ir viendo tu evolución.') + '</div>';
       return;
     }
 

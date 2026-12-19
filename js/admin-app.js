@@ -94,6 +94,39 @@
   var ejerciciosNubeCache = [];
   var metricasClientesCache = {};
   var historialClienteActualCharts = [];
+  var pesosClienteActualCharts = [];
+  var adminHistoryRangoDias = 0;
+
+  function capitalizarNombre(str) {
+    var limpio = String(str || '').trim();
+    if (!limpio) return '';
+    return limpio.replace(/\S+/g, function(w) {
+      return w.charAt(0).toLocaleUpperCase('es-ES') + w.slice(1);
+    });
+  }
+
+  function formatearTituloRutinaConDias(titulo, numDias) {
+    var base = String(titulo || 'Rutina').trim();
+    if (!numDias || numDias <= 0) return base;
+    if (/\(\s*\d+\s*d[ií]as?\s*\)|\b\d+\s*d[ií]as?\b/i.test(base)) return base;
+    return base + ' (' + numDias + (numDias === 1 ? ' día)' : ' días)');
+  }
+
+  function contarSemanasUnicas(sesiones) {
+    var mapa = {};
+    var total = 0;
+    for (var i = 0; i < (sesiones || []).length; i++) {
+      var raw = sesiones[i] && (sesiones[i].date || sesiones[i].fecha);
+      if (!raw) continue;
+      var f = new Date(raw);
+      if (isNaN(f.getTime())) continue;
+      var day = (f.getDay() + 6) % 7;
+      var lun = new Date(f.getFullYear(), f.getMonth(), f.getDate() - day);
+      var k = lun.getFullYear() + '-' + (lun.getMonth() + 1) + '-' + lun.getDate();
+      if (!mapa[k]) { mapa[k] = true; total++; }
+    }
+    return total;
+  }
 
   var clienteEditandoId = null;
   var clienteResetPassId = null;
@@ -469,12 +502,13 @@
     for (var k = 0; k < items.length; k++) {
       var ses = items[k];
       var cli = clientesCache.filter(function(x) { return x.id === ses.clientId; })[0];
-      var nombreCli = cli ? (cli.displayName || cli.username) : (ses.clientId || 'Cliente');
+      var nombreCli = capitalizarNombre(cli ? (cli.displayName || cli.username) : (ses.clientId || 'Cliente'));
       var exs = Array.isArray(ses.exercises) ? ses.exercises : [];
+      var esVacia = (parseInt(ses.completedSets, 10) || 0) === 0 && (parseFloat(ses.volumeKg) || 0) === 0;
       var msgWa = '¡Buenas ' + nombreCli + '! Acabo de revisar tu entreno "' + (ses.dayTitle || ses.routineTitle || 'de hoy') + '" (' + (ses.completedSets || 0) + ' series · ' + (ses.volumeKg || 0) + ' kg). ';
       var urlWa = construirUrlWhatsApp(msgWa, cli && cli.clientPhone);
 
-      html += '<article class="activity-card">';
+      html += '<article class="activity-card' + (esVacia ? ' is-empty-log' : '') + '">';
       html += '  <div class="activity-card-head">';
       html += '    <div style="display:flex; align-items:center; gap:10px; min-width:0;">';
       html += '      <span class="profile-avatar-badge" style="width:32px; height:32px; font-size:13px;">' + escaparHTML(nombreCli.charAt(0).toUpperCase()) + '</span>';
@@ -483,9 +517,14 @@
       html += '        <div class="activity-day-sub">' + escaparHTML(ses.dayTitle || ses.routineTitle || 'Entrenamiento') + '</div>';
       html += '      </div>';
       html += '    </div>';
-      if (ses.effort) {
-        html += '    <span class="adherence-pill adh-ok">' + escaparHTML(ses.effort) + '</span>';
+      html += '    <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap; justify-content:flex-end;">';
+      if (esVacia) {
+        html += '      <span class="adherence-pill activity-empty-pill">Vacía / Prueba</span>';
       }
+      if (ses.effort) {
+        html += '      <span class="adherence-pill adh-ok">' + escaparHTML(ses.effort) + '</span>';
+      }
+      html += '    </div>';
       html += '  </div>';
       html += '  <div class="activity-metrics-line">' + (ses.durationMinutes || 0) + ' min · ' + (ses.completedSets || 0) + ' series · <strong>' + (ses.volumeKg || 0) + ' kg movidos</strong></div>';
       if (exs.length > 0) {
@@ -503,6 +542,9 @@
       html += '  <div class="activity-card-actions">';
       html += '    <button type="button" class="btn-secondary-sm btn-act-client-hist" data-cid="' + escaparHTML(ses.clientId) + '">Ver ficha y gráficas</button>';
       html += '    <a href="' + urlWa + '" target="_blank" rel="noopener noreferrer" class="btn-whatsapp-sm">' + SVG.whatsapp + ' Feedback WA</a>';
+      if (esVacia && ses.id) {
+        html += '    <button type="button" class="btn-danger-ghost btn-act-del-log" data-lid="' + escaparHTML(ses.id) + '" data-cname="' + escaparHTML(nombreCli) + '">Eliminar</button>';
+      }
       html += '  </div>';
       html += '</article>';
     }
@@ -511,6 +553,22 @@
     cont.querySelectorAll('.btn-act-client-hist').forEach(function(b) {
       b.addEventListener('click', function() {
         abrirModalHistorialCliente(b.dataset.cid);
+      });
+    });
+
+    cont.querySelectorAll('.btn-act-del-log').forEach(function(b) {
+      b.addEventListener('click', async function() {
+        var lid = b.dataset.lid;
+        var cname = b.dataset.cname || 'este cliente';
+        if (!lid) return;
+        if (!global.confirm('¿Eliminar esta sesión vacía/de prueba de "' + cname + '"?')) return;
+        try {
+          await AdminCloud().eliminarLogEntreno(lid);
+          mostrarToast('Sesión vacía eliminada');
+          await cargarTodosLosDatosAdmin();
+        } catch (err) {
+          global.alert('Error eliminando sesión: ' + traducirErrorFirebase(err));
+        }
       });
     });
   }
@@ -625,13 +683,16 @@
       var trf = (Charts && Charts.calcularTrofeosCliente) ? Charts.calcularTrofeosCliente(logsCl, cl.awardedTrophies) : null;
       var totalTrofeos = trf ? trf.todos.length : 0;
 
+      var nombreClCap = capitalizarNombre(cl.displayName || cl.username || 'Cliente');
+      var tituloRutMostrar = asig ? formatearTituloRutinaConDias(asig.titulo, numDias) : '';
+
       if (vistaCompactaClientes) {
         html += '<div class="admin-client-row' + (estaActivo ? '' : ' is-disabled') + '">';
         html += '  <div class="admin-client-row-info">';
-        html += '    <span class="profile-avatar-badge" style="width:32px; height:32px; font-size:13px;">' + escaparHTML((cl.displayName || cl.username || 'C').charAt(0).toUpperCase()) + '</span>';
+        html += '    <span class="profile-avatar-badge" style="width:32px; height:32px; font-size:13px;">' + escaparHTML(nombreClCap.charAt(0).toUpperCase()) + '</span>';
         html += '    <div style="min-width:0;">';
-        html += '      <div class="admin-client-row-title"><strong>' + escaparHTML(cl.displayName || cl.username) + '</strong> <span class="adherence-pill ' + adh.clase + '">' + escaparHTML(adh.texto) + '</span></div>';
-        html += '      <div class="admin-client-row-sub">@' + escaparHTML(cl.username || cl.id) + ' · ' + (asig ? escaparHTML(asig.titulo) : 'Sin rutina') + (stats.ultimo ? (' · ' + calcularFechaRelativa(stats.ultimo.date)) : '') + (totalTrofeos > 0 ? (' · ' + totalTrofeos + ' trofeos') : '') + '</div>';
+        html += '      <div class="admin-client-row-title"><strong>' + escaparHTML(nombreClCap) + '</strong> <span class="adherence-pill ' + adh.clase + '">' + escaparHTML(adh.texto) + '</span></div>';
+        html += '      <div class="admin-client-row-sub">@' + escaparHTML(cl.username || cl.id) + ' · ' + (asig ? escaparHTML(tituloRutMostrar) : 'Sin rutina') + (stats.ultimo ? (' · ' + calcularFechaRelativa(stats.ultimo.date)) : '') + (totalTrofeos > 0 ? (' · ' + totalTrofeos + ' trofeos') : '') + '</div>';
         html += '    </div>';
         html += '  </div>';
         html += '  <div class="admin-client-row-btns">';
@@ -652,9 +713,9 @@
       html += '<article class="admin-client-card' + (estaActivo ? '' : ' is-disabled') + '">';
       html += '  <div class="admin-client-head">';
       html += '    <div style="display:flex; align-items:center; gap:10px; min-width:0;">';
-      html += '      <span class="profile-avatar-badge">' + escaparHTML((cl.displayName || cl.username || 'C').charAt(0).toUpperCase()) + '</span>';
+      html += '      <span class="profile-avatar-badge">' + escaparHTML(nombreClCap.charAt(0).toUpperCase()) + '</span>';
       html += '      <div style="min-width:0;">';
-      html += '        <div class="admin-client-name">' + escaparHTML(cl.displayName || cl.username) + '</div>';
+      html += '        <div class="admin-client-name">' + escaparHTML(nombreClCap) + '</div>';
       html += '        <div class="admin-client-username">Usuario: <strong>' + escaparHTML(cl.username || cl.id) + '</strong>' + (cl.clientPhone ? ' · Tel listo' : '') + '</div>';
       html += '      </div>';
       html += '    </div>';
@@ -666,7 +727,7 @@
 
       html += '  <div class="admin-client-meta">';
       if (asig) {
-        html += '    <div class="meta-line"><span>Rutina activa:</span> <strong style="color:var(--accent-light);">' + escaparHTML(asig.titulo) + ' (' + numDias + ' días)</strong></div>';
+        html += '    <div class="meta-line"><span>Rutina activa:</span> <strong style="color:var(--accent-light);">' + escaparHTML(tituloRutMostrar) + '</strong></div>';
       } else {
         html += '    <div class="meta-line"><span>Rutina activa:</span> <strong style="color:#f59e0b;">Sin rutina asignada</strong></div>';
       }
@@ -695,7 +756,7 @@
         html += '    <button type="button" class="btn-whatsapp-sm btn-cl-wa-routine" data-cid="' + escaparHTML(cl.id) + '">' + SVG.whatsapp + ' WhatsApp rutina</button>';
       }
       if (estaActivo && adh.esAlerta) {
-        var nomChk = (cl.displayName || cl.username || '').split(' ')[0] || 'cliente';
+        var nomChk = nombreClCap.split(' ')[0] || 'cliente';
         var msgChk = '¡Buenas ' + nomChk + '! Hace unos días que no veo registros tuyos en CGM Performance. ¿Todo bien con los entrenos esta semana o ajustamos algún ejercicio?';
         var urlChk = construirUrlWhatsApp(msgChk, cl.clientPhone);
         html += '    <a href="' + urlChk + '" target="_blank" rel="noopener noreferrer" class="btn-whatsapp-sm btn-cl-wa-checkin" title="Enviar recordatorio por WhatsApp">' + SVG.whatsapp + ' Check-in WA</a>';
@@ -705,10 +766,15 @@
       html += '  </div>';
       html += '  <div class="admin-client-actions admin-client-actions-sec">';
       html += '    <button type="button" class="btn-secondary-sm btn-cl-assign" data-cid="' + escaparHTML(cl.id) + '">' + (asig ? 'Cambiar rutina' : 'Asignar rutina') + '</button>';
-      html += '    <button type="button" class="btn-secondary-sm btn-cl-pass" data-cid="' + escaparHTML(cl.id) + '">Clave</button>';
       html += '    <button type="button" class="btn-secondary-sm btn-cl-edit" data-cid="' + escaparHTML(cl.id) + '">Datos</button>';
-      html += '    <button type="button" class="btn-secondary-sm btn-cl-toggle" data-cid="' + escaparHTML(cl.id) + '">' + (estaActivo ? 'Dar baja' : 'Reactivar') + '</button>';
-      html += '    <button type="button" class="btn-danger-ghost btn-cl-delete" data-cid="' + escaparHTML(cl.id) + '" title="Eliminar cliente">✕</button>';
+      html += '    <details class="admin-more-menu" style="margin-left:auto;">';
+      html += '      <summary class="btn-secondary-sm admin-more-trigger">⋮ Más</summary>';
+      html += '      <div class="admin-more-dropdown">';
+      html += '        <button type="button" class="admin-more-item btn-cl-pass" data-cid="' + escaparHTML(cl.id) + '">Clave</button>';
+      html += '        <button type="button" class="admin-more-item btn-cl-toggle" data-cid="' + escaparHTML(cl.id) + '">' + (estaActivo ? 'Dar baja' : 'Reactivar') + '</button>';
+      html += '        <button type="button" class="admin-more-item is-danger btn-cl-delete" data-cid="' + escaparHTML(cl.id) + '">Eliminar</button>';
+      html += '      </div>';
+      html += '    </details>';
       html += '  </div>';
       html += '</article>';
     }
@@ -837,7 +903,7 @@
       html += '<optgroup label="Tus Rutinas Guardadas">';
       for (var i = 0; i < rutinasMaestrasCache.length; i++) {
         var r = rutinasMaestrasCache[i];
-        html += '<option value="master:' + escaparHTML(r.id) + '">' + escaparHTML(r.titulo) + ' (' + ((r.dias && r.dias.length) || 0) + ' días)</option>';
+        html += '<option value="master:' + escaparHTML(r.id) + '">' + escaparHTML(formatearTituloRutinaConDias(r.titulo, (r.dias && r.dias.length) || 0)) + '</option>';
       }
       html += '</optgroup>';
     }
@@ -1100,12 +1166,17 @@
       var totalEx = 0;
       for (var d = 0; d < numDias; d++) totalEx += (r.dias[d].ejercicios || []).length;
       var usos = usoPorRutina[r.id] || 0;
+      var descTxt = String(r.descripcion || '').trim();
+      var descLarga = descTxt.length > 90;
 
       html += '<div class="routine-item-card">';
       html += '  <div class="routine-card-top">';
-      html += '    <div>';
+      html += '    <div style="min-width:0; flex:1;">';
       html += '      <div class="routine-card-title">' + escaparHTML(r.titulo) + (usos > 0 ? ' <span class="badge-info" style="font-size:10px; vertical-align:middle;">Usada por ' + usos + '</span>' : '') + '</div>';
-      html += '      <div class="routine-card-meta">' + numDias + ' días · ' + totalEx + ' ejercicios' + (r.descripcion ? ' · ' + escaparHTML(r.descripcion) : '') + '</div>';
+      html += '      <div class="routine-card-meta' + (descLarga ? ' admin-routine-desc' : '') + '">' + numDias + ' días · ' + totalEx + ' ejercicios' + (descTxt ? ' · ' + escaparHTML(descTxt) : '') + '</div>';
+      if (descLarga) {
+        html += '      <button type="button" class="note-expand-toggle btn-mr-toggle-desc">Ver más</button>';
+      }
       html += '    </div>';
       html += '  </div>';
       html += '  <div class="routine-card-actions">';
@@ -1113,11 +1184,25 @@
       html += '    <button type="button" class="btn-secondary-sm btn-mr-edit" data-rid="' + escaparHTML(r.id) + '">Editar</button>';
       html += '    <button type="button" class="btn-secondary-sm btn-mr-dup" data-rid="' + escaparHTML(r.id) + '">Duplicar</button>';
       html += '    <button type="button" class="btn-secondary-sm btn-mr-export" data-rid="' + escaparHTML(r.id) + '">Exportar JSON</button>';
-      html += '    <button type="button" class="btn-danger-ghost btn-mr-del" data-rid="' + escaparHTML(r.id) + '">Eliminar</button>';
+      html += '    <details class="admin-more-menu" style="margin-left:auto;">';
+      html += '      <summary class="btn-secondary-sm admin-more-trigger" aria-label="Más opciones">⋮</summary>';
+      html += '      <div class="admin-more-dropdown">';
+      html += '        <button type="button" class="admin-more-item is-danger btn-mr-del" data-rid="' + escaparHTML(r.id) + '">Eliminar</button>';
+      html += '      </div>';
+      html += '    </details>';
       html += '  </div>';
       html += '</div>';
     }
     cont.innerHTML = html;
+
+    cont.querySelectorAll('.btn-mr-toggle-desc').forEach(function(b) {
+      b.addEventListener('click', function() {
+        var meta = b.previousElementSibling;
+        if (!meta) return;
+        var exp = meta.classList.toggle('is-expanded');
+        b.textContent = exp ? 'Ver menos' : 'Ver más';
+      });
+    });
 
     cont.querySelectorAll('.btn-mr-assign').forEach(function(b) {
       b.addEventListener('click', function() {
@@ -1726,7 +1811,7 @@
       html += '<div class="catalog-ex-item admin-catalog-card">';
       html += '  <div class="catalog-card-head">';
       html += '    <div class="catalog-card-title-wrap">';
-      html += '      <strong class="catalog-card-title">' + escaparHTML(ex.nombre) + '</strong>';
+      html += '      <strong class="catalog-card-title"><span class="catalog-video-dot ' + (tieneVid ? 'has-video' : 'missing-video') + '" title="' + (tieneVid ? 'Vídeo configurado' : 'Sin vídeo configurado') + '"></span>' + escaparHTML(ex.nombre) + '</strong>';
       html += '      <div class="catalog-card-sub">' + escaparHTML(ex.grupo || 'General') + ' · ' + (ex.video_url ? 'Cloudflare R2' : (ex.id.indexOf('ex_custom_') === 0 ? 'Nube' : 'Base CGM')) + '</div>';
       html += '    </div>';
       html += '    ' + badgeVid;
@@ -1824,6 +1909,11 @@
         };
       });
 
+      pesosClienteActualCharts = pesos.slice();
+      adminHistoryRangoDias = 0;
+      document.querySelectorAll('#adminHistoryRangeBtns .range-pill-btn').forEach(function(b) {
+        b.classList.toggle('active', parseInt(b.dataset.adminDays, 10) === 0);
+      });
       var Charts = global.ENTRENO_CHARTS;
       if (analyticsWrap && (sesiones.length > 0 || pesos.length > 0 || Object.keys(notasObj).length > 0 || (cl && Array.isArray(cl.awardedTrophies) && cl.awardedTrophies.length > 0))) {
         analyticsWrap.style.display = 'block';
@@ -2058,7 +2148,7 @@
     var curList = $('awardTrophyCurrentList');
     if (curList && trf) {
       var totalAuto = Array.isArray(trf.catalogo) ? trf.catalogo.length : 8;
-      var out = '<div style="font-size:11.5px; color:var(--text-dim); font-weight:700; margin-bottom:6px;">Logros automáticos (' + trf.desbloqueados.length + '/' + totalAuto + ' · ' + trf.totalSesiones + ' entrenos, ' + (trf.diasEntrenados || 0) + ' días): <strong style="color:var(--text-main);">' + escaparHTML(trf.mejorNombre) + '</strong></div>';
+      var out = '<div style="font-size:11.5px; color:var(--text-dim); font-weight:700; margin-bottom:6px;">Logros automáticos (' + trf.desbloqueados.length + '/' + totalAuto + ' · ' + trf.totalSesiones + ' entrenos, ' + (trf.diasEntrenados || 0) + ' días · ' + contarSemanasUnicas(logsCl) + ' sem totales · Racha actual: ' + trf.rachaSemanas + ' sem): <strong style="color:var(--text-main);">' + escaparHTML(trf.mejorNombre) + '</strong></div>';
       if (trf.desbloqueados.length > 0) {
         out += '<div style="display:flex; flex-wrap:wrap; gap:5px; margin-bottom:8px;">' + trf.desbloqueados.map(function(d) {
           return '<span class="badge-gold" style="font-size:10px; padding:3px 7px;">' + escaparHTML(d.nombre) + '</span>';
@@ -2364,8 +2454,29 @@
 
     escuchar($('adminHistoryExSelect'), 'change', function() {
       if (global.ENTRENO_CHARTS && $('adminHistoryExSelect')) {
-        global.ENTRENO_CHARTS.renderizarGraficaProgresionEjercicio('adminHistoryExChart', $('adminHistoryExSelect').value, historialClienteActualCharts, 0);
+        global.ENTRENO_CHARTS.renderizarGraficaProgresionEjercicio('adminHistoryExChart', $('adminHistoryExSelect').value, historialClienteActualCharts, adminHistoryRangoDias);
       }
+    });
+    document.querySelectorAll('#adminHistoryRangeBtns .range-pill-btn').forEach(function(b) {
+      b.addEventListener('click', function() {
+        adminHistoryRangoDias = parseInt(b.dataset.adminDays, 10) || 0;
+        document.querySelectorAll('#adminHistoryRangeBtns .range-pill-btn').forEach(function(x) {
+          x.classList.toggle('active', x === b);
+        });
+        if (global.ENTRENO_CHARTS && $('adminHistoryExSelect') && $('adminHistoryExSelect').value) {
+          global.ENTRENO_CHARTS.renderizarGraficaProgresionEjercicio('adminHistoryExChart', $('adminHistoryExSelect').value, historialClienteActualCharts, adminHistoryRangoDias);
+        }
+        if (global.ENTRENO_CHARTS && pesosClienteActualCharts.length > 0) {
+          global.ENTRENO_CHARTS.renderizarGraficaPesoCorporal('adminHistoryBodyWeightChart', pesosClienteActualCharts, adminHistoryRangoDias);
+        }
+      });
+    });
+    document.addEventListener('click', function(ev) {
+      document.querySelectorAll('details.admin-more-menu[open]').forEach(function(det) {
+        if (!det.contains(ev.target) || (ev.target && ev.target.classList && ev.target.classList.contains('admin-more-item'))) {
+          det.removeAttribute('open');
+        }
+      });
     });
 
     // Restablecer contraseña
