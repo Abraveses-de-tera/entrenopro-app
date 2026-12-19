@@ -5057,11 +5057,52 @@ button.trophy-card-client.is-shining {
   transition: opacity 0.18s ease, border-color 0.18s ease;
 }
 .diet-check-row input[type="checkbox"] {
-  width: 19px;
-  height: 19px;
+  appearance: none;
+  -webkit-appearance: none;
+  width: 20px;
+  height: 20px;
   margin-top: 1px;
   flex-shrink: 0;
-  accent-color: #10b981;
+  border-radius: 6px;
+  border: 1.5px solid rgba(148, 163, 184, 0.55);
+  background: rgba(15, 23, 42, 0.65);
+  display: inline-grid;
+  place-content: center;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+.diet-check-row input[type="checkbox"]::after {
+  content: "";
+  width: 10px;
+  height: 6px;
+  border-left: 2.2px solid #0e0f13;
+  border-bottom: 2.2px solid #0e0f13;
+  transform: rotate(-45deg) scale(0);
+  margin-top: -2px;
+  transition: transform 0.14s ease;
+}
+.diet-check-row input[type="checkbox"]:checked {
+  background: #34d399;
+  border-color: #34d399;
+}
+.diet-check-row input[type="checkbox"]:checked::after {
+  transform: rotate(-45deg) scale(1);
+}
+[data-theme="light"] .diet-check-row input[type="checkbox"] {
+  background: #ffffff;
+  border-color: #94a3b8;
+}
+[data-theme="light"] .diet-check-row input[type="checkbox"]:checked {
+  background: #059669;
+  border-color: #059669;
+}
+[data-theme="light"] .diet-check-row input[type="checkbox"]::after {
+  border-color: #ffffff;
+}
+.diet-meal-title {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text-main);
 }
 .diet-check-row.is-done {
   opacity: 0.65;
@@ -5416,6 +5457,65 @@ button.trophy-card-client.is-shining {
   background: #ffffff;
   border-color: #cbd5e1;
   color: #0f172a;
+}
+
+/* Sub-pestañas dentro de Dietas (Admin portátil) */
+.diet-subtabs-bar {
+  display: inline-flex;
+  gap: 6px;
+  padding: 5px;
+  margin-bottom: 14px;
+  border-radius: 14px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+}
+.diet-subtab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.diet-subtab-btn:hover {
+  color: var(--text-main);
+  background: rgba(255, 255, 255, 0.05);
+}
+.diet-subtab-btn.active {
+  background: linear-gradient(135deg, #f6dc92, #dfb85b);
+  color: #0e0f13;
+  box-shadow: 0 4px 14px rgba(223, 184, 91, 0.3);
+}
+.diet-subtab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 900;
+  background: rgba(148, 163, 184, 0.22);
+  color: var(--text-main);
+  font-variant-numeric: tabular-nums;
+}
+.diet-subtab-btn.active .diet-subtab-count {
+  background: rgba(14, 15, 19, 0.18);
+  color: #0e0f13;
+}
+@media (min-width: 900px) {
+  .diet-warehouse-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
 }
 
 /* Almacén / Biblioteca de Dietas (Admin) */

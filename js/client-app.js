@@ -539,7 +539,6 @@
           var ops = Array.isArray(cm.opciones) && cm.opciones.length > 0 ? cm.opciones : [{ titulo: 'Opción 1', items: [] }];
           var selIdx = parseInt(estDia.opciones[mIdx], 10);
           if (isNaN(selIdx) || selIdx < 0 || selIdx >= ops.length) selIdx = 0;
-          var hecha = !!estDia.comidas[mIdx];
           var opActiva = ops[selIdx];
 
           var pillsHtml = ops.length > 1
@@ -554,13 +553,9 @@
               }).join('') + '</ul>')
             : '<p class="helper-text" style="margin:6px 0 0;">Sin ingredientes detallados en esta opción.</p>';
 
-          return '<article class="diet-meal-card' + (hecha ? ' is-done' : '') + '">' +
+          return '<article class="diet-meal-card">' +
             '<div class="diet-meal-head">' +
-              '<label class="diet-meal-check-label">' +
-                '<input type="checkbox" class="diet-meal-done-check" data-meal-idx="' + mIdx + '"' + (hecha ? ' checked' : '') + '>' +
-                '<strong>' + escaparHTML(cm.nombre || ('Comida ' + (mIdx + 1))) + '</strong>' +
-              '</label>' +
-              '<span class="diet-meal-status">' + (hecha ? 'Hecha' : 'Pendiente') + '</span>' +
+              '<strong class="diet-meal-title">' + escaparHTML(cm.nombre || ('Comida ' + (mIdx + 1))) + '</strong>' +
             '</div>' +
             pillsHtml +
             itemsHtml +
@@ -702,18 +697,6 @@
         estDia.opciones[mIdx] = oIdx;
         util.guardarEstadoDiario(clienteActualId || 'local', estDia);
         vibrar([10]);
-        renderizarPestanaDieta();
-      });
-      mealsCont.addEventListener('change', function(e) {
-        if (!e.target.classList.contains('diet-meal-done-check')) return;
-        var util = DietasUtil();
-        if (!util) return;
-        var mIdx = parseInt(e.target.dataset.mealIdx, 10);
-        if (isNaN(mIdx)) return;
-        var estDia = util.leerEstadoDiario(clienteActualId || 'local');
-        estDia.comidas[mIdx] = e.target.checked;
-        util.guardarEstadoDiario(clienteActualId || 'local', estDia);
-        vibrar([14]);
         renderizarPestanaDieta();
       });
     }
@@ -3579,7 +3562,7 @@
 
     // Service Worker & PWA install banner
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js?v=73').then(function(reg) {
+      navigator.serviceWorker.register('./sw.js?v=76').then(function(reg) {
         reg.addEventListener('updatefound', function() {
           var nuevoSw = reg.installing;
           if (!nuevoSw) return;

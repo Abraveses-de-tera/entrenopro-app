@@ -2878,10 +2878,31 @@
     return clientesCache.filter(function(x) { return x.id === cid; })[0] || null;
   }
 
+  function cambiarSubVistaDietas(modo) {
+    var esAlmacen = modo === 'warehouse';
+    var vEd = $('dietSubViewEditor');
+    var vWh = $('dietSubViewWarehouse');
+    var bEd = $('btnDietSubTabEditor');
+    var bWh = $('btnDietSubTabWarehouse');
+    if (vEd) vEd.style.display = esAlmacen ? 'none' : 'block';
+    if (vWh) vWh.style.display = esAlmacen ? 'block' : 'none';
+    if (bEd) {
+      bEd.classList.toggle('active', !esAlmacen);
+      bEd.setAttribute('aria-selected', esAlmacen ? 'false' : 'true');
+    }
+    if (bWh) {
+      bWh.classList.toggle('active', esAlmacen);
+      bWh.setAttribute('aria-selected', esAlmacen ? 'true' : 'false');
+    }
+    if (esAlmacen) renderizarAlmacenDietas();
+  }
+
   function abrirPestanaDietaCliente(cid) {
     dietaClienteActualId = cid || null;
+    dietaPlantillaEditandoId = null;
     dietaEnEdicion = null;
     cambiarPestanaAdmin('admin-tab-diets');
+    cambiarSubVistaDietas('editor');
     global.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -3344,6 +3365,7 @@
     }
     dietaPlantillaEditandoId = null;
     actualizarBannerPlantillaDieta();
+    cambiarSubVistaDietas('editor');
     var clon = JSON.parse(JSON.stringify(origenObj));
     clon.clientId = dietaClienteActualId;
     clon.version = 1;
@@ -3356,6 +3378,9 @@
   }
 
   function registrarEventosDietasAdmin() {
+    escuchar($('btnDietSubTabEditor'), 'click', function() { cambiarSubVistaDietas('editor'); });
+    escuchar($('btnDietSubTabWarehouse'), 'click', function() { cambiarSubVistaDietas('warehouse'); });
+
     escuchar($('dietClientSelect'), 'change', function() {
       dietaPlantillaEditandoId = null;
       dietaClienteActualId = $('dietClientSelect').value || null;
@@ -3456,9 +3481,10 @@
           var tp2 = (dietasPlantillasCache || []).filter(function(x) { return x.id === tid2; })[0];
           if (tp2) {
             dietaPlantillaEditandoId = tp2.id;
+            cambiarSubVistaDietas('editor');
             poblarFormularioDieta(JSON.parse(JSON.stringify(tp2)));
             actualizarBannerPlantillaDieta();
-            global.scrollTo({ top: 180, behavior: 'smooth' });
+            global.scrollTo({ top: 0, behavior: 'smooth' });
             mostrarToast('Editando plantilla "' + (tp2.titulo || 'Plantilla') + '"');
           }
           return;
@@ -3493,6 +3519,7 @@
         if (bEdit) {
           dietaPlantillaEditandoId = null;
           dietaClienteActualId = bEdit.dataset.cid;
+          cambiarSubVistaDietas('editor');
           renderizarPestanaDietasAdmin();
           global.scrollTo({ top: 0, behavior: 'smooth' });
           return;

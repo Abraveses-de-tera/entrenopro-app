@@ -9,7 +9,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=75">
+  <link rel="stylesheet" href="styles.css?v=76">
 </head>
 <body class="admin-body">
 
@@ -279,6 +279,16 @@
            SECCIÓN 2B: NUTRICIÓN Y DIETAS (PDF.JS + EDITOR + HISTORIAL)
            =============================================================== -->
       <section id="admin-tab-diets" class="tab-view">
+        <div class="diet-subtabs-bar" role="tablist" aria-label="Vistas de Nutrición y Dietas">
+          <button id="btnDietSubTabEditor" type="button" class="diet-subtab-btn active" role="tab" aria-selected="true">
+            Editar cliente
+          </button>
+          <button id="btnDietSubTabWarehouse" type="button" class="diet-subtab-btn" role="tab" aria-selected="false">
+            Almacén de Dietas <span id="dietWarehouseCountBadge" class="diet-subtab-count">0</span>
+          </button>
+        </div>
+
+        <div id="dietSubViewEditor">
         <div class="card-block">
           <div class="card-header-row" style="gap:10px; flex-wrap:wrap;">
             <div class="card-title-with-ico">
@@ -415,14 +425,26 @@
           </div>
         </form>
 
+        <div class="card-block" id="dietHistoryCard" style="display:none;">
+          <div class="card-header-row">
+            <div>
+              <h3 class="card-title" style="font-size:15px;">Historial de versiones</h3>
+              <small style="font-size:11px; color:var(--text-dim);">Cada vez que publicas cambios, la versión anterior se guarda aquí para restaurarla en un clic.</small>
+            </div>
+          </div>
+          <div id="dietHistoryList" class="diet-history-list"></div>
+        </div>
+        </div>
+
+        <div id="dietSubViewWarehouse" style="display:none;">
         <div class="card-block" id="dietWarehouseCard">
           <div class="card-header-row" style="gap:10px; flex-wrap:wrap;">
             <div>
-              <h3 class="card-title" style="font-size:15px;">3. Almacén de Dietas <span id="dietWarehouseCountBadge" class="badge-info" style="margin-left:6px;">0</span></h3>
-              <small style="font-size:11px; color:var(--text-dim);">Administra todas tus plantillas reutilizables y las dietas asignadas a clientes: edita, clona o elimina en un clic.</small>
+              <h3 class="card-title" style="font-size:16px;">Almacén de Dietas</h3>
+              <small style="font-size:11.5px; color:var(--text-dim);">Administra todas tus plantillas reutilizables y las dietas asignadas a clientes: edita, clona o elimina en un clic.</small>
             </div>
           </div>
-          <div style="margin:10px 0 12px;">
+          <div style="margin:12px 0 14px;">
             <input type="text" id="dietWarehouseSearch" class="form-input" placeholder="Buscar por nombre de dieta, etiqueta o cliente...">
           </div>
 
@@ -433,22 +455,13 @@
             <div id="dietTemplatesList" class="diet-warehouse-list"></div>
           </div>
 
-          <div class="diet-warehouse-block" style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border-subtle);">
+          <div class="diet-warehouse-block" style="margin-top:16px; padding-top:14px; border-top:1px solid var(--border-subtle);">
             <div class="diet-editor-section-head">
               <h4>Dietas asignadas a clientes</h4>
             </div>
             <div id="dietAssignedWarehouseList" class="diet-warehouse-list"></div>
           </div>
         </div>
-
-        <div class="card-block" id="dietHistoryCard" style="display:none;">
-          <div class="card-header-row">
-            <div>
-              <h3 class="card-title" style="font-size:15px;">Historial de versiones</h3>
-              <small style="font-size:11px; color:var(--text-dim);">Cada vez que publicas cambios, la versión anterior se guarda aquí para restaurarla en un clic.</small>
-            </div>
-          </div>
-          <div id="dietHistoryList" class="diet-history-list"></div>
         </div>
       </section>
 
@@ -1088,6 +1101,6 @@
   <script src="js/pdf-parser.js?v=73"></script>
   <script src="js/excel-catalog-importer.js?v=73"></script>
   <script type="module" src="js/firebase-admin.js?v=75"></script>
-  <script src="js/admin-app.js?v=75"></script>
+  <script src="js/admin-app.js?v=76"></script>
 </body>
 </html>
