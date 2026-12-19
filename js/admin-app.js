@@ -2471,6 +2471,19 @@
         }
       });
     });
+    document.addEventListener('toggle', function(ev) {
+      var target = ev.target;
+      if (!target || !target.matches || !target.matches('details.admin-more-menu')) return;
+      var card = target.closest('.admin-client-card, .routine-item-card');
+      if (target.open) {
+        document.querySelectorAll('details.admin-more-menu[open]').forEach(function(other) {
+          if (other !== target) other.removeAttribute('open');
+        });
+        if (card) card.classList.add('has-open-menu');
+      } else if (card) {
+        card.classList.remove('has-open-menu');
+      }
+    }, true);
     document.addEventListener('click', function(ev) {
       document.querySelectorAll('details.admin-more-menu[open]').forEach(function(det) {
         if (!det.contains(ev.target) || (ev.target && ev.target.classList && ev.target.classList.contains('admin-more-item'))) {
